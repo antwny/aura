@@ -5,6 +5,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.13.0] - 2026-11-29
+
+### Added
+- Acciones para ocultar fondos de la biblioteca sin borrar sus archivos, abrir la carpeta de cada elemento y actualizar la lista.
+- Registro de la fecha de importación manual para ordenar los fondos recientes por cuándo se añadieron a Aura.
+- La descripción unificada de Explore se oculta automáticamente para dejar más espacio a los resultados.
+- Nuevo logo de Aura en la aplicación, el sitio web y el icono instalado.
+
+### Changed
+- La detección de rutas resuelve enlaces simbólicos y ubicaciones antiguas de XDG para reconocer correctamente las descargas.
+- Al volver a la biblioteca o enfocar la ventana se actualiza el contenido; las eliminaciones fallidas ahora muestran el error real.
+
+### Fixed
+- Los fondos detectados dentro de carpetas escaneadas ahora se pueden ocultar de forma persistente.
+- Las importaciones manuales aparecen como recientes aunque el archivo tenga una fecha de modificación antigua.
+- Los archivos borrados fuera de Aura desaparecen tras actualizar o volver a la biblioteca.
+
+### Packaging
+- El archivo Linux incluye `mpvpaper` 1.9 precompilado y su checksum SHA-256.
+
 ## [1.12.0] - 2026-11-23
 
 ### Added

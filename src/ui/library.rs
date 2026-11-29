@@ -72,6 +72,10 @@ impl AuraApp {
             .leading_icon(widget::icon::from_name("folder-open-symbolic"))
             .on_press(Message::OpenWallpapersFolder);
 
+        let refresh_btn = widget::button::icon(widget::icon::from_name("view-refresh-symbolic"))
+            .tooltip(self.language.library_btn_refresh())
+            .on_press(Message::RefreshLibrary);
+
         let filter_bar = widget::flex_row(vec![
             all_btn.into(),
             live_btn.into(),
@@ -79,6 +83,7 @@ impl AuraApp {
             downloaded_btn.into(),
             favorites_btn.into(),
             open_folder_btn.into(),
+            refresh_btn.into(),
         ])
         .spacing(8)
         .align_items(Alignment::Center)
@@ -310,8 +315,6 @@ impl AuraApp {
         }
 
         let selected_output = self.selected_output.clone();
-        let custom_videos_set: std::collections::HashSet<String> =
-            self.config.custom_videos.iter().cloned().collect();
         let favorites_set = self.favorites_set.clone();
         let total_count = filtered_videos.len();
         let display_limit = self.library_limit.min(total_count);
@@ -397,21 +400,30 @@ impl AuraApp {
                         fav_btn = fav_btn.class(cosmic::theme::Button::Suggested);
                     }
 
-                    let mut action_row = widget::row::with_capacity(3)
+                    let reveal_btn = widget::button::icon(widget::icon::from_name("folder-open-symbolic"))
+                        .tooltip(self.language.open_in_file_manager())
+                        .on_press(Message::ShowInFileManager(video.path.clone()));
+
+                    let mut action_row = widget::row::with_capacity(4)
                         .spacing(8)
                         .align_y(Alignment::Center)
                         .push(apply_btn)
-                        .push(fav_btn);
+                        .push(fav_btn)
+                        .push(reveal_btn);
 
-                    // Safe delete vs remove: distinguish online download vs user file
+                    // Downloads are the only files Aura owns on disk, so they
+                    // get a trash button. Every other file can be hidden from
+                    // the library without touching the original.
                     if video.is_downloaded {
                         action_row = action_row.push(
                             widget::button::icon(widget::icon::from_name("user-trash-symbolic"))
+                                .tooltip(self.language.library_btn_delete_download())
                                 .on_press(Message::DeleteDownloadedWallpaper(video.path.clone()))
                         );
-                    } else if custom_videos_set.contains(&path_str) {
+                    } else {
                         action_row = action_row.push(
                             widget::button::icon(widget::icon::from_name("list-remove-symbolic"))
+                                .tooltip(self.language.library_btn_remove_custom())
                                 .on_press(Message::RemoveWallpaperFromLibrary(video.path.clone()))
                         );
                     }

@@ -1,141 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <defs>
-    <!-- Background Squircle Gradient -->
-    <linearGradient id="bg-1" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#121622" />
-      <stop offset="50%" stop-color="#0E111A" />
-      <stop offset="100%" stop-color="#080A10" />
-    </linearGradient>
-
-    <!-- Subtle Inset Rim Stroke -->
-    <linearGradient id="rim-1" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.18" />
-      <stop offset="50%" stop-color="#38BDF8" stop-opacity="0.08" />
-      <stop offset="100%" stop-color="#000000" stop-opacity="0.4" />
-    </linearGradient>
-
-    <!-- Left Pillar Gradient (Electric Cyan -> Deep Cobalt) -->
-    <linearGradient id="left-shard" x1="20%" y1="0%" x2="80%" y2="100%">
-      <stop offset="0%" stop-color="#00F5FF" />
-      <stop offset="45%" stop-color="#0284C7" />
-      <stop offset="100%" stop-color="#1E1B4B" />
-    </linearGradient>
-
-    <!-- Right Pillar Gradient (Cosmic Violet -> Radiant Fuchsia) -->
-    <linearGradient id="right-shard" x1="80%" y1="0%" x2="20%" y2="100%">
-      <stop offset="0%" stop-color="#C084FC" />
-      <stop offset="45%" stop-color="#7C3AED" />
-      <stop offset="100%" stop-color="#4C1D95" />
-    </linearGradient>
-
-    <!-- Rounded Apex Bridge Gradient -->
-    <linearGradient id="apex-bridge" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#38BDF8" />
-      <stop offset="45%" stop-color="#FFFFFF" />
-      <stop offset="55%" stop-color="#FFFFFF" />
-      <stop offset="100%" stop-color="#C084FC" />
-    </linearGradient>
-
-    <!-- Light Crossbar Gradient (Prismatic Horizon) -->
-    <linearGradient id="cross-beam" x1="0%" y1="50%" x2="100%" y2="50%">
-      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.95" />
-      <stop offset="45%" stop-color="#FFFFFF" stop-opacity="1" />
-      <stop offset="55%" stop-color="#FFFFFF" stop-opacity="1" />
-      <stop offset="100%" stop-color="#F472B6" stop-opacity="0.95" />
-    </linearGradient>
-
-    <!-- Ambient Shadow Under Monolith -->
-    <radialGradient id="under-glow" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.32" />
-      <stop offset="50%" stop-color="#7C3AED" stop-opacity="0.18" />
-      <stop offset="100%" stop-color="#000000" stop-opacity="0" />
-    </radialGradient>
-
-    <filter id="shadow-base" x="-10%" y="-10%" width="120%" height="120%">
-      <feDropShadow dx="0" dy="16" stdDeviation="20" flood-color="#000000" flood-opacity="0.55" />
-    </filter>
-
-    <filter id="shadow-monolith" x="-20%" y="-20%" width="140%" height="140%">
-      <feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#000000" flood-opacity="0.55" />
-    </filter>
-
-    <filter id="shadow-beam" x="-25%" y="-50%" width="150%" height="220%">
-      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#000000" flood-opacity="0.55" />
-    </filter>
-  </defs>
-
-  <rect x="24" y="24" width="464" height="464" rx="104" ry="104" fill="url(#bg-1)" filter="url(#shadow-base)" />
-  <rect x="24.5" y="24.5" width="463" height="463" rx="103.5" ry="103.5" fill="none" stroke="url(#rim-1)" stroke-width="2" />
-
-  <circle cx="256" cy="260" r="175" fill="url(#under-glow)" />
-
-  <g transform="translate(256, 252)">
-    <g filter="url(#shadow-monolith)">
-      <!-- Left Pillar Shard with rounded foot -->
-      <path d="
-        M -98 114
-        L -34 -126
-        C -30 -140 -18 -148 0 -150
-        L 0 48
-        L -20 48
-        L -42 114
-        C -45 124 -52 130 -64 130
-        L -82 130
-        C -92 130 -101 124 -98 114
-        Z
-      " fill="url(#left-shard)" />
-
-      <!-- Right Pillar Shard with rounded foot -->
-      <path d="
-        M 98 114
-        L 34 -126
-        C 30 -140 18 -148 0 -150
-        L 0 48
-        L 20 48
-        L 42 114
-        C 45 124 52 130 64 130
-        L 82 130
-        C 92 130 101 124 98 114
-        Z
-      " fill="url(#right-shard)" />
-
-      <!-- Smooth Rounded Apex Cap (Luminous Keystone) -->
-      <path d="
-        M -34 -126
-        C -24 -154 24 -154 34 -126
-        C 20 -110 -20 -110 -34 -126
-        Z
-      " fill="url(#apex-bridge)" />
-
-      <!-- Center Aperture (Rounded Triangle) -->
-      <path d="
-        M 0 -40
-        C 6 -40 12 -28 18 -12
-        L 26 10
-        C 30 18 24 26 14 26
-        L -14 26
-        C -24 26 -30 18 -26 10
-        L -18 -12
-        C -12 -28 -6 -40 0 -40
-        Z
-      " fill="#0E111A" />
-
-      <!-- Subtle core reflection -->
-      <path d="
-        M 0 -134
-        C 8 -116 12 -94 12 -74
-        C 12 -64 0 -58 0 -58
-        C 0 -58 -12 -64 -12 -74
-        C -12 -94 -8 -118 0 -134
-        Z
-      " fill="#FFFFFF" opacity="0.4" />
-    </g>
-
-    <!-- Floating Horizon Crossbar -->
-    <g filter="url(#shadow-beam)">
-      <rect x="-123" y="44" width="246" height="32" rx="16" fill="url(#cross-beam)" />
-      <rect x="-119" y="46" width="238" height="12" rx="6" fill="#FFFFFF" opacity="0.32" />
-      <line x1="-105" y1="60" x2="105" y2="60" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" opacity="0.85" />
-    </g>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+<title>Aura — Aurora Ribbon</title>
+<defs>
+<linearGradient id="arch" x1="0" y1="0.35" x2="1" y2="0.65"><stop stop-color="#00e9f7"/><stop offset=".34" stop-color="#00aef0"/><stop offset=".65" stop-color="#6440f5"/><stop offset="1" stop-color="#ff59d7"/></linearGradient>
+<linearGradient id="inner" x1="0" y1="1" x2=".9" y2="0"><stop stop-color="#0646df"/><stop offset=".46" stop-color="#2938ee"/><stop offset=".75" stop-color="#9405ec"/><stop offset="1" stop-color="#ff88e2"/></linearGradient>
+<linearGradient id="wave" x1="0" y1=".7" x2="1" y2=".3"><stop stop-color="#00eff7"/><stop offset=".28" stop-color="#00b6f0"/><stop offset=".58" stop-color="#8460ff"/><stop offset=".85" stop-color="#fa73e2"/><stop offset="1" stop-color="#ff9be8"/></linearGradient>
+<linearGradient id="fold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#3521e3"/><stop offset=".55" stop-color="#9617e7"/><stop offset="1" stop-color="#ff55ce"/></linearGradient>
+<linearGradient id="sheen" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#caffff" stop-opacity=".65"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+</defs>
+<path fill="url(#arch)" d="M69 342 C108 264 153 166 187 116 C219 68 277 64 312 107 C350 154 393 252 439 340 C466 392 438 432 399 424 C367 418 335 384 308 361 L272 264 C260 234 244 226 224 247 C195 279 164 343 149 384 C126 431 67 422 64 379 C63 367 65 355 69 342Z"/>
+<path fill="url(#inner)" d="M69 342 C92 309 146 290 181 258 C219 223 247 167 299 172 C355 177 395 253 439 340 C463 387 442 428 407 425 C375 422 337 385 308 361 L272 264 C260 234 244 226 224 247 C195 279 164 343 149 384 C126 431 67 422 64 379 C63 367 65 355 69 342Z"/>
+<path d="M69 342 C92 309 146 290 181 258 C219 223 247 167 299 172 C355 177 395 253 439 340" fill="none" stroke="url(#sheen)" stroke-width="2"/>
+<path fill="url(#fold)" d="M254 337 C316 291 385 289 431 337 C472 379 446 429 409 426 C376 424 348 389 311 384 C290 381 270 386 247 397Z"/>
+<path fill="url(#wave)" d="M69 342 C48 392 82 403 119 391 C166 376 210 334 259 311 C315 284 371 290 415 325 C440 345 453 365 451 388 C431 355 397 341 359 345 C289 352 231 408 168 429 C111 448 71 435 62 399 C57 379 61 358 69 342Z"/>
+<path d="M119 391 C166 376 210 334 259 311 C315 284 371 290 415 325 C440 345 453 365 451 388" fill="none" stroke="url(#sheen)" stroke-width="1.5"/>
 </svg>

@@ -194,6 +194,14 @@ pub struct Config {
     pub wallpapers: HashMap<String, String>,
     pub dirs: Vec<String>,
     pub custom_videos: Vec<String>,
+    /// Paths the user asked Aura to stop showing in the library without
+    /// deleting the file from disk.
+    #[serde(default)]
+    pub hidden: Vec<String>,
+    /// Import timestamps (unix seconds) for media added manually. The library
+    /// "newest/oldest" sort uses them instead of the file's mtime.
+    #[serde(default)]
+    pub added_at: HashMap<String, u64>,
     pub output: String,
     pub scaling: HashMap<String, String>,
     pub auto_theme: bool,
@@ -513,6 +521,8 @@ impl Default for Config {
             wallpapers: HashMap::new(),
             dirs: default_library_dirs(),
             custom_videos: Vec::new(),
+            hidden: Vec::new(),
+            added_at: HashMap::new(),
             output: "*".into(),
             scaling: HashMap::new(),
             auto_theme: true,
@@ -785,11 +795,19 @@ impl Config {
     }
 
     pub fn is_favorite(&self, path: &str) -> bool {
-        self.favorites.iter().any(|f| f == path)
+        let target = Path::new(path);
+        self.favorites
+            .iter()
+            .any(|favorite| crate::scanner::same_path(Path::new(favorite), target))
     }
 
     pub fn toggle_favorite(&mut self, path: &str) -> bool {
-        if let Some(pos) = self.favorites.iter().position(|f| f == path) {
+        let target = Path::new(path);
+        if let Some(pos) = self
+            .favorites
+            .iter()
+            .position(|favorite| crate::scanner::same_path(Path::new(favorite), target))
+        {
             self.favorites.remove(pos);
             false
         } else {
@@ -797,6 +815,73 @@ impl Config {
             true
         }
     }
+
+    /// Adds `path` to the library and records the import time. Re-importing an
+    /// item bumps it to the top of the "newest" sort and unhides it.
+    pub fn register_custom_video(&mut self, path: &Path) {
+        let path_str = path.to_string_lossy().to_string();
+        if !self
+            .custom_videos
+            .iter()
+            .any(|entry| crate::scanner::same_path(Path::new(entry), path))
+        {
+            self.custom_videos.push(path_str.clone());
+        }
+        self.hidden
+            .retain(|entry| !crate::scanner::same_path(Path::new(entry), path));
+        self.added_at.insert(path_str, unix_now());
+    }
+
+    /// Stops showing `path` in the library without touching the file on disk.
+    pub fn hide_from_library(&mut self, path: &Path) {
+        if !self
+            .hidden
+            .iter()
+            .any(|entry| crate::scanner::same_path(Path::new(entry), path))
+        {
+            self.hidden.push(path.to_string_lossy().to_string());
+        }
+        self.custom_videos
+            .retain(|entry| !crate::scanner::same_path(Path::new(entry), path));
+        self.added_at
+            .retain(|entry, _| !crate::scanner::same_path(Path::new(entry), path));
+    }
+
+    /// Forgets every library reference to `path`. Used after a download is
+    /// physically deleted (or already missing from disk).
+    pub fn forget_media(&mut self, path: &Path) {
+        self.custom_videos
+            .retain(|entry| !crate::scanner::same_path(Path::new(entry), path));
+        self.hidden
+            .retain(|entry| !crate::scanner::same_path(Path::new(entry), path));
+        self.favorites
+            .retain(|entry| !crate::scanner::same_path(Path::new(entry), path));
+        self.added_at
+            .retain(|entry, _| !crate::scanner::same_path(Path::new(entry), path));
+    }
+
+    /// Drops import timestamps that no longer belong to an existing custom
+    /// file. Custom entries and favorites are kept on purpose: their drive may
+    /// simply be unmounted, and losing them would be worse than a stale entry.
+    pub fn prune_stale_media(&mut self) -> bool {
+        let timestamps_before = self.added_at.len();
+        let custom: Vec<PathBuf> = self.custom_videos.iter().map(PathBuf::from).collect();
+        self.added_at.retain(|entry, _| {
+            let path = Path::new(entry);
+            path.is_file()
+                || custom
+                    .iter()
+                    .any(|custom_path| crate::scanner::same_path(custom_path, path))
+        });
+        timestamps_before != self.added_at.len()
+    }
+}
+
+fn unix_now() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| duration.as_secs())
+        .unwrap_or(0)
 }
 
 #[cfg(test)]
@@ -1161,6 +1246,35 @@ mod tests {
         assert!(effects_opt_in_required((1, 7, 0), (1, 12, 0)));
         assert!(!effects_opt_in_required((1, 11, 0), (1, 11, 0)));
         assert!(!effects_opt_in_required((1, 11, 0), (1, 12, 0)));
+    }
+
+    #[test]
+    fn test_hidden_and_import_timestamp_roundtrip() {
+        let mut cfg = Config::default();
+        let path = Path::new("/tmp/aura-issue-30-test.mp4");
+
+        cfg.register_custom_video(path);
+        assert!(cfg.custom_videos.iter().any(|entry| entry == "/tmp/aura-issue-30-test.mp4"));
+        assert!(cfg.added_at.contains_key("/tmp/aura-issue-30-test.mp4"));
+
+        cfg.hide_from_library(path);
+        assert!(cfg.hidden.iter().any(|entry| entry == "/tmp/aura-issue-30-test.mp4"));
+        assert!(!cfg.custom_videos.iter().any(|entry| entry == "/tmp/aura-issue-30-test.mp4"));
+        assert!(!cfg.added_at.contains_key("/tmp/aura-issue-30-test.mp4"));
+
+        cfg.register_custom_video(path);
+        assert!(!cfg.hidden.iter().any(|entry| entry == "/tmp/aura-issue-30-test.mp4"));
+
+        cfg.forget_media(path);
+        assert!(cfg.custom_videos.is_empty());
+        assert!(cfg.hidden.is_empty());
+        assert!(cfg.favorites.is_empty());
+        assert!(cfg.added_at.is_empty());
+
+        let json = serde_json::to_string(&cfg).expect("serialize config");
+        let restored: Config = serde_json::from_str(&json).expect("deserialize config");
+        assert!(restored.hidden.is_empty());
+        assert!(restored.added_at.is_empty());
     }
 
     #[test]

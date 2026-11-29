@@ -3024,21 +3024,27 @@ impl Language {
         }
     }
 
-    #[allow(dead_code)]
     pub fn library_btn_remove_custom(&self) -> &'static str {
         match self {
-            Language::Es => "Quitar",
-            Language::En => "Remove",
-            Language::Fr => "Retirer",
+            Language::Es => "Quitar de la biblioteca",
+            Language::En => "Remove from library",
+            Language::Fr => "Retirer de la bibliothèque",
         }
     }
 
-    #[allow(dead_code)]
     pub fn library_btn_delete_download(&self) -> &'static str {
         match self {
-            Language::Es => "Eliminar",
-            Language::En => "Delete",
-            Language::Fr => "Supprimer",
+            Language::Es => "Eliminar descarga",
+            Language::En => "Delete download",
+            Language::Fr => "Supprimer le téléchargement",
+        }
+    }
+
+    pub fn library_btn_refresh(&self) -> &'static str {
+        match self {
+            Language::Es => "Actualizar biblioteca",
+            Language::En => "Refresh library",
+            Language::Fr => "Actualiser la bibliothèque",
         }
     }
 
@@ -3047,6 +3053,22 @@ impl Language {
             Language::Es => "Fondo quitado de la biblioteca",
             Language::En => "Wallpaper removed from library",
             Language::Fr => "Fond d’écran supprimé de la bibliothèque",
+        }
+    }
+
+    pub fn library_hidden_toast(&self) -> &'static str {
+        match self {
+            Language::Es => "Fondo oculto de la biblioteca (el archivo se conserva)",
+            Language::En => "Wallpaper hidden from the library (file kept on disk)",
+            Language::Fr => "Fond masqué de la bibliothèque (fichier conservé)",
+        }
+    }
+
+    pub fn library_delete_failed(&self, name: &str, error: &str) -> String {
+        match self {
+            Language::Es => format!("No se pudo eliminar {}: {}", name, error),
+            Language::En => format!("Could not delete {}: {}", name, error),
+            Language::Fr => format!("Impossible de supprimer {} : {}", name, error),
         }
     }
 
@@ -4193,7 +4215,10 @@ mod tests {
             assert!(!lang.explore_res_ultrawide().is_empty());
             assert!(!lang.library_btn_remove_custom().is_empty());
             assert!(!lang.library_btn_delete_download().is_empty());
+            assert!(!lang.library_btn_refresh().is_empty());
             assert!(!lang.library_removed_toast().is_empty());
+            assert!(!lang.library_hidden_toast().is_empty());
+            assert!(!lang.library_delete_failed("x.mp4", "denied").is_empty());
             assert!(!lang.library_target_output_label().is_empty());
             assert!(!lang.monitors_apply_to_this().is_empty());
             assert!(!lang.monitors_all_displays().is_empty());

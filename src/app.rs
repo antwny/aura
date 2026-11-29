@@ -3,7 +3,7 @@ use crate::config::{
 };
 use crate::engine::backend::{Backend, DesktopEnvironment};
 use crate::engine::{detect_outputs, MonitorOutput, WallpaperEngine};
-use crate::scanner::{scan_directories, thumbs::generate_thumbnail, VideoItem};
+use crate::scanner::{path_in, same_path, scan_directories, thumbs::generate_thumbnail, VideoItem};
 use crate::online::filters::{CategoryFilter, MediaFilter, ResolutionFilter};
 use crate::online::{
     download_online_thumbnail, download_to_file_with_progress, fetch_bing_archive_page, fetch_bing_wallpapers,
@@ -23,6 +23,7 @@ use cosmic::surface::action::{app_layer_shell, destroy_layer_shell, LiveSettings
 use cosmic::widget::{self, nav_bar};
 use cosmic::Element;
 use std::path::{Path, PathBuf};
+
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -311,6 +312,7 @@ pub enum Message {
     TogglePauseOnBattery(bool),
     ChangeVolume(u8),
     VolumeDebounceTick,
+    HideExploreSubtitle,
     ApplyWallpaper { video_path: PathBuf, output: String },
     EngineApplyFinished {
         token: u64,
@@ -416,6 +418,7 @@ pub enum Message {
     ShowMainWindow,
     WindowCloseRequested(cosmic::iced::window::Id),
     WindowClosed(cosmic::iced::window::Id),
+    WindowFocused(cosmic::iced::window::Id),
     NextWallpaper,
     PrevWallpaper,
     QuitApp,
@@ -472,7 +475,6 @@ pub enum Message {
     ApplyDownloadedOnlineWallpaper(PathBuf),
     RemoveWallpaperFromLibrary(PathBuf),
     DeleteDownloadedWallpaper(PathBuf),
-    DeleteWallpaper(PathBuf),
     ExpireNotice(u64),
     DismissNotice,
     NoticeAction(Box<Message>),
@@ -553,6 +555,9 @@ fn handle_window_events(
         }
         cosmic::iced::Event::Window(cosmic::iced::window::Event::Closed) => {
             Some(Message::WindowClosed(window))
+        }
+        cosmic::iced::Event::Window(cosmic::iced::window::Event::Focused) => {
+            Some(Message::WindowFocused(window))
         }
         cosmic::iced::Event::Window(cosmic::iced::window::Event::Unfocused) => {
             Some(Message::SwitcherUnfocused(window))
@@ -707,6 +712,7 @@ pub struct AuraApp {
     pub(crate) unified_skipped: Vec<OnlineSource>,
     pub(crate) unified_errors: Vec<String>,
     pub(crate) unified_progress: Option<(usize, usize)>,
+    pub(crate) unified_subtitle_visible: bool,
     pub(crate) livewallpapers4free_wallpapers: Vec<OnlineWallpaperItem>,
     pub(crate) livewallpapers4free_page: u32,
     pub(crate) livewallpapers4free_category: String,
@@ -1977,16 +1983,24 @@ impl AuraApp {
     pub(crate) fn sort_videos(&mut self) {
         match self.library_sort {
             LibrarySort::Newest => {
-                self.videos.sort_by(|a, b| b.modified.cmp(&a.modified).then_with(|| a.name_lower.cmp(&b.name_lower)));
+                self.videos.sort_by(|a, b| b.recency().cmp(&a.recency()).then_with(|| a.name_lower.cmp(&b.name_lower)));
             }
             LibrarySort::Oldest => {
-                self.videos.sort_by(|a, b| a.modified.cmp(&b.modified).then_with(|| a.name_lower.cmp(&b.name_lower)));
+                self.videos.sort_by(|a, b| a.recency().cmp(&b.recency()).then_with(|| a.name_lower.cmp(&b.name_lower)));
             }
         }
     }
 
     pub(crate) fn rescan_and_update(&mut self) {
-        self.videos = scan_directories(&self.config.dirs, &self.config.custom_videos);
+        if self.config.prune_stale_media() {
+            let _ = self.config.save();
+        }
+        self.videos = scan_directories(
+            &self.config.dirs,
+            &self.config.custom_videos,
+            &self.config.hidden,
+            &self.config.added_at,
+        );
         self.sort_videos();
         self.update_category_counts();
     }
@@ -2150,7 +2164,12 @@ impl cosmic::Application for AuraApp {
             }
         }
 
-        let videos = scan_directories(&config.dirs, &config.custom_videos);
+        let videos = scan_directories(
+            &config.dirs,
+            &config.custom_videos,
+            &config.hidden,
+            &config.added_at,
+        );
 
         // Spawn async background thumbnail generation
         let mut tasks = Vec::new();
@@ -2386,6 +2405,7 @@ impl cosmic::Application for AuraApp {
             unified_skipped: Vec::new(),
             unified_errors: Vec::new(),
             unified_progress: None,
+            unified_subtitle_visible: true,
             livewallpapers4free_wallpapers: Vec::new(),
             livewallpapers4free_page: 1,
             livewallpapers4free_category: "all".into(),
@@ -3499,6 +3519,10 @@ impl cosmic::Application for AuraApp {
                 }
             }
 
+            Message::HideExploreSubtitle => {
+                self.unified_subtitle_visible = false;
+            }
+
             Message::ExpireNotice(token) => {
                 if token == self.notice_token {
                     self.notice = None;
@@ -4437,6 +4461,16 @@ impl cosmic::Application for AuraApp {
                     self.core_mut().window.sharp_corners = false;
                 }
                 crate::scanner::thumbs::trim_memory();
+                return Task::none();
+            }
+
+            Message::WindowFocused(id) => {
+                // Files can be deleted or moved outside Aura while the window
+                // is hidden in the tray. Refresh the library when the user
+                // comes back to it.
+                if self.core.main_window_id() == Some(id) && self.active_page == Page::Library {
+                    self.rescan_and_update();
+                }
                 return Task::none();
             }
 
@@ -5635,11 +5669,8 @@ impl cosmic::Application for AuraApp {
             }
 
             Message::FileSelected(Some(path)) => {
-                let path_str = path.to_string_lossy().to_string();
-                if !self.config.custom_videos.contains(&path_str) {
-                    self.config.custom_videos.push(path_str.clone());
-                    let _ = self.config.save();
-                }
+                self.config.register_custom_video(&path);
+                let _ = self.config.save();
                 self.rescan_and_update();
 
                 let output = self.selected_output.clone();
@@ -5717,12 +5748,9 @@ impl cosmic::Application for AuraApp {
                 for p in paths {
                     if let Some(ext) = p.extension().and_then(|e| e.to_str()) {
                         if crate::scanner::is_supported_wallpaper_ext(ext) {
-                            let p_str = p.to_string_lossy().to_string();
-                            if !self.config.custom_videos.contains(&p_str) {
-                                self.config.custom_videos.push(p_str);
-                                added_any = true;
-                                apply_last = Some(p.clone());
-                            }
+                            self.config.register_custom_video(&p);
+                            added_any = true;
+                            apply_last = Some(p.clone());
                         }
                     }
                 }
@@ -7109,80 +7137,142 @@ impl cosmic::Application for AuraApp {
             }
 
             Message::RemoveWallpaperFromLibrary(path) => {
-                let path_str = path.to_string_lossy().to_string();
-
-                let was_active = self.config.current.as_deref() == Some(&path_str)
-                    || self.config.wallpapers.values().any(|p| p == &path_str);
+                let was_active = self
+                    .config
+                    .current
+                    .as_deref()
+                    .map(|current| same_path(Path::new(current), &path))
+                    .unwrap_or(false)
+                    || self
+                        .config
+                        .wallpapers
+                        .values()
+                        .any(|assigned| same_path(Path::new(assigned), &path));
 
                 let mut outputs_to_stop = Vec::new();
                 if was_active {
-                    for (out, p) in &self.config.wallpapers {
-                        if p == &path_str {
+                    for (out, assigned) in &self.config.wallpapers {
+                        if same_path(Path::new(assigned), &path) {
                             outputs_to_stop.push(out.clone());
                         }
                     }
                     for out in &outputs_to_stop {
                         self.config.wallpapers.remove(out);
                     }
-                    if self.config.current.as_deref() == Some(&path_str) {
+                    if self
+                        .config
+                        .current
+                        .as_deref()
+                        .map(|current| same_path(Path::new(current), &path))
+                        .unwrap_or(false)
+                    {
                         self.config.current = None;
                     }
                 }
 
-                // Remove from custom_videos (does NOT delete user's file from disk!)
-                self.config.custom_videos.retain(|p| p != &path_str);
+                // Files that live inside a scanned folder cannot be removed by
+                // forgetting a custom entry: the next scan would bring them
+                // back. Hide them instead. The file is never deleted here.
+                let online_dir = crate::online::wallpapers_online_dir();
+                let in_scanned_dir = !path_in(&path, &online_dir)
+                    && self
+                        .config
+                        .dirs
+                        .iter()
+                        .any(|dir| path_in(&path, Path::new(dir)));
+                if in_scanned_dir {
+                    self.config.hide_from_library(&path);
+                } else {
+                    self.config
+                        .custom_videos
+                        .retain(|entry| !same_path(Path::new(entry), &path));
+                    self.config
+                        .added_at
+                        .retain(|entry, _| !same_path(Path::new(entry), &path));
+                }
+                self.config
+                    .favorites
+                    .retain(|entry| !same_path(Path::new(entry), &path));
                 let _ = self.config.save();
                 self.rescan_and_update();
 
+                let status = if in_scanned_dir {
+                    self.language.library_hidden_toast()
+                } else {
+                    self.language.library_removed_toast()
+                };
                 return Task::batch([
                     self.stop_outputs_async(outputs_to_stop),
-                    self.set_status(self.language.library_removed_toast()),
+                    self.set_status(status),
                 ]);
             }
 
             Message::DeleteDownloadedWallpaper(path) => {
-                let path_str = path.to_string_lossy().to_string();
-
-                let was_active = self.config.current.as_deref() == Some(&path_str)
-                    || self.config.wallpapers.values().any(|p| p == &path_str);
+                let was_active = self
+                    .config
+                    .current
+                    .as_deref()
+                    .map(|current| same_path(Path::new(current), &path))
+                    .unwrap_or(false)
+                    || self
+                        .config
+                        .wallpapers
+                        .values()
+                        .any(|assigned| same_path(Path::new(assigned), &path));
 
                 let mut outputs_to_stop = Vec::new();
                 if was_active {
-                    for (out, p) in &self.config.wallpapers {
-                        if p == &path_str {
+                    for (out, assigned) in &self.config.wallpapers {
+                        if same_path(Path::new(assigned), &path) {
                             outputs_to_stop.push(out.clone());
                         }
                     }
                     for out in &outputs_to_stop {
                         self.config.wallpapers.remove(out);
                     }
-                    if self.config.current.as_deref() == Some(&path_str) {
+                    if self
+                        .config
+                        .current
+                        .as_deref()
+                        .map(|current| same_path(Path::new(current), &path))
+                        .unwrap_or(false)
+                    {
                         self.config.current = None;
                     }
                 }
 
-                // Safe check: Only physically delete from disk if located inside the online downloads directory
+                // Safe check: only physically delete files inside Aura's
+                // downloads folder. Report failures instead of pretending the
+                // file was removed.
                 let online_dir = crate::online::wallpapers_online_dir();
-                if path.starts_with(&online_dir) && path.is_file() {
-                    let _ = std::fs::remove_file(&path);
+                let mut delete_error = None;
+                if path_in(&path, &online_dir) {
+                    if let Err(error) = std::fs::remove_file(&path) {
+                        if error.kind() != std::io::ErrorKind::NotFound {
+                            delete_error = Some(error.to_string());
+                        }
+                    }
                 }
 
+                self.config.forget_media(&path);
+                let _ = self.config.save();
                 self.rescan_and_update();
 
                 let fname = path.file_name().unwrap_or_default().to_string_lossy().to_string();
+                let had_error = delete_error.is_some();
+                let status = match delete_error {
+                    Some(error) => self.language.library_delete_failed(&fname, &error),
+                    None => format!("{}: {}", self.language.library_deleted_toast(), fname),
+                };
+                let status_task = if had_error {
+                    self.notify_error(status)
+                } else {
+                    self.set_status(status)
+                };
                 return Task::batch([
                     self.stop_outputs_async(outputs_to_stop),
-                    self.set_status(format!("{}: {}", self.language.library_deleted_toast(), fname)),
+                    status_task,
                 ]);
-            }
-
-            Message::DeleteWallpaper(path) => {
-                let online_dir = crate::online::wallpapers_online_dir();
-                if path.starts_with(&online_dir) {
-                    return Task::done(cosmic::Action::App(Message::DeleteDownloadedWallpaper(path)));
-                } else {
-                    return Task::done(cosmic::Action::App(Message::RemoveWallpaperFromLibrary(path)));
-                }
             }
         }
         Task::none()
@@ -7325,6 +7415,15 @@ impl AuraApp {
     fn navigate_to_page(&mut self, page: Page) -> Task<cosmic::Action<Message>> {
         self.nav.activate_position(Self::page_position(page));
         self.active_page = page;
+        if page == Page::Explore {
+            self.unified_subtitle_visible = true;
+            return Task::batch([
+                self.load_page_data(page),
+                Task::perform(async {
+                    tokio::time::sleep(Duration::from_secs(5)).await;
+                }, |_| cosmic::Action::App(Message::HideExploreSubtitle)),
+            ]);
+        }
         if page == Page::Settings {
             self.selected_settings_category = SettingsCategory::General;
         }
@@ -7342,6 +7441,9 @@ impl AuraApp {
     }
 
     fn load_page_data(&mut self, page: Page) -> Task<cosmic::Action<Message>> {
+        if page == Page::Library {
+            self.rescan_and_update();
+        }
         if page == Page::Explore {
             let need_fetch = match self.explore_source {
                 OnlineSource::MotionBGS => self.motionbgs_wallpapers.is_empty(),

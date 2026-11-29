@@ -80,15 +80,15 @@ Review [install.sh](install.sh) before running a remote script if you prefer.
 
 Download the Linux archive and its `.sha256` file from [Releases](https://github.com/antwny/aura/releases/latest), then extract the archive and run its installer:
 
-The `.sha256` file contains the expected hash. Compare it with the output of `sha256sum aura-v1.12.0-x86_64-linux.tar.gz` before extracting.
+The `.sha256` file contains the expected hash. Compare it with the output of `sha256sum aura-v1.13.0-x86_64-linux.tar.gz` before extracting.
 
 ```bash
-tar -xzf aura-v1.12.0-x86_64-linux.tar.gz
-cd aura-v1.12.0-x86_64-linux
+tar -xzf aura-v1.13.0-x86_64-linux.tar.gz
+cd aura-v1.13.0-x86_64-linux
 ./install.sh --user
 ```
 
-Use `./install.sh --system` for a system-wide install. Replace `1.12.0` in the example with the version you downloaded.
+Use `./install.sh --system` for a system-wide install. Replace `1.13.0` in the example with the version you downloaded.
 
 ### Build from source
 
