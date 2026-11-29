@@ -6,6 +6,7 @@
 # IDE and Editor files
 .idea/
 .vscode/
+.qoder/
 *.swp
 *.swo
 *~
