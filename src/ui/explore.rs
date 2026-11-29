@@ -222,9 +222,10 @@ impl AuraApp {
             );
         }
 
-        if self.unified_skipped.is_empty() {
-            header = header.push(widget::text::caption(lang.explore_unified_subtitle()));
-        } else {
+        if self.unified_subtitle_visible {
+            if self.unified_skipped.is_empty() {
+                header = header.push(widget::text::caption(lang.explore_unified_subtitle()));
+            } else {
             let labels: Vec<&str> = self
                 .unified_skipped
                 .iter()
@@ -239,6 +240,7 @@ impl AuraApp {
                 lang.explore_filter_skipped(),
                 summary
             )));
+            }
         }
 
         if let Some((completed, total)) = self.unified_progress {

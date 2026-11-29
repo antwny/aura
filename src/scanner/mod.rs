@@ -1,10 +1,35 @@
 pub mod thumbs;
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use walkdir::WalkDir;
 
 use crate::config::RotationMediaFilter;
+
+/// Returns true when both paths point to the same file. The plain comparison
+/// covers the common case; canonicalization catches symlinked Pictures folders
+/// and paths written by older Aura versions.
+pub fn same_path(a: &Path, b: &Path) -> bool {
+    if a == b {
+        return true;
+    }
+    match (std::fs::canonicalize(a), std::fs::canonicalize(b)) {
+        (Ok(ca), Ok(cb)) => ca == cb,
+        _ => false,
+    }
+}
+
+/// True when `path` lives inside `base`, resolving symlinks when the plain
+/// prefix check fails (for example `~/Pictures` pointing elsewhere).
+pub fn path_in(path: &Path, base: &Path) -> bool {
+    if path.starts_with(base) {
+        return true;
+    }
+    match (std::fs::canonicalize(path), std::fs::canonicalize(base)) {
+        (Ok(p), Ok(b)) => p.starts_with(b),
+        _ => false,
+    }
+}
 
 pub const VIDEO_EXTENSIONS: &[&str] = &["mp4", "webm", "mkv", "avi", "mov"];
 pub const IMAGE_EXTENSIONS: &[&str] = &["jpg", "jpeg", "png", "webp"];
@@ -67,6 +92,9 @@ pub struct VideoItem {
     pub size_bytes: u64,
     pub size_formatted: String,
     pub modified: u64,
+    /// Unix timestamp of the moment the user imported this file into Aura.
+    /// `None` for files discovered by scanning a folder.
+    pub added_at: Option<u64>,
     pub thumb_path: Option<PathBuf>,
     pub is_video: bool,
     pub is_downloaded: bool,
@@ -87,7 +115,7 @@ impl VideoItem {
             .map(|ext| VIDEO_EXTENSIONS.contains(&ext.to_lowercase().as_str()))
             .unwrap_or(false);
         let online_dir = crate::online::wallpapers_online_dir();
-        let is_downloaded = path.starts_with(&online_dir);
+        let is_downloaded = path_in(&path, &online_dir);
         let name_lower = name.to_lowercase();
         Self {
             path,
@@ -96,10 +124,24 @@ impl VideoItem {
             size_bytes,
             size_formatted,
             modified,
+            added_at: None,
             thumb_path,
             is_video,
             is_downloaded,
         }
+    }
+
+    /// Attaches the import timestamp used by the "newest/oldest" library sort.
+    pub fn with_added_at(mut self, added_at: Option<u64>) -> Self {
+        self.added_at = added_at;
+        self
+    }
+
+    /// Timestamp used for library recency: the import time when the file was
+    /// added manually, otherwise the file's modification time. Taking the max
+    /// keeps a re-downloaded file recent as well.
+    pub fn recency(&self) -> u64 {
+        self.modified.max(self.added_at.unwrap_or(0))
     }
 
     #[allow(dead_code)]
@@ -157,7 +199,12 @@ fn resolve_or_link_thumb(path: &Path) -> Option<PathBuf> {
     None
 }
 
-pub fn scan_directories(dirs: &[String], extra_files: &[String]) -> Vec<VideoItem> {
+pub fn scan_directories(
+    dirs: &[String],
+    extra_files: &[String],
+    hidden: &[String],
+    added_at: &HashMap<String, u64>,
+) -> Vec<VideoItem> {
     let mut items = Vec::new();
     let mut seen_paths = std::collections::HashSet::new();
 
@@ -168,6 +215,49 @@ pub fn scan_directories(dirs: &[String], extra_files: &[String]) -> Vec<VideoIte
         all_dirs.insert(0, online_dir);
     }
 
+    // Resolve the hidden list once. Canonical paths let us match entries even
+    // when the folder is reached through a symlink.
+    let hidden_paths: HashSet<PathBuf> = hidden
+        .iter()
+        .map(|entry| {
+            let path = Path::new(entry);
+            std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
+        })
+        .collect();
+    let is_hidden = |path: &Path| -> bool {
+        if hidden_paths.is_empty() {
+            return false;
+        }
+        if hidden_paths.contains(path) {
+            return true;
+        }
+        std::fs::canonicalize(path)
+            .map(|canonical| hidden_paths.contains(&canonical))
+            .unwrap_or(false)
+    };
+
+    // Import timestamps are keyed by the path stored in the config. Index the
+    // canonical form as well so symlinked or normalized paths still match.
+    let added_index: HashMap<PathBuf, u64> = added_at
+        .iter()
+        .filter_map(|(entry, timestamp)| {
+            std::fs::canonicalize(entry)
+                .ok()
+                .map(|canonical| (canonical, *timestamp))
+        })
+        .collect();
+    let added_for = |path: &Path| -> Option<u64> {
+        if added_at.is_empty() {
+            return None;
+        }
+        if let Some(timestamp) = added_at.get(path.to_string_lossy().as_ref()) {
+            return Some(*timestamp);
+        }
+        std::fs::canonicalize(path)
+            .ok()
+            .and_then(|canonical| added_index.get(&canonical).copied())
+    };
+
     // 1. Scan configured directories
     for dir_str in &all_dirs {
         let dir = Path::new(dir_str);
@@ -177,6 +267,9 @@ pub fn scan_directories(dirs: &[String], extra_files: &[String]) -> Vec<VideoIte
 
         for entry in WalkDir::new(dir).max_depth(2).into_iter().filter_map(|e| e.ok()) {
             let path = entry.path();
+            if is_hidden(path) {
+                continue;
+            }
             if path.is_file() {
                 if let Some(ext) = path.extension().and_then(|e| e.to_str()) {
                     if is_supported_wallpaper_ext(ext) {
@@ -193,6 +286,7 @@ pub fn scan_directories(dirs: &[String], extra_files: &[String]) -> Vec<VideoIte
                                 .unwrap_or(0);
 
                             let thumb_path = resolve_or_link_thumb(path);
+                            let imported_at = added_for(path);
 
                             items.push(VideoItem::new(
                                 canonical,
@@ -201,7 +295,7 @@ pub fn scan_directories(dirs: &[String], extra_files: &[String]) -> Vec<VideoIte
                                 size_formatted,
                                 modified,
                                 thumb_path,
-                            ));
+                            ).with_added_at(imported_at));
                         }
                     }
                 }
@@ -212,6 +306,9 @@ pub fn scan_directories(dirs: &[String], extra_files: &[String]) -> Vec<VideoIte
     // 2. Scan individually added custom files (via XDG Picker or Drag & Drop)
     for file_str in extra_files {
         let path = Path::new(file_str);
+        if is_hidden(path) {
+            continue;
+        }
         if path.is_file() {
             let canonical = path.to_path_buf();
             if seen_paths.insert(canonical.clone()) {
@@ -226,6 +323,7 @@ pub fn scan_directories(dirs: &[String], extra_files: &[String]) -> Vec<VideoIte
                     .unwrap_or(0);
 
                 let thumb_path = resolve_or_link_thumb(path);
+                let imported_at = added_for(path);
 
                 items.push(VideoItem::new(
                     canonical,
@@ -234,7 +332,7 @@ pub fn scan_directories(dirs: &[String], extra_files: &[String]) -> Vec<VideoIte
                     size_formatted,
                     modified,
                     thumb_path,
-                ));
+                ).with_added_at(imported_at));
             }
         }
     }
@@ -442,6 +540,47 @@ mod tests {
         favorites.clear();
         let fallback = rotation_pool_refs(&items, &favorites, true, RotationMediaFilter::All);
         assert_eq!(fallback.len(), 2, "empty favorites keep the historical all-media fallback");
+    }
+
+    #[test]
+    fn test_scan_filters_hidden_and_keeps_import_timestamp() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let visible = dir.path().join("visible.mp4");
+        let hidden = dir.path().join("hidden.mp4");
+        std::fs::write(&visible, b"x").expect("write visible");
+        std::fs::write(&hidden, b"x").expect("write hidden");
+
+        let mut added_at = HashMap::new();
+        added_at.insert(visible.to_string_lossy().to_string(), 42u64);
+
+        let items = scan_directories(
+            &[dir.path().to_string_lossy().to_string()],
+            &[],
+            &[hidden.to_string_lossy().to_string()],
+            &added_at,
+        );
+
+        assert!(items.iter().any(|item| item.path == visible));
+        assert!(!items.iter().any(|item| item.path == hidden));
+        let item = items.iter().find(|item| item.path == visible).expect("visible item");
+        assert_eq!(item.added_at, Some(42));
+        assert!(item.recency() >= 42);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn test_same_path_and_path_in_resolve_symlinks() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let real = dir.path().join("real.mp4");
+        std::fs::write(&real, b"x").expect("write real");
+        let link = dir.path().join("link.mp4");
+        std::os::unix::fs::symlink(&real, &link).expect("symlink file");
+        let base_link = dir.path().join("base-link");
+        std::os::unix::fs::symlink(dir.path(), &base_link).expect("symlink dir");
+
+        assert!(same_path(&real, &link));
+        assert!(path_in(&real, &base_link));
+        assert!(!same_path(&real, &dir.path().join("other.mp4")));
     }
 }
 

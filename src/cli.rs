@@ -122,7 +122,7 @@ fn retire_redundant_wildcard(engine: &mut WallpaperEngine) {
 fn cmd_next() {
     let mut config = Config::load();
     let lang = cli_language();
-    let videos = scan_directories(&config.dirs, &config.custom_videos);
+    let videos = scan_directories(&config.dirs, &config.custom_videos, &config.hidden, &config.added_at);
     if videos.is_empty() {
         println!("{}", lang.cli_no_wallpapers());
         return;
@@ -183,7 +183,7 @@ fn cmd_next() {
 fn cmd_prev() {
     let mut config = Config::load();
     let lang = cli_language();
-    let videos = scan_directories(&config.dirs, &config.custom_videos);
+    let videos = scan_directories(&config.dirs, &config.custom_videos, &config.hidden, &config.added_at);
     if videos.is_empty() {
         println!("{}", lang.cli_no_wallpapers());
         return;
