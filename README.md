@@ -1,20 +1,18 @@
 <div align="center">
-
-<img src="docs/assets/img/logo.svg" alt="Aura logo" width="96" height="96">
-
-# Aura
-
-### The definitive live wallpaper engine for COSMIC Desktop.
-
-**Transform your COSMIC and Wayland workspace (including Niri, Hyprland and Sway) with fluid animated backgrounds, dynamic desktop color matching, and zero lag when gaming. GNOME and KDE Plasma backends are experimental.**
-
-[![Latest release](https://img.shields.io/github/v/release/antwny/aura?label=release)](https://github.com/antwny/aura/releases/latest)
-[![CI](https://github.com/antwny/aura/actions/workflows/ci.yml/badge.svg)](https://github.com/antwny/aura/actions/workflows/ci.yml)
-[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
-
-[Download](https://github.com/antwny/aura/releases/latest) · [Changelog](CHANGELOG.md) · [Report an issue](https://github.com/antwny/aura/issues)
-
+  <img src="docs/assets/img/logo.svg" alt="Aura" width="104" />
+  <h1>Aura</h1>
+  <h3>Bring your desktop to life.</h3>
+  <p>Bring your Linux desktop to life with animated wallpapers, dynamic colors and immersive effects.</p>
+  <a href="https://github.com/antwny/aura/releases/latest"><img src="https://img.shields.io/github/v/release/antwny/aura?style=flat-square&amp;color=8B5CF6" alt="Release" /></a>
+  <a href="https://github.com/antwny/aura/releases"><img src="https://img.shields.io/github/downloads/antwny/aura/total?style=flat-square&amp;color=8B5CF6" alt="Downloads" /></a>
+  <a href="https://github.com/antwny/aura/stargazers"><img src="https://img.shields.io/github/stars/antwny/aura?style=flat-square&amp;color=8B5CF6" alt="Stars" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/antwny/aura?style=flat-square&amp;color=8B5CF6" alt="License" /></a>
+  <p><a href="https://antwny.github.io/aura/">Website</a> · <a href="https://github.com/antwny/aura/releases/latest"><strong>Download</strong></a> · <a href="#desktop-compatibility">Compatibility</a> · <a href="CHANGELOG.md">Changelog</a></p>
+  <br />
+  <a href="https://antwny.github.io/aura/assets/video/aura-showcase.mp4"><img src="docs/assets/video/aura-showcase-preview.webp" alt="Aura desktop showcase — click to watch" width="100%" /></a>
+  <sub>Click to watch Aura in motion.</sub>
 </div>
+
 
 ## Quick Install (One Command)
 
@@ -22,77 +20,129 @@
 curl -fsSL https://raw.githubusercontent.com/antwny/aura/main/install.sh | bash
 ```
 
-Linux x86_64. Installs to `~/.local` by default. See [requirements and other install options](#install).
+Installs to `~/.local` by default. Launch **Aura** from your application menu.
 
-<div align="center">
+[Download manually](https://github.com/antwny/aura/releases/latest) · [System requirements](#installation-options) · [Review installer](install.sh)
 
-<a href="https://antwny.github.io/aura/assets/video/aura-showcase.mp4">
-  <img src="docs/assets/video/aura-showcase-preview.webp" alt="Preview of Aura running on the desktop" width="90%">
-</a>
+## Make your desktop yours
 
-<sub>Click the preview to watch the demo.</sub>
+<table>
+<tr>
+<td width="50%" valign="top">
+<h3>A library of your own</h3>
+Organize local images and videos, save favorites, and schedule wallpaper rotation from a filtered collection.
+</td>
+<td width="50%" valign="top">
+<h3>Discover something new</h3>
+Browse and download wallpapers from online catalogs in Explore, with results appearing as each source responds.
+</td>
+</tr>
+<tr>
+<td valign="top">
+<h3>Motion, on your terms</h3>
+Control playback and automatically pause when fullscreen apps, covered desktops or battery conditions call for it. Options vary by backend.
+</td>
+<td valign="top">
+<h3>Color in harmony</h3>
+Extract colors from your wallpaper to personalize Aura and, on COSMIC, your system accent.
+</td>
+</tr>
+<tr>
+<td valign="top">
+<h3>Every screen, its own mood</h3>
+Assign wallpapers independently to each display or apply a single background across your setup.
+</td>
+<td valign="top">
+<h3>More than a background</h3>
+Bring wallpapers to life with optional cursor-driven depth and audio-reactive effects on supported setups.
+</td>
+</tr>
+<tr>
+<td valign="top">
+<h3>Sound that knows when to stop</h3>
+Control wallpaper audio from Aura or the tray. Automatically mute it while an MPRIS media player is playing.
+</td>
+<td valign="top">
+<h3>Always up to date</h3>
+Check for new releases and install updates directly from Aura, with visible download progress.
+</td>
+</tr>
+</table>
 
-</div>
+## A faster way to change the mood
 
-## What Aura does
+Open the quick wallpaper switcher from your terminal or bind it to a desktop shortcut.
 
-- **Organizes wallpapers:** Add local videos and images, mark favorites, assign a wallpaper to each display, and rotate a filtered selection on a schedule.
-- **Finds new backgrounds:** Browse and download from the online catalogs in Explore. Results appear as each source responds.
-- **Controls playback:** Pause manually or automatically when windows cover the desktop, a fullscreen app is active, or the device is on battery. Available controls depend on the desktop backend.
-- **Manages wallpaper audio:** Adjust volume or mute from Aura and the tray. An optional setting mutes the wallpaper while an MPRIS media player is playing, then restores the chosen audio preference.
-- **Matches the desktop:** Extract colors from the current wallpaper for Aura and, on COSMIC, the system accent.
-- **Offers a quick switcher:** Open the wallpaper picker with `aura switcher`; choose between Classic, Cinematic, and Honeycomb layouts.
-- **Adds optional effects:** Cursor-driven depth and audio-reactive effects use the included helper binaries when supported.
-- **Updates in the app:** Aura checks for releases and shows download progress when an update is installed.
+```bash
+aura switcher
+```
+
+**Classic** · **Cinematic** · **Honeycomb**
+
+Three switcher layouts, one quick way to find your next wallpaper.
 
 ## Desktop compatibility
 
-| Desktop | Wallpapers | Notes |
-| --- | --- | --- |
-| COSMIC and compatible Wayland layer-shell compositors | Static images and videos | Uses `mpvpaper` for the wallpaper layer. Includes support for Niri, Hyprland, and Sway. |
-| GNOME on Wayland | Static images and videos | Experimental. Images use GSettings; videos require the [Hanabi extension](https://github.com/jeffshee/gnome-ext-hanabi). |
-| KDE Plasma | Static images and videos | Experimental. Images use Plasma's native wallpaper API; videos require [Smart Video Wallpaper Reborn](https://github.com/luisbocanegra/plasma-smart-video-wallpaper-reborn). Without the plugin, Aura displays a still poster. |
+| Desktop | Images | Videos | Backend status |
+| :--- | :---: | :---: | :--- |
+| COSMIC | ✓ | ✓ | Supported · mpvpaper |
+| Niri | ✓ | ✓ | Supported · mpvpaper |
+| Hyprland | ✓ | ✓ | Supported · mpvpaper |
+| Sway | ✓ | ✓ | Supported · mpvpaper |
+| GNOME (Wayland) | ✓ | ✓* | Experimental |
+| KDE Plasma | ✓ | ✓* | Experimental |
 
-Aura detects the desktop automatically. The backend can also be selected in Settings. The Static backend is available when video playback is not wanted.
+\* GNOME video playback requires [Hanabi](https://github.com/jeffshee/gnome-ext-hanabi). KDE Plasma video playback requires [Smart Video Wallpaper Reborn](https://github.com/luisbocanegra/plasma-smart-video-wallpaper-reborn); otherwise Aura displays a still poster.
 
-## Install
+Aura automatically detects your desktop. Other compatible Wayland layer-shell compositors may use the mpvpaper backend. You can override the backend in Settings or select Static if you do not want video playback. Available controls vary by backend.
 
-The prebuilt release is for **Linux x86_64**. It includes Aura, `aura-effects`, `aura-depth`, and a precompiled `mpvpaper` 1.9 binary. Video playback still needs the relevant system libraries, and thumbnails need FFmpeg.
+## Installation options
 
-| Distribution | Video and thumbnail dependencies |
-| --- | --- |
+The prebuilt Linux x86_64 release includes Aura, `aura-effects`, `aura-depth`, and precompiled `mpvpaper` 1.9. Video playback requires the relevant system libraries; thumbnails require FFmpeg.
+
+<details>
+<summary><strong>Dependencies by distribution</strong></summary>
+
+| Distribution | Command |
+| :--- | :--- |
 | Arch Linux / CachyOS | `sudo pacman -S --needed mpv ffmpeg` |
 | Pop!_OS / Ubuntu / Debian | `sudo apt install libmpv2 ffmpeg` |
 | Fedora | `sudo dnf install mpv-libs ffmpeg-free` |
 | openSUSE | `sudo zypper install mpv ffmpeg` |
 
-### Installer options
+</details>
 
-The [quick installer](#quick-install-one-command) downloads the latest release and installs Aura under `~/.local` by default. For a system-wide installation, run:
+<details>
+<summary><strong>System-wide installation</strong></summary>
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/antwny/aura/main/install.sh | bash -s -- --system
 ```
 
-Review [install.sh](install.sh) before running a remote script if you prefer.
+Review [install.sh](install.sh) before executing a remote script.
 
-### Install from the archive
+</details>
 
-Download the Linux archive and its `.sha256` file from [Releases](https://github.com/antwny/aura/releases/latest), then extract the archive and run its installer:
+<details>
+<summary><strong>Install from a release archive</strong></summary>
 
-The `.sha256` file contains the expected hash. Compare it with the output of `sha256sum aura-v1.13.0-x86_64-linux.tar.gz` before extracting.
+Download the Linux archive and its `.sha256` file from [Releases](https://github.com/antwny/aura/releases/latest). Compare the archive hash with the expected hash in the `.sha256` file before extracting.
 
 ```bash
+sha256sum aura-v1.13.0-x86_64-linux.tar.gz
 tar -xzf aura-v1.13.0-x86_64-linux.tar.gz
 cd aura-v1.13.0-x86_64-linux
 ./install.sh --user
 ```
 
-Use `./install.sh --system` for a system-wide install. Replace `1.13.0` in the example with the version you downloaded.
+Replace `1.13.0` with your downloaded version. Use `./install.sh --system` for a system-wide installation.
 
-### Build from source
+</details>
 
-Install a current Rust toolchain and the development packages listed in [CONTRIBUTING.md](CONTRIBUTING.md). Then run:
+<details>
+<summary><strong>Build from source</strong></summary>
+
+Install a current Rust toolchain and the development dependencies in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ```bash
 git clone https://github.com/antwny/aura.git
@@ -101,38 +151,72 @@ cargo build --release --locked
 just install
 ```
 
-`just install` installs the app, helper binaries, desktop entry, and icons for the current user. For live wallpapers, it also installs `packaging/mpvpaper` when present or uses the system copy at `/usr/bin/mpvpaper`.
+`just install` installs Aura, helper binaries, desktop entry and icons for the current user. For live wallpapers, it also installs `packaging/mpvpaper` when present or uses `/usr/bin/mpvpaper`.
 
-## Use Aura
+</details>
 
-Launch **Aura** from the application menu or run `aura`. Add a folder or select a file in the Library, then apply it to all displays or choose a specific display. Explore provides downloadable wallpapers; Settings contains playback, audio, appearance, and rotation options.
+## Under your control
 
-Aura does not assign global keyboard shortcuts on your behalf. You can bind these commands in your desktop's shortcut settings:
+Launch Aura with `aura` or from your application menu. Add a folder or file in Library, choose a display, and apply your wallpaper. Explore offers downloadable backgrounds; Settings contains playback, audio, appearance and rotation controls.
+
+<details>
+<summary><strong>Command-line reference</strong></summary>
 
 | Command | Action |
-| --- | --- |
-| `aura switcher` | Open the quick wallpaper switcher |
-| `aura next` / `aura prev` | Move through the current rotation pool |
-| `aura toggle-pause` | Pause or resume the wallpaper |
-| `aura apply /path/to/wallpaper.mp4` | Apply a local file |
-| `aura stop` | Stop the wallpaper |
-| `aura status` | Show the current status |
-| `aura check-update` / `aura update` | Check for or install a release update |
-| `aura --help` | Show all available commands |
+| :--- | :--- |
+| `aura switcher` | Open the wallpaper switcher |
+| `aura next` / `aura prev` | Navigate the rotation pool |
+| `aura toggle-pause` | Pause or resume playback |
+| `aura apply /path/to/wallpaper.mp4` | Apply a local wallpaper |
+| `aura stop` | Stop playback |
+| `aura status` | Show current status |
+| `aura check-update` / `aura update` | Check for or install an update |
+| `aura --help` | List available commands |
 
-For automatic media muting, enable the option in **Settings → Engine → Performance**. It responds to media players that expose playback state through MPRIS on the session bus.
+Aura does not create global keyboard shortcuts. Bind commands in your desktop's shortcut settings.
 
-## Development and support
+</details>
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for build dependencies, tests, and contribution guidance. The main commands are `just check`, `just test`, `just lint`, and `just build`.
+<details>
+<summary><strong>Automatic media muting</strong></summary>
 
-If something is not working, [open an issue](https://github.com/antwny/aura/issues) with your distribution, desktop environment, Aura version, and steps to reproduce it. The release history is in [CHANGELOG.md](CHANGELOG.md).
+Enable the option in **Settings → Engine → Performance**. Aura responds to media players that expose MPRIS playback state on the session bus and restores the selected wallpaper audio preference when appropriate.
 
-## Acknowledgments & License
+</details>
 
-Aura is free and open source software licensed under the [GNU General Public License v3.0 or later](LICENSE).
+## Built in the open
 
-Inspirations and references: [Papyrus](https://github.com/PSGtatitos/papyrus) and [skwd-wall](https://github.com/liixini/skwd-wall).
+Aura is written in Rust and developed as free and open source software.
 
-- **Community:** [@antwny on YouTube](https://www.youtube.com/@antwny) and [@antw-ny on Reddit](https://www.reddit.com/user/antw-ny/).
-- **Support:** Star [Aura on GitHub](https://github.com/antwny/aura) or [donate via PayPal](https://www.paypal.com/donate/?business=antwnyab@gmail.com&no_recurring=0&currency_code=USD).
+Contributions, bug reports and feedback are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for development dependencies and workflows (`just check`, `just test`, `just lint`, `just build`). When reporting a bug, include your distribution, desktop environment, Aura version and reproduction steps.
+
+[Contribute](CONTRIBUTING.md) · [Report a bug](https://github.com/antwny/aura/issues) · [Release history](CHANGELOG.md)
+
+Inspired by [Papyrus](https://github.com/PSGtatitos/papyrus) and [skwd-wall](https://github.com/liixini/skwd-wall).
+
+Licensed under the [GNU GPL v3.0 or later](LICENSE).
+
+---
+
+
+## Community & Support
+
+Aura is free and open-source software.
+
+If you enjoy using Aura, consider starring the repository,
+sharing it with others or supporting its development.
+
+<div align="center">
+  <a href="https://www.youtube.com/@antwny"><img src="https://img.shields.io/badge/YouTube-FF0000?style=for-the-badge&amp;logo=youtube&amp;logoColor=white" alt="YouTube" /></a>
+  <a href="https://www.reddit.com/user/antw-ny/"><img src="https://img.shields.io/badge/Reddit-FF4500?style=for-the-badge&amp;logo=reddit&amp;logoColor=white" alt="Reddit" /></a>
+  <a href="https://github.com/antwny"><img src="https://img.shields.io/badge/GitHub-181717?style=for-the-badge&amp;logo=github&amp;logoColor=white" alt="GitHub" /></a>
+  <a href="https://www.paypal.com/donate/?business=antwnyab@gmail.com&amp;no_recurring=0&amp;currency_code=USD"><img src="https://img.shields.io/badge/Donate-003087?style=for-the-badge&amp;logo=paypal&amp;logoColor=white" alt="Donate" /></a>
+</div>
+
+---
+
+<div align="center">
+  <img src="docs/assets/img/logo.svg" width="48" alt="Aura" />
+  <p><strong>Bring your desktop to life.</strong></p>
+  <a href="https://github.com/antwny/aura"><img src="https://img.shields.io/badge/Star%20on%20GitHub-181717?style=for-the-badge&amp;logo=github&amp;logoColor=white" alt="Star on GitHub" /></a>
+</div>
