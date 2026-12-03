@@ -394,65 +394,6 @@ body {
   align-items: center;
 }
 
-/* Version Pill (.verpill) */
-.verpill {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s-2);
-  width: fit-content;
-  margin-bottom: var(--s-5);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: var(--r-pill);
-  background: rgba(255, 255, 255, 0.04);
-  backdrop-filter: blur(8px);
-  padding: 6px 14px;
-  text-decoration: none;
-  white-space: nowrap;
-  transition: all var(--t-fast) var(--ease);
-}
-.verpill:hover {
-  border-color: rgba(255, 255, 255, 0.25);
-  background: rgba(255, 255, 255, 0.08);
-  transform: translateY(-1px);
-}
-
-.verpill__dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--ok);
-  box-shadow: 0 0 0 3px rgba(63, 185, 80, 0.2);
-  flex: none;
-  animation: dotPulse 2s ease-in-out infinite;
-}
-
-@keyframes dotPulse {
-  0%, 100% { transform: scale(1); opacity: 0.9; }
-  50% { transform: scale(1.2); opacity: 1; box-shadow: 0 0 0 5px rgba(63, 185, 80, 0); }
-}
-
-.verpill__ver {
-  font-size: 0.82rem;
-  color: var(--ink-0);
-  font-weight: 600;
-}
-
-.verpill__tag {
-  font-size: 0.82rem;
-  color: var(--ink-2);
-}
-
-.verpill__arw {
-  width: 14px;
-  height: 14px;
-  color: var(--ink-2);
-  transition: transform var(--t-fast) var(--ease);
-}
-.verpill:hover .verpill__arw {
-  transform: translateX(2px);
-  color: var(--ink-0);
-}
-
 /* Hero Typography */
 .hero__title {
   font-family: var(--font-display);
@@ -1209,6 +1150,12 @@ body {
 
 .dl__spec {
   font-size: 0.84rem;
+  color: var(--ink-2);
+}
+
+.dl__review-note {
+  margin-top: var(--s-2);
+  font-size: 0.82rem;
   color: var(--ink-2);
 }
 
