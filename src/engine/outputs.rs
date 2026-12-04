@@ -238,7 +238,7 @@ pub fn detect_outputs() -> Vec<MonitorOutput> {
     outputs
 }
 
-fn detect_niri_outputs() -> Option<Vec<MonitorOutput>> {
+pub(super) fn detect_niri_outputs() -> Option<Vec<MonitorOutput>> {
     let output = Command::new("niri")
         .args(["msg", "--json", "outputs"])
         .output()

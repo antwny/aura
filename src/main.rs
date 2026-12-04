@@ -13,6 +13,7 @@ mod scanner;
 mod theme;
 mod tray;
 mod online;
+mod restart;
 mod system;
 mod toplevels;
 mod ui;
@@ -78,6 +79,10 @@ fn icon_theme_installed(name: &str) -> bool {
 }
 
 fn main() -> cosmic::iced::Result {
+    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--restart-helper")) {
+        restart::run_helper();
+        return Ok(());
+    }
     ensure_environment();
     let args: Vec<String> = std::env::args().collect();
     if cli::is_pure_cli(&args) {

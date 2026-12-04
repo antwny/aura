@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
-use std::sync::{Condvar, LazyLock, Mutex};
+use std::sync::{mpsc, Arc, Condvar, LazyLock, Mutex, OnceLock};
 
 use image::codecs::png::{CompressionType, FilterType, PngEncoder};
 use image::ImageEncoder;
@@ -192,6 +192,27 @@ static HONEYCOMB_IN_FLIGHT: LazyLock<Mutex<HashSet<PathBuf>>> =
     LazyLock::new(|| Mutex::new(HashSet::new()));
 static CLASSIC_IN_FLIGHT: LazyLock<Mutex<HashSet<PathBuf>>> =
     LazyLock::new(|| Mutex::new(HashSet::new()));
+
+type HudJob = Box<dyn FnOnce() + Send>;
+static HUD_WORKERS: OnceLock<mpsc::SyncSender<HudJob>> = OnceLock::new();
+
+fn queue_hud_job(job: HudJob) -> bool {
+    let sender = HUD_WORKERS.get_or_init(|| {
+        let (sender, receiver) = mpsc::sync_channel::<HudJob>(24);
+        let receiver = Arc::new(Mutex::new(receiver));
+        let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
+        for _ in 0..(cores / 2).clamp(1, 2) {
+            let receiver = Arc::clone(&receiver);
+            std::thread::spawn(move || loop {
+                let job = receiver.lock().ok().and_then(|queue| queue.recv().ok());
+                let Some(job) = job else { break };
+                job();
+            });
+        }
+        sender
+    });
+    sender.try_send(job).is_ok()
+}
 static POSTER_IN_FLIGHT: LazyLock<Mutex<HashSet<PathBuf>>> =
     LazyLock::new(|| Mutex::new(HashSet::new()));
 
@@ -634,18 +655,8 @@ pub fn cinematic_thumb_handle(
         return Some(handle);
     }
 
-    if tokio::runtime::Handle::try_current().is_ok() {
-        trigger_cinematic_thumb_async(media_path.to_path_buf(), is_active, accent_rgb, scale);
-        None
-    } else {
-        let path = generate_cinematic_thumb_sync(media_path, is_active, accent_rgb, scale)?;
-        let handle = cosmic::iced::widget::image::Handle::from_path(path);
-        if let Ok(mut cache) = THUMB_HANDLE_CACHE.lock() {
-            let (w, h) = cinematic_dimensions(scale);
-            cache.insert(key, handle.clone(), w, h);
-        }
-        Some(handle)
-    }
+    trigger_cinematic_thumb_async(media_path.to_path_buf(), is_active, accent_rgb, scale);
+    None
 }
 
 fn cinematic_dimensions(scale: u8) -> (u32, u32) {
@@ -672,12 +683,18 @@ pub fn trigger_cinematic_thumb_async(
     };
     if in_flight.insert(cached_path.clone()) {
         drop(in_flight);
-        tokio::task::spawn_blocking(move || {
+        let job_path = cached_path.clone();
+        let queued = queue_hud_job(Box::new(move || {
             let _ = generate_cinematic_thumb_sync(&media_path, is_active, accent_rgb, scale);
+            if let Ok(mut in_flight) = CINEMATIC_IN_FLIGHT.lock() {
+                in_flight.remove(&job_path);
+            }
+        }));
+        if !queued {
             if let Ok(mut in_flight) = CINEMATIC_IN_FLIGHT.lock() {
                 in_flight.remove(&cached_path);
             }
-        });
+        }
     }
 }
 
@@ -709,12 +726,8 @@ pub fn cinematic_thumb_for_media(
         return Some(cached_path);
     }
 
-    if tokio::runtime::Handle::try_current().is_ok() {
-        trigger_cinematic_thumb_async(media_path.to_path_buf(), is_active, accent_rgb, scale);
-        None
-    } else {
-        generate_cinematic_thumb_sync(media_path, is_active, accent_rgb, scale)
-    }
+    trigger_cinematic_thumb_async(media_path.to_path_buf(), is_active, accent_rgb, scale);
+    None
 }
 
 pub fn generate_honeycomb_thumb_sync(
@@ -869,18 +882,8 @@ pub fn honeycomb_thumb_handle(
         return Some(handle);
     }
 
-    if tokio::runtime::Handle::try_current().is_ok() {
-        trigger_honeycomb_thumb_async(media_path.to_path_buf(), is_active, accent_rgb, scale);
-        None
-    } else {
-        let path = generate_honeycomb_thumb_sync(media_path, is_active, accent_rgb, scale)?;
-        let handle = cosmic::iced::widget::image::Handle::from_path(path);
-        if let Ok(mut cache) = THUMB_HANDLE_CACHE.lock() {
-            let (w, h) = honeycomb_dimensions(scale);
-            cache.insert(key, handle.clone(), w, h);
-        }
-        Some(handle)
-    }
+    trigger_honeycomb_thumb_async(media_path.to_path_buf(), is_active, accent_rgb, scale);
+    None
 }
 
 fn honeycomb_dimensions(scale: u8) -> (u32, u32) {
@@ -906,12 +909,18 @@ pub fn trigger_honeycomb_thumb_async(
     };
     if in_flight.insert(cached_path.clone()) {
         drop(in_flight);
-        tokio::task::spawn_blocking(move || {
+        let job_path = cached_path.clone();
+        let queued = queue_hud_job(Box::new(move || {
             let _ = generate_honeycomb_thumb_sync(&media_path, is_active, accent_rgb, scale);
+            if let Ok(mut in_flight) = HONEYCOMB_IN_FLIGHT.lock() {
+                in_flight.remove(&job_path);
+            }
+        }));
+        if !queued {
             if let Ok(mut in_flight) = HONEYCOMB_IN_FLIGHT.lock() {
                 in_flight.remove(&cached_path);
             }
-        });
+        }
     }
 }
 
@@ -943,12 +952,8 @@ pub fn honeycomb_thumb_for_media(
         return Some(cached_path);
     }
 
-    if tokio::runtime::Handle::try_current().is_ok() {
-        trigger_honeycomb_thumb_async(media_path.to_path_buf(), is_active, accent_rgb, scale);
-        None
-    } else {
-        generate_honeycomb_thumb_sync(media_path, is_active, accent_rgb, scale)
-    }
+    trigger_honeycomb_thumb_async(media_path.to_path_buf(), is_active, accent_rgb, scale);
+    None
 }
 
 /// Classic cards are not skewed and do not depend on the accent color. There is
@@ -988,17 +993,8 @@ pub fn classic_thumb_handle(
         }
         return Some(handle);
     }
-    if tokio::runtime::Handle::try_current().is_ok() {
-        trigger_classic_thumb_async(media_path.to_path_buf(), scale);
-        None
-    } else {
-        let path = generate_classic_thumb_sync(media_path, scale)?;
-        let handle = cosmic::iced::widget::image::Handle::from_path(path);
-        if let Ok(mut cache) = THUMB_HANDLE_CACHE.lock() {
-            cache.insert(key, handle.clone(), 300 * scale as u32, 188 * scale as u32);
-        }
-        Some(handle)
-    }
+    trigger_classic_thumb_async(media_path.to_path_buf(), scale);
+    None
 }
 
 pub fn trigger_classic_thumb_async(media_path: PathBuf, scale: u8) {
@@ -1013,12 +1009,18 @@ pub fn trigger_classic_thumb_async(media_path: PathBuf, scale: u8) {
     };
     if in_flight.insert(cached_path.clone()) {
         drop(in_flight);
-        tokio::task::spawn_blocking(move || {
+        let job_path = cached_path.clone();
+        let queued = queue_hud_job(Box::new(move || {
             let _ = generate_classic_thumb_sync(&media_path, scale);
+            if let Ok(mut in_flight) = CLASSIC_IN_FLIGHT.lock() {
+                in_flight.remove(&job_path);
+            }
+        }));
+        if !queued {
             if let Ok(mut in_flight) = CLASSIC_IN_FLIGHT.lock() {
                 in_flight.remove(&cached_path);
             }
-        });
+        }
     }
 }
 
@@ -1157,7 +1159,7 @@ mod tests {
             .save_with_format(&src_img_path, image::ImageFormat::Png)
             .expect("save dummy");
 
-        let generated = cinematic_thumb_for_media(&src_img_path, true, Some([255, 100, 50]), 1);
+        let generated = generate_cinematic_thumb_sync(&src_img_path, true, Some([255, 100, 50]), 1);
         assert!(generated.is_some(), "Cinematic thumbnail should be generated");
         let path = generated.unwrap();
         assert!(path.to_string_lossy().ends_with("_act_ff6432.png"));
@@ -1180,7 +1182,7 @@ mod tests {
             .save_with_format(&src_img_path, image::ImageFormat::Png)
             .expect("save dummy");
 
-        let generated = cinematic_thumb_for_media(&src_img_path, false, Some([255, 100, 50]), 2);
+        let generated = generate_cinematic_thumb_sync(&src_img_path, false, Some([255, 100, 50]), 2);
         let path = generated.expect("2x cinematic thumbnail");
         assert!(path.to_string_lossy().ends_with("_inact_s2.png"));
 
@@ -1201,7 +1203,7 @@ mod tests {
             .save_with_format(&src_img_path, image::ImageFormat::Png)
             .expect("save dummy hex");
 
-        let generated = honeycomb_thumb_for_media(&src_img_path, true, Some([255, 100, 50]), 1);
+        let generated = generate_honeycomb_thumb_sync(&src_img_path, true, Some([255, 100, 50]), 1);
         assert!(generated.is_some(), "Honeycomb thumbnail should be generated");
         let path = generated.unwrap();
         assert!(path.to_string_lossy().ends_with("_act_ff6432.png"));
@@ -1370,7 +1372,10 @@ pub async fn generate_thumbnail(media_path: &Path) -> Option<PathBuf> {
         return Some(thumb_path);
     }
 
-    let sem = THUMB_SEMAPHORE.get_or_init(|| tokio::sync::Semaphore::new(2));
+    let sem = THUMB_SEMAPHORE.get_or_init(|| {
+        let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
+        tokio::sync::Semaphore::new((cores / 3).clamp(1, 2))
+    });
     let _permit = sem.acquire().await.ok()?;
 
     if thumb_path.exists() {

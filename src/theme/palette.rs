@@ -122,6 +122,13 @@ pub fn apply_cosmic_mode(is_dark: bool) {
     atomic_write(&mode_dir.join("is_dark"), if is_dark { "true\n" } else { "false\n" });
 }
 
+pub fn apply_gnome_mode(is_dark: bool) {
+    let value = if is_dark { "prefer-dark" } else { "default" };
+    let _ = std::process::Command::new("gsettings")
+        .args(["set", "org.gnome.desktop.interface", "color-scheme", value])
+        .status();
+}
+
 /// Extract only the accent color used by Aura's own libcosmic theme.
 pub fn extract_accent(thumb_path: &Path) -> Option<RgbColor> {
     extract_palette(thumb_path).map(|palette| palette.dominant_color)
@@ -129,12 +136,17 @@ pub fn extract_accent(thumb_path: &Path) -> Option<RgbColor> {
 
 /// Build an app-local libcosmic theme with the wallpaper accent. This never
 /// modifies COSMIC/GNOME/KDE settings; it only styles Aura itself.
-pub fn app_theme_with_accent(accent: RgbColor) -> cosmic::Theme {
+pub fn app_theme_with_accent_mode(accent: RgbColor, dark: Option<bool>) -> cosmic::Theme {
     use cosmic::cosmic_config::CosmicConfigEntry;
     use cosmic::cosmic_theme::palette::Srgb;
     use cosmic::cosmic_theme::ThemeBuilder;
 
-    let base = cosmic::theme::system_preference();
+    let preference = cosmic::theme::system_preference();
+    let base = match dark {
+        Some(true) if !preference.cosmic().is_dark => cosmic::Theme::dark(),
+        Some(false) if preference.cosmic().is_dark => cosmic::Theme::light(),
+        _ => preference,
+    };
     let base_theme = base.cosmic();
     let accent = Srgb::new(
         accent.r.clamp(0.0, 1.0),
@@ -365,6 +377,13 @@ mod tests {
         assert!(accent.r > 0.8);
         assert!(accent.g < 0.2);
         assert!(accent.b < 0.25);
+    }
+
+    #[test]
+    fn app_accent_respects_requested_appearance() {
+        let accent = RgbColor { r: 0.3, g: 0.5, b: 0.7 };
+        assert!(app_theme_with_accent_mode(accent, Some(true)).cosmic().is_dark);
+        assert!(!app_theme_with_accent_mode(accent, Some(false)).cosmic().is_dark);
     }
 
     #[test]

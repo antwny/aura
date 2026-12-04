@@ -1034,88 +1034,94 @@ impl AuraApp {
 
     /// Section 6: Dynamic accent theme and system appearance mode.
     fn view_appearance_section(&self) -> Element<'_, Message> {
-        let auto_theme_desc = if self.desktop_environment() == DesktopEnvironment::Cosmic {
-            self.language.settings_auto_theme_desc_cosmic()
-        } else {
-            self.language.settings_auto_theme_desc_app_only()
+        let auto_theme_desc = match self.desktop_environment() {
+            DesktopEnvironment::Cosmic => self.language.settings_auto_theme_desc_cosmic(),
+            DesktopEnvironment::Niri if self.integration.dms => {
+                self.language.settings_auto_theme_desc_shell()
+            }
+            _ => self.language.settings_auto_theme_desc_app_only(),
         };
-        let section = widget::column::with_capacity(5)
+        let mut section = widget::column::with_capacity(3)
             .spacing(14)
             .padding(if self.window_width < 620.0 { 12 } else { 18 })
             .push(
-                self.settings_flex_row(vec![
-                    widget::icon::from_name("preferences-system-symbolic").into(),
-                    widget::text::title3(self.language.settings_section_appearance()).into(),
-                        widget::container(widget::text::caption(self.desktop_environment().label()).size(11))
-                            .padding([2, 8])
-                            .class(cosmic::theme::Container::Card)
-                            .into(),
-                    ], 10)
+                self.settings_flex_row(
+                    vec![
+                        widget::icon::from_name("preferences-system-symbolic").into(),
+                        widget::text::title3(self.language.settings_section_appearance()).into(),
+                        widget::container(
+                            widget::text::caption(self.desktop_environment().label()).size(11),
+                        )
+                        .padding([2, 8])
+                        .class(cosmic::theme::Container::Card)
+                        .into(),
+                    ],
+                    10,
+                ),
             )
             .push(
-                widget::row::with_capacity(2)
-                    .spacing(16)
-                    .align_y(Alignment::Center)
-                    .push(widget::toggler(self.config.auto_theme).on_toggle(Message::ToggleAutoTheme))
-                    .push(
-                        widget::column::with_capacity(2)
-                            .spacing(2)
-                            .push(widget::text::body(self.language.settings_auto_theme()))
-                            .push(widget::text::caption(auto_theme_desc))
-                    )
-            )
-            .push(
-                widget::column::with_capacity(3)
-                    .spacing(8)
-                    .push(widget::text::body(self.language.settings_theme_mode_title()))
-                    .push(
-                self.settings_flex_row(vec![
-                                if self.config.theme_mode == crate::config::ThemeMode::Auto {
-                                    widget::button::suggested(self.language.settings_theme_mode_auto())
-                                } else {
-                                    widget::button::standard(self.language.settings_theme_mode_auto())
-                                }
-                                .leading_icon(widget::icon::from_name("view-refresh-symbolic"))
-                                .on_press(Message::SelectThemeMode(crate::config::ThemeMode::Auto))
-                                .into(),
-                                if self.config.theme_mode == crate::config::ThemeMode::Dark {
-                                    widget::button::suggested(self.language.settings_theme_mode_dark())
-                                } else {
-                                    widget::button::standard(self.language.settings_theme_mode_dark())
-                                }
-                                .leading_icon(widget::icon::from_name("weather-clear-night-symbolic"))
-                                .on_press(Message::SelectThemeMode(crate::config::ThemeMode::Dark))
-                                .into(),
-                                if self.config.theme_mode == crate::config::ThemeMode::Light {
-                                    widget::button::suggested(self.language.settings_theme_mode_light())
-                                } else {
-                                    widget::button::standard(self.language.settings_theme_mode_light())
-                                }
-                                .leading_icon(widget::icon::from_name("weather-clear-symbolic"))
-                                .on_press(Message::SelectThemeMode(crate::config::ThemeMode::Light))
-                                .into(),
-                                if self.config.theme_mode == crate::config::ThemeMode::Manual {
-                                    widget::button::suggested(self.language.settings_theme_mode_manual())
-                                } else {
-                                    widget::button::standard(self.language.settings_theme_mode_manual())
-                                }
-                                .leading_icon(widget::icon::from_name("preferences-system-symbolic"))
-                                .on_press(Message::SelectThemeMode(crate::config::ThemeMode::Manual))
-                                .into(),
-                            ], 8)
-                    )
-                    .push(widget::text::caption(match self.config.theme_mode {
-                        crate::config::ThemeMode::Auto => self.language.settings_theme_mode_auto_desc(),
-                        crate::config::ThemeMode::Dark => self.language.settings_theme_mode_dark_desc(),
-                        crate::config::ThemeMode::Light => self.language.settings_theme_mode_light_desc(),
-                        crate::config::ThemeMode::Manual => self.language.settings_theme_mode_manual_desc(),
-                    }))
+                widget::container(
+                    widget::row::with_capacity(2)
+                        .spacing(16)
+                        .align_y(Alignment::Center)
+                        .push(
+                            widget::toggler(self.config.auto_theme)
+                                .on_toggle(Message::ToggleAutoTheme),
+                        )
+                        .push(
+                            widget::column::with_capacity(2)
+                                .spacing(2)
+                                .push(widget::text::body(self.language.settings_auto_theme()))
+                                .push(widget::text::caption(auto_theme_desc)),
+                        ),
+                )
+                .padding(16)
+                .width(Length::Fill)
+                .class(cosmic::theme::Container::Card),
             );
+        let choices = [
+            (crate::config::ThemeMode::Auto, self.language.settings_theme_mode_auto(), self.language.settings_theme_mode_auto_desc(), "view-refresh-symbolic"),
+            (crate::config::ThemeMode::Dark, self.language.settings_theme_mode_dark(), self.language.settings_theme_mode_dark_desc(), "weather-clear-night-symbolic"),
+            (crate::config::ThemeMode::Light, self.language.settings_theme_mode_light(), self.language.settings_theme_mode_light_desc(), "weather-clear-symbolic"),
+            (crate::config::ThemeMode::Manual, self.language.settings_theme_mode_manual(), self.language.settings_theme_mode_manual_desc(), "preferences-system-symbolic"),
+        ];
+        let mut mode_choices = widget::column::with_capacity(choices.len()).spacing(8);
+        for (mode, label, description, icon) in choices {
+            let button = if self.config.theme_mode == mode {
+                widget::button::suggested(label)
+            } else {
+                widget::button::standard(label)
+            };
+            mode_choices = mode_choices.push(
+                widget::container(self.settings_flex_row(vec![
+                    button.leading_icon(widget::icon::from_name(icon))
+                        .on_press(Message::SelectThemeMode(mode)).into(),
+                    widget::text::caption(description).into(),
+                ], 12))
+                .padding([8, 10])
+                .width(Length::Fill)
+                .class(cosmic::theme::Container::Secondary),
+            );
+        }
+        if matches!(self.desktop_environment(), DesktopEnvironment::Cosmic | DesktopEnvironment::Gnome)
+            || (self.desktop_environment() == DesktopEnvironment::Niri && self.integration.dms)
+        {
+            section = section.push(
+                widget::container(
+                    widget::column::with_capacity(3)
+                        .spacing(12)
+                        .push(widget::text::body(
+                            self.language.settings_theme_mode_title(),
+                        ))
+                        .push(mode_choices),
+                )
+                .padding(16)
+                .width(Length::Fill)
+                .class(cosmic::theme::Container::Card),
+            );
+        }
 
-        widget::container(section)
-            .width(Length::Fill)
-            .class(cosmic::theme::Container::Card)
-            .into()
+        widget::container(section).width(Length::Fill).into()
     }
 
     /// Section 7: Management of monitored filesystem directories.

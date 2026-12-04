@@ -1563,6 +1563,16 @@ impl Language {
         }
     }
 
+    pub fn settings_auto_theme_desc_shell(&self) -> &'static str {
+        match self {
+            Language::Es => "Aplica el color del fondo a Aura y al tema dinámico del shell activo",
+            Language::En => "Applies wallpaper colors to Aura and the active shell's dynamic theme",
+            Language::Fr => {
+                "Applique les couleurs du fond à Aura et au thème dynamique du shell actif"
+            }
+        }
+    }
+
     pub fn settings_auto_theme_desc_app_only(&self) -> &'static str {
         match self {
             Language::Es => "Aplica el color predominante solo dentro de Aura; no modifica el acento de este escritorio",
@@ -1573,9 +1583,9 @@ impl Language {
 
     pub fn settings_theme_mode_title(&self) -> &'static str {
         match self {
-            Language::Es => "Modo de Apariencia del Sistema (COSMIC)",
-            Language::En => "System Appearance Mode (COSMIC)",
-            Language::Fr => "Mode d’apparence du système (COSMIC)",
+            Language::Es => "Modo de apariencia del escritorio",
+            Language::En => "Desktop appearance mode",
+            Language::Fr => "Mode d’apparence du bureau",
         }
     }
 
@@ -1637,9 +1647,9 @@ impl Language {
 
     pub fn settings_theme_mode_manual_desc(&self) -> &'static str {
         match self {
-            Language::Es => "Aura no modificará el modo oscuro/claro del sistema, respetando tu configuración manual o programada de COSMIC.",
-            Language::En => "Aura will not alter the system dark/light mode, respecting your manual or scheduled COSMIC settings.",
-            Language::Fr => "Aura ne modifiera pas le mode clair/sombre du système et respectera vos réglages COSMIC manuels ou programmés.",
+            Language::Es => "Aura no modificará el modo oscuro/claro del sistema, respetando tu configuración manual o programada.",
+            Language::En => "Aura will not alter the system dark/light mode, respecting your manual or scheduled settings.",
+            Language::Fr => "Aura ne modifiera pas le mode clair/sombre du système et respectera vos réglages manuels ou programmés.",
         }
     }
 
@@ -3955,9 +3965,9 @@ impl Language {
 
     pub fn settings_integration_underlay_desc(&self) -> &'static str {
         match self {
-            Language::Es => "Opcional. La versión actual de DMS no expone un IPC estable para fijar una ruta; si no está disponible, Aura mantiene su transición propia.",
-            Language::En => "Optional. Current DMS does not expose a stable IPC to set a path; when unavailable, Aura keeps its own transition.",
-            Language::Fr => "Facultatif. La version actuelle de DMS n’expose pas d’IPC stable pour définir un chemin ; sinon Aura utilise sa propre transition.",
+            Language::Es => "En Niri, Aura comparte la imagen o un fotograma del vídeo con DMS para el fondo de sus superficies translúcidas.",
+            Language::En => "On Niri, Aura shares the image or a video still with DMS for the background of its translucent surfaces.",
+            Language::Fr => "Sous Niri, Aura transmet à DMS l’image ou une image extraite du fond vidéo pour l’arrière-plan de ses surfaces translucides.",
         }
     }
 

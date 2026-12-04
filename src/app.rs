@@ -484,7 +484,7 @@ pub enum Message {
     UpdateCheckResult { result: Result<crate::online::updater::ReleaseInfo, String>, user_initiated: bool },
     PerformGuiUpdate { download_url: String, checksum_url: String, version: String },
     GuiUpdateProgress { downloaded: u64, total: Option<u64> },
-    GuiUpdateResult(Result<String, String>),
+    GuiUpdateResult(Result<(String, String), String>),
     RestartApp,
     OpenQuickSwitcher,
     CloseQuickSwitcher,
@@ -746,6 +746,7 @@ pub struct AuraApp {
     pub(crate) favorites_set: std::collections::HashSet<String>,
     pub(crate) category_counts: (usize, usize, usize, usize, usize),
     pub(crate) update_status: UpdateStatus,
+    pub(crate) updated_binary: Option<PathBuf>,
     pub(crate) pending_auto_apply_id: Option<String>,
     pub(crate) last_update_check: Option<Instant>,
     pub(crate) switcher_window_id: Option<cosmic::iced::window::Id>,
@@ -808,10 +809,19 @@ impl AuraApp {
         if !self.config.auto_theme {
             return Task::none();
         }
-        let Some(accent) = crate::theme::extract_accent(source) else {
+        let Some(palette) = crate::theme::palette::extract_palette(source) else {
             return Task::none();
         };
-        cosmic::command::set_theme(crate::theme::app_theme_with_accent(accent))
+        let dark = match self.config.theme_mode {
+            crate::config::ThemeMode::Dark => Some(true),
+            crate::config::ThemeMode::Light => Some(false),
+            crate::config::ThemeMode::Auto => Some(palette.is_dark),
+            crate::config::ThemeMode::Manual => None,
+        };
+        cosmic::command::set_theme(crate::theme::palette::app_theme_with_accent_mode(
+            palette.dominant_color,
+            dark,
+        ))
     }
 
     fn reset_app_theme_task(&self) -> Task<cosmic::Action<Message>> {
@@ -830,12 +840,38 @@ impl AuraApp {
     fn apply_wallpaper_theme(&self, wallpaper: &Path) -> Task<cosmic::Action<Message>> {
         let source = self.wallpaper_theme_source(wallpaper);
         if self.config.auto_theme || self.config.theme_mode != crate::config::ThemeMode::Manual {
-            crate::theme::apply_cosmic_theme(
-                &source,
-                self.config.auto_theme,
-                self.config.theme_mode,
-                self.desktop_environment() == DesktopEnvironment::Cosmic,
-            );
+            match self.desktop_environment() {
+                DesktopEnvironment::Cosmic => {
+                    crate::theme::apply_cosmic_theme(
+                        &source,
+                        self.config.auto_theme,
+                        self.config.theme_mode,
+                        true,
+                    );
+                }
+                DesktopEnvironment::Niri => {
+                    crate::engine::integration::sync_dms_appearance(
+                        &source,
+                        self.config.auto_theme,
+                        self.config.theme_mode,
+                    );
+                }
+                DesktopEnvironment::Gnome => {
+                    let dark = match self.config.theme_mode {
+                        crate::config::ThemeMode::Dark => Some(true),
+                        crate::config::ThemeMode::Light => Some(false),
+                        crate::config::ThemeMode::Auto => {
+                            crate::theme::palette::extract_palette(&source)
+                                .map(|palette| palette.is_dark)
+                        }
+                        crate::config::ThemeMode::Manual => None,
+                    };
+                    if let Some(dark) = dark {
+                        crate::theme::palette::apply_gnome_mode(dark);
+                    }
+                }
+                _ => {}
+            }
         }
         if self.config.auto_theme {
             self.app_accent_task(&source)
@@ -2439,6 +2475,7 @@ impl cosmic::Application for AuraApp {
             favorites_set,
             category_counts: (0, 0, 0, 0, 0),
             update_status: UpdateStatus::Idle,
+            updated_binary: None,
             pending_auto_apply_id: None,
             last_update_check: None,
             switcher_window_id: None,
@@ -4623,6 +4660,7 @@ impl cosmic::Application for AuraApp {
             }
 
             Message::PerformGuiUpdate { download_url, checksum_url, version } => {
+                self.updated_binary = None;
                 if matches!(self.update_status, UpdateStatus::Downloading { .. }) { return Task::none(); }
                 self.update_status = UpdateStatus::Downloading { downloaded: 0, total: None };
                 self.notice_token = self.notice_token.wrapping_add(1);
@@ -4634,7 +4672,7 @@ impl cosmic::Application for AuraApp {
                     let handle = tokio::spawn(async move {
                         crate::online::updater::perform_update_with_progress(&client, &download_url, &checksum_url,
                             move |downloaded, total| { let _ = tx.try_send((downloaded, total)); }).await
-                            .map(|_| version)
+                            .map(|path| (version, path))
                     });
                     while let Some((downloaded, total)) = rx.recv().await {
                         let _ = output.send(cosmic::Action::App(Message::GuiUpdateProgress { downloaded, total })).await;
@@ -4659,7 +4697,8 @@ impl cosmic::Application for AuraApp {
 
             Message::GuiUpdateResult(res) => {
                 match res {
-                    Ok(ver) => {
+                    Ok((ver, path)) => {
+                        self.updated_binary = Some(PathBuf::from(path));
                         self.update_status = UpdateStatus::UpdatedSuccess { new_version: ver.clone() };
                         return self.notify_with_action(
                             self.language.about_updated_toast(&ver),
@@ -4675,28 +4714,18 @@ impl cosmic::Application for AuraApp {
             }
 
             Message::RestartApp => {
-                let home = std::env::var("HOME").unwrap_or_default();
-                let local_bin = std::path::PathBuf::from(&home).join(".local/bin/aura");
-                let exe_path = if local_bin.is_file() {
-                    local_bin.to_string_lossy().to_string()
-                } else if let Ok(current) = std::env::current_exe() {
-                    let mut s = current.to_string_lossy().to_string();
-                    if s.ends_with(" (deleted)") {
-                        s = s.trim_end_matches(" (deleted)").to_string();
-                    }
-                    s
-                } else {
-                    "aura".to_string()
+                let Some(target) = self.updated_binary.as_ref() else {
+                    return self.notify_error("No updated Aura executable is available for restart.");
                 };
-
-                // Detach and delay slightly (400ms) to allow the current instance to fully
-                // disconnect from D-Bus and Wayland, avoiding single-instance collision
-                let _ = std::process::Command::new("sh")
-                    .arg("-c")
-                    .arg(format!("sleep 0.4 && exec \"{}\" &", exe_path))
-                    .spawn();
-
-                std::process::exit(0);
+                match crate::restart::schedule(target) {
+                    Ok(guard) => {
+                        // Keep the pipe open until this process exits. The helper then
+                        // starts Aura after D-Bus releases the single-instance name.
+                        std::mem::forget(guard);
+                        std::process::exit(0);
+                    }
+                    Err(error) => return self.notify_error(error),
+                }
             }
 
             Message::ApplyWallpaper { video_path, output } => {
@@ -4860,7 +4889,6 @@ impl cosmic::Application for AuraApp {
                 // first-frame barrier.
                 let auto_pause = self.config.auto_pause;
                 let gpu_preference = self.config.gpu_preference.clone();
-                let dms_underlay = self.config.dms_underlay_sync && self.integration.dms_underlay;
                 let force_static = backend == Backend::Static;
                 let engine = Arc::clone(&self.engine);
                 let engine_op_lock = Arc::clone(&self.engine_op_lock);
@@ -4885,13 +4913,6 @@ impl cosmic::Application for AuraApp {
                             } else {
                                 path_for_engine.clone()
                             };
-                            if dms_underlay {
-                                if let Some(poster) = crate::engine::integration::underlay_image_for(
-                                    std::path::Path::new(&engine_path),
-                                ) {
-                                    let _ = crate::engine::integration::sync_dms_underlay(&poster);
-                                }
-                            }
                             let mut engine = engine
                                 .lock()
                                 .unwrap_or_else(|poisoned| poisoned.into_inner());
@@ -5503,11 +5524,9 @@ impl cosmic::Application for AuraApp {
 
                 let status = match mode {
                     crate::config::ThemeMode::Dark => {
-                        crate::theme::apply_cosmic_mode(true);
                         self.language.status_theme_mode_dark()
                     }
                     crate::config::ThemeMode::Light => {
-                        crate::theme::apply_cosmic_mode(false);
                         self.language.status_theme_mode_light()
                     }
                     crate::config::ThemeMode::Auto => self.language.status_theme_mode_auto(),
@@ -6761,16 +6780,16 @@ impl cosmic::Application for AuraApp {
                         self.unified_has_more = result_page.has_more;
                         self.unified_skipped = result_page.skipped.clone();
                         self.unified_errors = result_page.errors.clone();
+                        let previous_len = self.unified_wallpapers.len();
                         for item in result_page.items {
                             if !self.unified_wallpapers.iter().any(|e| e.id == item.id) {
                                 self.unified_wallpapers.push(item);
                             }
                         }
-                        let start = self.unified_visible.min(self.unified_wallpapers.len());
                         self.unified_visible = (self.unified_visible + UNIFIED_INITIAL_VISIBLE)
                             .min(self.unified_wallpapers.len());
                         let reveal =
-                            self.unified_wallpapers[start..self.unified_visible].to_vec();
+                            self.unified_wallpapers[previous_len..self.unified_visible].to_vec();
                         return self.queue_thumbnails(&reveal);
                     }
                     Err(err) => {

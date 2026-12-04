@@ -633,33 +633,36 @@ fn cmd_theme_mode(args: &[String]) {
     config.auto_dark = target_mode == crate::config::ThemeMode::Auto;
     let _ = config.save();
 
-    match target_mode {
-        crate::config::ThemeMode::Dark => crate::theme::apply_cosmic_mode(true),
-        crate::config::ThemeMode::Light => crate::theme::apply_cosmic_mode(false),
-        crate::config::ThemeMode::Auto => {
-            if let Some(cur) = &config.current {
-                let p = PathBuf::from(cur);
-                let thumb = crate::scanner::thumbs::thumb_path_for_video(&p);
-                if thumb.exists() {
-                    apply_cosmic_theme(
-                        &thumb,
-                        config.auto_theme,
-                        target_mode,
-                        DesktopEnvironment::detect() == DesktopEnvironment::Cosmic,
-                    );
-                } else if crate::scanner::is_supported_wallpaper_ext(
-                    p.extension().and_then(|e| e.to_str()).unwrap_or_default(),
-                ) {
-                    apply_cosmic_theme(
-                        &p,
-                        config.auto_theme,
-                        target_mode,
-                        DesktopEnvironment::detect() == DesktopEnvironment::Cosmic,
-                    );
-                }
+    let source = config.current.as_deref().and_then(|current| {
+        crate::scanner::thumbs::poster_for_media(std::path::Path::new(current))
+    });
+    match DesktopEnvironment::detect() {
+        DesktopEnvironment::Cosmic => {
+            if let Some(source) = source.as_deref() {
+                apply_cosmic_theme(source, config.auto_theme, target_mode, true);
+            } else if let crate::config::ThemeMode::Dark | crate::config::ThemeMode::Light = target_mode {
+                crate::theme::apply_cosmic_mode(target_mode == crate::config::ThemeMode::Dark);
             }
         }
-        crate::config::ThemeMode::Manual => {}
+        DesktopEnvironment::Niri => {
+            if let Some(source) = source.as_deref() {
+                crate::engine::integration::sync_dms_appearance(source, config.auto_theme, target_mode);
+            }
+        }
+        DesktopEnvironment::Gnome => {
+            let dark = match target_mode {
+                crate::config::ThemeMode::Dark => Some(true),
+                crate::config::ThemeMode::Light => Some(false),
+                crate::config::ThemeMode::Auto => source.as_deref()
+                    .and_then(crate::theme::palette::extract_palette)
+                    .map(|palette| palette.is_dark),
+                crate::config::ThemeMode::Manual => None,
+            };
+            if let Some(dark) = dark {
+                crate::theme::palette::apply_gnome_mode(dark);
+            }
+        }
+        _ => {}
     }
 
     println!(

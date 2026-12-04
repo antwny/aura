@@ -4,6 +4,10 @@ on:
   push:
     tags:
       - 'v*'
+    branches:
+      - main
+    paths:
+      - Cargo.toml
 
 permissions:
   contents: write
@@ -42,6 +46,7 @@ jobs:
           mkdir -p packaging
           cp /tmp/mpvpaper-src/build/mpvpaper packaging/mpvpaper
           chmod +x packaging/mpvpaper
+          packaging/mpvpaper -h >/dev/null
 
       - name: Setup Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -49,26 +54,39 @@ jobs:
       - name: Rust Cache
         uses: Swatinem/rust-cache@v2
 
-      - name: Extract Tag Version
+      - name: Resolve Release Version
         id: get_version
         run: |
-          VERSION=${GITHUB_REF#refs/tags/v}
           CARGO_VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
-          if [ "$VERSION" != "$CARGO_VERSION" ]; then
-            echo "Tag v$VERSION does not match Cargo.toml version $CARGO_VERSION" >&2
-            exit 1
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            VERSION=${GITHUB_REF#refs/tags/v}
+            if [ "$VERSION" != "$CARGO_VERSION" ]; then
+              echo "Tag v$VERSION does not match Cargo.toml version $CARGO_VERSION" >&2
+              exit 1
+            fi
+            echo "PUBLISH=true" >> "$GITHUB_OUTPUT"
+          else
+            VERSION=$CARGO_VERSION
+            if git ls-remote --exit-code --tags origin "refs/tags/v${VERSION}" >/dev/null; then
+              echo "PUBLISH=false" >> "$GITHUB_OUTPUT"
+            else
+              echo "PUBLISH=true" >> "$GITHUB_OUTPUT"
+            fi
           fi
-          echo "VERSION=${VERSION}" >> $GITHUB_OUTPUT
+          echo "VERSION=${VERSION}" >> "$GITHUB_OUTPUT"
 
       - name: Validate Desktop Entry & AppStream Metadata
+        if: steps.get_version.outputs.PUBLISH == 'true'
         run: |
           desktop-file-validate resources/io.github.antwny.aura.desktop
           appstreamcli validate --pedantic resources/io.github.antwny.aura.metainfo.xml
 
       - name: Build Release Binary
+        if: steps.get_version.outputs.PUBLISH == 'true'
         run: cargo build --release
 
       - name: Prepare Packaging Tarball
+        if: steps.get_version.outputs.PUBLISH == 'true'
         run: |
           VERSION="${{ steps.get_version.outputs.VERSION }}"
           PKG_NAME="aura-v${VERSION}-x86_64-linux"
@@ -91,8 +109,11 @@ jobs:
           sha256sum "target/package/${PKG_NAME}.tar.gz" | awk '{print $1}' > "target/package/${PKG_NAME}.tar.gz.sha256"
 
       - name: Create GitHub Release
+        if: steps.get_version.outputs.PUBLISH == 'true'
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: v${{ steps.get_version.outputs.VERSION }}
+          target_commitish: ${{ github.sha }}
           files: |
             target/package/aura-v${{ steps.get_version.outputs.VERSION }}-x86_64-linux.tar.gz
             target/package/aura-v${{ steps.get_version.outputs.VERSION }}-x86_64-linux.tar.gz.sha256

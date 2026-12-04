@@ -825,10 +825,12 @@ impl WallpaperEngine {
     ) -> Result<u32, std::io::Error> {
         // Reuse the existing mpv surface when it is alive so the wallpaper
         // changes in place without a compositor-visible black frame.
-        self.set_wallpaper_inner(
+        let pid = self.set_wallpaper_inner(
             output, video_path, scaling, mute, volume, hwdec, auto_pause, gpu_pref, true, false,
             false,
-        )
+        )?;
+        super::integration::sync_dms_underlay(output, Path::new(video_path));
+        Ok(pid)
     }
 
     /// Recreates the wildcard surface without touching per-output overrides.

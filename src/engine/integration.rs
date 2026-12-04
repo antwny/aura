@@ -1,4 +1,6 @@
-use std::path::{Path, PathBuf};
+use std::ffi::OsStr;
+use std::io::Read;
+use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
@@ -10,7 +12,6 @@ pub struct IntegrationInfo {
     pub niri_socket: bool,
     pub dms: bool,
     pub quickshell: bool,
-    pub dms_underlay: bool,
     pub niri_version: Option<String>,
     pub dms_version: Option<String>,
 }
@@ -18,20 +19,16 @@ pub struct IntegrationInfo {
 pub fn detect() -> IntegrationInfo {
     let niri_socket = std::env::var_os("NIRI_SOCKET").is_some();
     let (niri, niri_version) = command_version("niri", &["--version"]);
-    let (dms, dms_version) = command_version("dms", &["version"]);
-    let quickshell = command_exists("quickshell")
-        || process_running("quickshell")
-        || process_running("dms");
+    let (dms_installed, dms_version) = command_version("dms", &["version"]);
+    let dms = dms_installed && process_running("dms");
+    let quickshell =
+        command_exists("quickshell") || process_running("quickshell") || process_running("dms");
 
     IntegrationInfo {
         niri: niri || niri_socket,
         niri_socket,
         dms,
         quickshell,
-        // DMS does not currently expose a stable set-wallpaper IPC. Keep this
-        // false unless a known endpoint appears; the setting remains visible
-        // as an explicit best-effort/diagnostic option.
-        dms_underlay: dms && dms_supports_wallpaper(),
         niri_version,
         dms_version,
     }
@@ -46,13 +43,10 @@ fn command_exists(name: &str) -> bool {
         .unwrap_or(false)
 }
 
-/// True when a quickshell-based shell that paints its own wallpaper (DMS or
-/// dux) is installed. On niri those surfaces are created on the background
-/// layer, which stacks by creation order: the shell's static wallpaper can sit
-/// above Aura's animated one after login.
+/// True when a DMS/dux shell that paints its own wallpaper is running.
+/// The active shell determines Aura's layer selection.
 pub fn shell_paints_own_wallpaper() -> bool {
-    static CACHE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *CACHE.get_or_init(|| command_exists("dms") || command_exists("dux"))
+    process_running("dms") || process_running("dux")
 }
 
 /// True when the shell has desktop widgets configured. DMS/dux place those on
@@ -99,75 +93,134 @@ fn process_running(name: &str) -> bool {
     output.map(|s| s.success()).unwrap_or(false)
 }
 
-fn dms_supports_wallpaper() -> bool {
-    let output = match Command::new("dms").args(["ipc", "list"]).output() {
-        Ok(output) if output.status.success() => output,
-        _ => return false,
+/// DMS uses its own wallpaper image for some translucent surfaces on Niri.
+pub fn sync_dms_underlay(output: &str, media_path: &Path) {
+    if crate::engine::DesktopEnvironment::detect() != crate::engine::DesktopEnvironment::Niri
+        || !command_exists("dms")
+        || !crate::config::Config::load().dms_underlay_sync
+    {
+        return;
+    }
+
+    // Probe the running shell before extracting a video frame. The shell may
+    // still be starting when Aura restores its wallpapers at login.
+    let global = dms_wallpaper_call("get", &[]);
+    let outputs = super::outputs::detect_niri_outputs().unwrap_or_default();
+    if global.is_none()
+        && !outputs
+            .iter()
+            .any(|monitor| dms_wallpaper_call("getFor", &[OsStr::new(&monitor.name)]).is_some())
+    {
+        return;
+    }
+    let Some(poster) = crate::scanner::thumbs::poster_for_media(media_path)
+        .and_then(|path| path.canonicalize().ok())
+    else {
+        return;
     };
-    let text = String::from_utf8_lossy(&output.stdout).to_lowercase();
-    text.contains("setwallpaper") || text.contains("wallpaper set") || text.contains("wallpaper.set")
-}
-
-/// Returns an image suitable for a compositor/DMS underlay. Videos use their
-/// generated poster when available; images use the original file.
-pub fn underlay_image_for(video_path: &Path) -> Option<PathBuf> {
-    let ext = video_path
-        .extension()
-        .and_then(|e| e.to_str())
-        .unwrap_or_default()
-        .to_lowercase();
-    if crate::scanner::IMAGE_EXTENSIONS.contains(&ext.as_str()) {
-        return video_path.is_file().then(|| video_path.to_path_buf());
-    }
-    let thumb = crate::scanner::thumbs::thumb_path_for_video(video_path);
-    thumb.is_file().then_some(thumb)
-}
-
-/// Best-effort DMS underlay sync. This is intentionally optional: if the
-/// installed DMS version has no stable IPC endpoint we return false and Aura's
-/// transactional mpvpaper transition remains the only visible layer.
-pub fn sync_dms_underlay(path: &Path) -> bool {
-    if !command_exists("dms") {
-        return false;
-    }
-    let path = path.to_string_lossy().to_string();
-    let attempts: [(&str, &str); 2] = [
-        ("settings", "set"),
-        ("session", "setWallpaper"),
-    ];
-    for (target, function) in attempts {
-        let mut command = Command::new("dms");
-        command.args(["ipc", "call", target, function]);
-        if function == "set" {
-            command.args(["wallpaperPath", &path]);
-        } else {
-            command.arg(&path);
+    let image = poster.as_os_str();
+    if output == "*" {
+        if global
+            .as_deref()
+            .is_some_and(|path| OsStr::new(path) != image)
+        {
+            dms_wallpaper_call("set", &[image]);
         }
-        let Ok(mut child) = command
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .spawn()
-        else {
-            continue;
-        };
-        let deadline = Instant::now() + Duration::from_millis(900);
-        loop {
-            match child.try_wait() {
-                Ok(Some(status)) if status.success() => return true,
-                Ok(Some(_)) => break,
-                Ok(None) if Instant::now() < deadline => {
-                    std::thread::sleep(Duration::from_millis(25));
-                }
-                _ => {
-                    let _ = child.kill();
-                    let _ = child.wait();
-                    break;
-                }
+        for monitor in outputs {
+            sync_dms_monitor(&monitor.name, image);
+        }
+    } else if !sync_dms_monitor(output, image)
+        && global
+            .as_deref()
+            .is_some_and(|path| OsStr::new(path) != image)
+        && matches!(outputs.as_slice(), [monitor] if monitor.name == output)
+    {
+        // In single-wallpaper mode, DMS may keep showing the global image
+        // after setFor. Updating it is safe when this is the only output.
+        dms_wallpaper_call("set", &[image]);
+    }
+}
+
+/// Apply Aura's appearance preferences to the running Dux shell.
+pub fn sync_dms_appearance(image: &Path, auto_accent: bool, mode: crate::config::ThemeMode) {
+    if crate::engine::DesktopEnvironment::detect() != crate::engine::DesktopEnvironment::Niri {
+        return;
+    }
+    if dms_ipc_call("theme", "getMode", &[]).is_none() {
+        return;
+    }
+
+    if auto_accent {
+        // Dux generates its own complete palette from the image synced above.
+        // Its dynamic theme also updates shell surfaces and generated app themes.
+        if dms_ipc_call("settings", "get", &[OsStr::new("currentThemeName")])
+            .is_some_and(|name| name != "\"dynamic\"")
+        {
+            dms_ipc_call(
+                "settings",
+                "set",
+                &[OsStr::new("currentThemeName"), OsStr::new("dynamic")],
+            );
+        }
+    }
+
+    let dark = match mode {
+        crate::config::ThemeMode::Dark => Some(true),
+        crate::config::ThemeMode::Light => Some(false),
+        crate::config::ThemeMode::Auto => {
+            crate::theme::palette::extract_palette(image).map(|palette| palette.is_dark)
+        }
+        crate::config::ThemeMode::Manual => None,
+    };
+    if let Some(dark) = dark {
+        let target = if dark { "dark" } else { "light" };
+        if dms_ipc_call("theme", "getMode", &[]).as_deref() != Some(target) {
+            dms_ipc_call("theme", target, &[]);
+        }
+    }
+}
+
+fn sync_dms_monitor(output: &str, image: &OsStr) -> bool {
+    let output = OsStr::new(output);
+    let is_current =
+        || dms_wallpaper_call("getFor", &[output]).is_some_and(|path| OsStr::new(&path) == image);
+    is_current() || (dms_wallpaper_call("setFor", &[output, image]).is_some() && is_current())
+}
+
+fn dms_wallpaper_call(method: &str, args: &[&OsStr]) -> Option<String> {
+    dms_ipc_call("wallpaper", method, args)
+}
+
+fn dms_ipc_call(target: &str, method: &str, args: &[&OsStr]) -> Option<String> {
+    let mut child = Command::new("dms")
+        .args(["ipc", "call", target, method])
+        .args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
+
+    let deadline = Instant::now() + Duration::from_millis(900);
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) if status.success() => {
+                let mut reply = String::new();
+                child.stdout.take()?.read_to_string(&mut reply).ok()?;
+                reply.truncate(reply.trim_end_matches(['\r', '\n']).len());
+                return (!reply.starts_with("ERROR")).then_some(reply);
+            }
+            Ok(Some(_)) => return None,
+            Ok(None) if Instant::now() < deadline => {
+                std::thread::sleep(Duration::from_millis(25));
+            }
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return None;
             }
         }
     }
-    false
 }
 
 pub fn niri_layer_rule() -> &'static str {
