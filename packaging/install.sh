@@ -55,7 +55,7 @@ ACTION_ICONS_DIR="${DATA_DIR}/icons/hicolor/scalable/actions"
 META_DIR="${DATA_DIR}/metainfo"
 
 echo "🌌 Aura — The definitive live wallpaper engine for COSMIC Desktop"
-echo "   │ (Experimental GNOME & KDE Plasma support)"
+echo "   │ (KDE Plasma 6 supported; GNOME experimental)"
 echo "Installing Aura (${INSTALL_TYPE}) to ${PREFIX}..."
 
 # Create target directories

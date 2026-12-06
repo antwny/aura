@@ -7,7 +7,7 @@
   <!-- Primary SEO Meta Tags -->
   <title>Aura — Live Wallpapers for COSMIC Desktop and Wayland</title>
   <meta name="title" content="Aura — Live Wallpapers for COSMIC Desktop and Wayland" />
-  <meta name="description" content="A native Rust live wallpaper engine for COSMIC Desktop and Wayland layer-shell compositors, with experimental GNOME and KDE Plasma support, dynamic auto-theming, and multi-monitor playback." />
+  <meta name="description" content="A native Rust live wallpaper engine for COSMIC Desktop, KDE Plasma 6, and Wayland layer-shell compositors, with experimental GNOME support, dynamic auto-theming, and multi-monitor playback." />
   <meta name="keywords" content="aura, cosmic desktop live wallpaper, niri live wallpaper, wayland layer-shell, linux animated wallpaper, rust wallpaper engine, experimental gnome live wallpaper hanabi, kde plasma live wallpaper, cosmic desktop, pop os, cachyos cosmic, arch cosmic, mpvpaper rust, libcosmic wallpaper" />
   <meta name="author" content="Antwny" />
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
@@ -22,7 +22,7 @@
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://antwny.github.io/aura/" />
   <meta property="og:title" content="Aura — Live Wallpapers for COSMIC Desktop and Wayland" />
-  <meta property="og:description" content="A native Rust live wallpaper engine for COSMIC Desktop and Wayland layer-shell compositors, with experimental GNOME and KDE Plasma support, dynamic auto-theming, and multi-monitor playback." />
+  <meta property="og:description" content="A native Rust live wallpaper engine for COSMIC Desktop, KDE Plasma 6, and Wayland layer-shell compositors, with experimental GNOME support, dynamic auto-theming, and multi-monitor playback." />
   <meta property="og:image" content="https://antwny.github.io/aura/assets/img/og-image.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
@@ -34,7 +34,7 @@
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:url" content="https://antwny.github.io/aura/" />
   <meta name="twitter:title" content="Aura — Live Wallpapers for COSMIC Desktop and Wayland" />
-  <meta name="twitter:description" content="A native Rust live wallpaper engine for COSMIC Desktop and Wayland layer-shell compositors, with experimental GNOME and KDE Plasma support, dynamic auto-theming, and multi-monitor playback." />
+  <meta name="twitter:description" content="A native Rust live wallpaper engine for COSMIC Desktop, KDE Plasma 6, and Wayland layer-shell compositors, with experimental GNOME support, dynamic auto-theming, and multi-monitor playback." />
   <meta name="twitter:image" content="https://antwny.github.io/aura/assets/img/og-image.png" />
 
   <!-- Structured Data: SoftwareApplication -->
@@ -44,13 +44,13 @@
     "@type": "SoftwareApplication",
     "name": "Aura",
     "applicationCategory": "DesktopEnhancementApplication",
-    "operatingSystem": "Linux (COSMIC Desktop, Niri, Wayland Layer-Shell, experimental GNOME and KDE Plasma)",
+    "operatingSystem": "Linux (COSMIC Desktop, KDE Plasma 6, Niri, Wayland Layer-Shell, experimental GNOME)",
     "offers": {
       "@type": "Offer",
       "price": "0",
       "priceCurrency": "USD"
     },
-    "description": "A native Rust live wallpaper engine for COSMIC Desktop and Wayland layer-shell compositors, with experimental GNOME and KDE Plasma support on Linux.",
+    "description": "A native Rust live wallpaper engine for COSMIC Desktop, KDE Plasma 6, and Wayland layer-shell compositors, with experimental GNOME support on Linux.",
     "downloadUrl": "https://github.com/antwny/aura/releases",
     "codeRepository": "https://github.com/antwny/aura",
     "license": "https://www.gnu.org/licenses/gpl-3.0.html"
@@ -131,7 +131,7 @@
         </h1>
 
         <p class="hero__lede">
-          A native Rust app for animated backgrounds, dynamic colors, and independent multi-monitor control. GNOME and KDE Plasma support is experimental.
+          A native Rust app for animated backgrounds, dynamic colors, and independent multi-monitor control. KDE Plasma 6 is supported through Aura's own wallpaper component; GNOME support is experimental.
         </p>
 
         <div class="hero__actions">
@@ -159,7 +159,7 @@
         <div class="hero__trust">
           <span>Free and open source</span> ·
           <span>Native for COSMIC &amp; Wayland Layer-Shell (Niri, Hyprland)</span> ·
-          <span>Experimental GNOME &amp; KDE Plasma support</span>
+          <span>KDE Plasma 6 support · Experimental GNOME</span>
         </div>
       </div>
 
@@ -492,11 +492,11 @@
               </thead>
               <tbody>
                 <tr>
-                  <td><strong>COSMIC &amp; Wayland Layer-Shell Native</strong></td>
+                  <td><strong>COSMIC, KDE Plasma &amp; Wayland Support</strong></td>
                   <td class="highlight">
                     <span class="cmp__check-val">
                       <svg class="cmp__check-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-                      <span>Yes (COSMIC &amp; Niri/wlroots; experimental GNOME &amp; KDE Plasma)</span>
+                      <span>Yes (COSMIC, KDE Plasma 6 &amp; Niri/wlroots; experimental GNOME)</span>
                     </span>
                   </td>
                   <td>No (Wine / Proton wrapper)</td>
@@ -604,7 +604,7 @@
               <span class="faq__plus" aria-hidden="true"></span>
             </summary>
             <p class="faq__a">
-              Aura is the open source live wallpaper engine built natively in Rust for COSMIC Desktop and Wayland Layer-Shell compositors such as Niri, Hyprland, and Sway. GNOME and KDE Plasma support is experimental. Aura renders fluid animated loops and high-resolution static backgrounds, and can pause video playback when the desktop is covered or a game is active.
+              Aura is the open source live wallpaper engine built natively in Rust for COSMIC Desktop, KDE Plasma 6, and Wayland Layer-Shell compositors such as Niri, Hyprland, and Sway. GNOME support is experimental. Aura renders fluid animated loops and high-resolution static backgrounds, and can pause video playback when the desktop is covered or a game is active.
             </p>
           </details>
 
@@ -624,7 +624,7 @@
               <span class="faq__plus" aria-hidden="true"></span>
             </summary>
             <p class="faq__a">
-              Aura is designed for Linux distributions running COSMIC Desktop or Wayland layer-shell compositors such as Niri, Hyprland, and Sway. GNOME and KDE Plasma backends are experimental and depend on desktop-specific integrations.
+              Aura supports Linux distributions running COSMIC Desktop, KDE Plasma 6, or Wayland layer-shell compositors such as Niri, Hyprland, and Sway. The GNOME backend remains experimental and depends on desktop-specific integration.
             </p>
           </details>
 
@@ -634,7 +634,7 @@
               <span class="faq__plus" aria-hidden="true"></span>
             </summary>
             <p class="faq__a">
-              GNOME Wayland support is <strong>experimental</strong>. Static wallpapers apply through GSettings. Live video wallpapers require the third-party <strong>Hanabi</strong> extension (<code>gnome-ext-hanabi</code>), and the Quick Switcher HUD background may appear opaque because Mutter does not implement Wayland <code>layer-shell</code>. COSMIC Desktop and Wayland layer-shell compositors such as Niri provide Aura's primary experience.
+              GNOME Wayland support is <strong>experimental</strong>. Static wallpapers apply through GSettings. Live video wallpapers require the third-party <strong>Hanabi</strong> extension (<code>gnome-ext-hanabi</code>), and the Quick Switcher HUD background may appear opaque because Mutter does not implement Wayland <code>layer-shell</code>. COSMIC Desktop, KDE Plasma 6, and Wayland layer-shell compositors such as Niri have supported integrations.
             </p>
           </details>
 
@@ -644,7 +644,7 @@
               <span class="faq__plus" aria-hidden="true"></span>
             </summary>
             <p class="faq__a">
-              KDE Plasma support is <strong>experimental</strong>. Static wallpapers use Plasma's native image plugin. For live wallpapers, Aura installs its own small Plasma component and uses Qt Multimedia from your distribution for video decoding. Aura controls playback through Plasma over D-Bus.
+              Aura supports <strong>KDE Plasma 6</strong>. Static wallpapers use Plasma's native image plugin. For live wallpapers, Aura installs its own Plasma component for your user account and uses Qt Multimedia from your distribution for video decoding. Aura controls playback and per-display pausing through Plasma over D-Bus.
             </p>
           </details>
 

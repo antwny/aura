@@ -90,7 +90,7 @@ Three switcher layouts, one quick way to find your next wallpaper.
 | Hyprland | ✓ | ✓ | Supported · mpvpaper |
 | Sway | ✓ | ✓ | Supported · mpvpaper |
 | GNOME (Wayland) | ✓ | ✓* | Experimental |
-| KDE Plasma | ✓ | ✓* | Experimental |
+| KDE Plasma 6 | ✓ | ✓* | Supported · Aura Plasma component |
 
 \* GNOME video playback requires [Hanabi](https://github.com/jeffshee/gnome-ext-hanabi). On KDE Plasma 6, Aura installs its bundled wallpaper component for your user account and plays videos with the system Qt Multimedia backend. Install your distribution's Qt Multimedia and FFmpeg backend packages if video decoding is unavailable.
 
