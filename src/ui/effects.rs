@@ -31,6 +31,75 @@ fn effects_choice_chip<'a>(
     button.on_press(message).into()
 }
 
+fn spectrum_style_preview(style: SpectrumStyle, selected: bool) -> String {
+    let theme = cosmic::theme::active();
+    let accent: cosmic::iced::Color = theme.cosmic().accent.base.into();
+    let foreground = theme.cosmic().on_bg_color();
+    let rgb = |red: f32, green: f32, blue: f32| {
+        format!("#{:02x}{:02x}{:02x}",
+            (red.clamp(0.0, 1.0) * 255.0).round() as u8,
+            (green.clamp(0.0, 1.0) * 255.0).round() as u8,
+            (blue.clamp(0.0, 1.0) * 255.0).round() as u8)
+    };
+    let accent_color = rgb(accent.r, accent.g, accent.b);
+    let guide_color = rgb(foreground.red, foreground.green, foreground.blue);
+    let levels = [20, 32, 45, 28, 54, 67, 38, 58, 72, 48, 34, 24];
+    let shape = match style {
+        SpectrumStyle::Bars => levels.iter().enumerate().map(|(i, height)| {
+            format!("<rect x='{}' y='{}' width='8' height='{height}' rx='2'/>", 6 + i * 13, 78 - height)
+        }).collect::<String>(),
+        SpectrumStyle::Wave => {
+            let points = levels.iter().enumerate().map(|(i, height)| format!("{} {}", i * 14, 78 - height)).collect::<Vec<_>>().join(" L ");
+            format!("<path d='M 0 78 L {points} L 160 78 Z'/>")
+        }
+        SpectrumStyle::Dots => levels.iter().enumerate().map(|(i, height)| {
+            format!("<circle cx='{}' cy='{}' r='5'/>", 12 + i * 13, 78 - height)
+        }).collect::<String>(),
+        SpectrumStyle::Mirror => levels.iter().enumerate().map(|(i, height)| {
+            let span = height * 2 / 3;
+            format!("<rect x='{}' y='{}' width='8' height='{span}' rx='2'/>", 6 + i * 13, 44 - span / 2)
+        }).collect::<String>(),
+    };
+    let outline = if selected {
+        format!("<rect x='1' y='1' width='158' height='86' rx='8' fill='none' stroke='{accent_color}' stroke-opacity='0.85' stroke-width='2'/>")
+    } else {
+        String::new()
+    };
+    format!("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 88'>\
+        <defs><linearGradient id='spectrum' x1='0' x2='0' y1='1' y2='0'>\
+        <stop stop-color='{accent_color}' stop-opacity='0.68'/>\
+        <stop offset='1' stop-color='{accent_color}'/></linearGradient></defs>\
+        <path d='M 0 79 H 160' stroke='{guide_color}' stroke-opacity='0.25' stroke-width='1'/>\
+        <g fill='url(#spectrum)'>{shape}</g>{outline}</svg>")
+}
+
+fn spectrum_style_card<'a>(label: &'a str, style: SpectrumStyle, selected: bool) -> Element<'a, Message> {
+    let image = widget::svg(widget::svg::Handle::from_memory(spectrum_style_preview(style, selected).into_bytes()))
+        .width(Length::Fill)
+        .height(Length::Fixed(84.0));
+    let mut caption = widget::row::with_capacity(2)
+        .spacing(6)
+        .align_y(Alignment::Center)
+        .push(widget::text::body(label).width(Length::Fill));
+    if selected {
+        caption = caption.push(widget::icon::from_name("emblem-ok-symbolic").size(16));
+    }
+    let content = widget::column::with_capacity(2)
+        .spacing(8)
+        .width(Length::Fill)
+        .push(image)
+        .push(caption);
+    widget::button::custom(widget::container(content)
+        .padding(10)
+        .width(Length::Fill)
+        .class(cosmic::theme::Container::Card))
+        .class(cosmic::theme::Button::Transparent)
+        .padding(0)
+        .width(Length::Fixed(158.0))
+        .on_press(Message::SetSpectrumStyle(style))
+        .into()
+}
+
 fn disclosure_icon(expanded: bool) -> &'static str {
     if expanded {
         "pan-up-symbolic"
@@ -372,25 +441,25 @@ impl AuraApp {
             .push(widget::text::caption(lang.settings_effects_style()))
             .push(flex_row(
                 vec![
-                    effects_choice_chip(
+                    spectrum_style_card(
                         lang.settings_effects_style_bars(),
+                        SpectrumStyle::Bars,
                         self.config.spectrum_style == SpectrumStyle::Bars,
-                        Message::SetSpectrumStyle(SpectrumStyle::Bars),
                     ),
-                    effects_choice_chip(
+                    spectrum_style_card(
                         lang.settings_effects_style_wave(),
+                        SpectrumStyle::Wave,
                         self.config.spectrum_style == SpectrumStyle::Wave,
-                        Message::SetSpectrumStyle(SpectrumStyle::Wave),
                     ),
-                    effects_choice_chip(
+                    spectrum_style_card(
                         lang.settings_effects_style_dots(),
+                        SpectrumStyle::Dots,
                         self.config.spectrum_style == SpectrumStyle::Dots,
-                        Message::SetSpectrumStyle(SpectrumStyle::Dots),
                     ),
-                    effects_choice_chip(
+                    spectrum_style_card(
                         lang.settings_effects_style_mirror(),
+                        SpectrumStyle::Mirror,
                         self.config.spectrum_style == SpectrumStyle::Mirror,
-                        Message::SetSpectrumStyle(SpectrumStyle::Mirror),
                     ),
                 ],
                 8,
