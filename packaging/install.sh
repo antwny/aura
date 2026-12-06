@@ -94,6 +94,10 @@ if [ -f "fire-symbolic.svg" ]; then
     install -m 644 fire-symbolic.svg "${ACTION_ICONS_DIR}/fire-symbolic.svg"
 fi
 install -m 644 io.github.antwny.aura.metainfo.xml "${META_DIR}/io.github.antwny.aura.metainfo.xml"
+if [ -f "LUCIDE-LICENSE" ]; then
+    install -d "${DATA_DIR}/doc/aura"
+    install -m 644 LUCIDE-LICENSE "${DATA_DIR}/doc/aura/LUCIDE-LICENSE"
+fi
 rm -f "${DATA_DIR}/icons/hicolor"/*/apps/io.github.antwny.aura.png 2>/dev/null || true
 
 # Install and configure desktop entry

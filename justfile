@@ -70,6 +70,8 @@ install: build
     @command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -f -t "${HOME}/.local/share/icons/hicolor" 2>/dev/null || true
     install -d "${HOME}/.local/share/metainfo"
     install -m 644 resources/io.github.antwny.aura.metainfo.xml "${HOME}/.local/share/metainfo/io.github.antwny.aura.metainfo.xml"
+    install -d "${HOME}/.local/share/doc/aura"
+    install -m 644 resources/icons/sidebar/LICENSE "${HOME}/.local/share/doc/aura/LUCIDE-LICENSE"
     @echo "Aura successfully installed to ~/.local"
 
 # Install system-wide to /usr/local (requires root privileges)
@@ -106,6 +108,7 @@ uninstall:
     rm -f "${HOME}/.local/share/icons/hicolor/scalable/apps/io.github.antwny.aura.svg"
     rm -f "${HOME}/.local/share/icons/hicolor/scalable/actions/navbar-open-symbolic.svg" "${HOME}/.local/share/icons/hicolor/scalable/actions/navbar-closed-symbolic.svg" "${HOME}/.local/share/icons/hicolor/scalable/actions/fire-symbolic.svg"
     rm -f "${HOME}/.local/share/metainfo/io.github.antwny.aura.metainfo.xml"
+    rm -f "${HOME}/.local/share/doc/aura/LUCIDE-LICENSE"
     @command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "${HOME}/.local/share/applications" 2>/dev/null || true
     @command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -f -t "${HOME}/.local/share/icons/hicolor" 2>/dev/null || true
     @echo "Aura uninstalled from ~/.local"
@@ -122,6 +125,7 @@ package version="1.13.0": build
     cp resources/icons/navbar-open-symbolic.svg resources/icons/navbar-closed-symbolic.svg resources/icons/fire-symbolic.svg "target/package/aura-v{{version}}-x86_64-linux/"
     cp resources/io.github.antwny.aura.metainfo.xml "target/package/aura-v{{version}}-x86_64-linux/"
     cp LICENSE "target/package/aura-v{{version}}-x86_64-linux/"
+    cp resources/icons/sidebar/LICENSE "target/package/aura-v{{version}}-x86_64-linux/LUCIDE-LICENSE"
     @if [ -f "packaging/mpvpaper" ]; then cp packaging/mpvpaper "target/package/aura-v{{version}}-x86_64-linux/"; elif [ -f "/usr/bin/mpvpaper" ]; then cp /usr/bin/mpvpaper "target/package/aura-v{{version}}-x86_64-linux/"; fi
     cp packaging/install.sh "target/package/aura-v{{version}}-x86_64-linux/install.sh"
     cp packaging/uninstall.sh "target/package/aura-v{{version}}-x86_64-linux/uninstall.sh"

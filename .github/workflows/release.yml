@@ -86,6 +86,7 @@ jobs:
           cp resources/icons/navbar-open-symbolic.svg resources/icons/navbar-closed-symbolic.svg resources/icons/fire-symbolic.svg "target/package/${PKG_NAME}/"
           cp resources/io.github.antwny.aura.metainfo.xml "target/package/${PKG_NAME}/"
           cp LICENSE "target/package/${PKG_NAME}/"
+          cp resources/icons/sidebar/LICENSE "target/package/${PKG_NAME}/LUCIDE-LICENSE"
           test -x packaging/mpvpaper
           cp packaging/mpvpaper "target/package/${PKG_NAME}/"
           cp packaging/install.sh "target/package/${PKG_NAME}/install.sh"

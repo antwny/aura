@@ -32,6 +32,7 @@ remove_from_prefix() {
         rm -f "${P}/bin/aura"
         REMOVED=1
     fi
+    rm -f "${P}/share/doc/aura/LUCIDE-LICENSE"
     if [ -f "${P}/bin/aura-effects" ]; then
         rm -f "${P}/bin/aura-effects"
         REMOVED=1

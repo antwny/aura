@@ -274,6 +274,10 @@ pub enum Message {
     ToggleLibrarySort,
     SelectLibrarySort(LibrarySort),
     SetLanguage(crate::i18n::Language),
+    SidebarHover {
+        page: Page,
+        hovered: bool,
+    },
     SelectOutput(String),
     SelectHwdec(String),
     SelectGpuPreference(String),
@@ -709,6 +713,7 @@ pub struct AuraApp {
     pub(crate) core: Core,
     pub(crate) nav: nav_bar::Model,
     pub(crate) active_page: Page,
+    sidebar_hovered_page: Option<Page>,
     pub(crate) selected_settings_category: SettingsCategory,
     pub(crate) settings_scroll_id: cosmic::widget::Id,
     pub(crate) library_scroll_id: cosmic::widget::Id,
@@ -1050,30 +1055,157 @@ impl AuraApp {
         ]
     }
 
-    fn view_nav_rail(&self) -> Element<'_, Message> {
-        let mut rail = widget::column::with_capacity(7)
-            .spacing(6)
-            .padding(4)
-            .align_x(Alignment::Center)
-            .width(Length::Fixed(48.0));
-        for (icon, _label, page) in self.nav_entries() {
-            let selected = self.active_page == page;
-            let button = widget::button::icon(widget::icon::from_name(icon));
-            let button = if selected {
-                button.class(cosmic::theme::Button::Suggested)
+    fn sidebar_item(&self, label: &'static str, page: Page) -> Element<'_, Message> {
+        let selected = self.active_page == page;
+        let hovered = self.sidebar_hovered_page == Some(page);
+        let svg = match page {
+            Page::Library => include_str!("../resources/icons/sidebar/library-big.svg"),
+            Page::Explore => include_str!("../resources/icons/sidebar/search.svg"),
+            Page::Monitors => include_str!("../resources/icons/sidebar/monitor.svg"),
+            Page::Effects => include_str!("../resources/icons/sidebar/sparkles.svg"),
+            Page::Settings => include_str!("../resources/icons/sidebar/settings.svg"),
+            Page::About => include_str!("../resources/icons/sidebar/info.svg"),
+        };
+        let theme = cosmic::theme::active();
+        let foreground = theme.cosmic().on_bg_color();
+        let text_color =
+            cosmic::iced::Color::from_rgb(foreground.red, foreground.green, foreground.blue);
+        let background = theme.cosmic().bg_color();
+        let muted_color = cosmic::iced::Color::from_rgb(
+            foreground.red * 0.58 + background.red * 0.42,
+            foreground.green * 0.58 + background.green * 0.42,
+            foreground.blue * 0.58 + background.blue * 0.42,
+        );
+        let label_color = if selected || hovered { text_color } else { muted_color };
+        let icon_color: cosmic::iced::Color = if selected {
+            theme.cosmic().accent.base.into()
+        } else if hovered {
+            text_color
+        } else {
+            muted_color
+        };
+        let text_font = cosmic::font::Font {
+            weight: if selected {
+                cosmic::iced::font::Weight::Medium
             } else {
-                button
-            };
-            rail = rail.push(
-                button
-                    .selected(selected)
-                    .on_press(Message::NavigateToPage(page)),
+                cosmic::iced::font::Weight::Normal
+            },
+            ..cosmic::font::default()
+        };
+        let icon = widget::svg(widget::svg::Handle::from_memory(svg.as_bytes()))
+            .class(cosmic::theme::Svg::custom(move |_| widget::svg::Style {
+                color: Some(icon_color),
+            }))
+            .width(Length::Fixed(23.0))
+            .height(Length::Fixed(23.0));
+        let content = widget::column::with_capacity(2)
+            .spacing(4)
+            .align_x(Alignment::Center)
+            .width(Length::Fill)
+            .push(icon)
+            .push(
+                widget::text::caption(label)
+                    .size(12.5)
+                    .font(text_font)
+                    .class(cosmic::theme::Text::Color(label_color))
+                    .align_x(cosmic::iced::alignment::Horizontal::Center)
+                    .width(Length::Fill),
             );
-        }
-        widget::container(rail)
-            .class(cosmic::theme::Container::Card)
-            .height(Length::Fill)
+        let button = widget::button::custom(content)
+            .class(cosmic::theme::Button::Custom {
+                active: Box::new(move |_, theme| {
+                    let mut style = widget::button::Style::new();
+                    if selected {
+                        let accent = theme.cosmic().accent.base;
+                        style.background = Some(cosmic::iced::Background::Color(
+                            cosmic::iced::Color::from_rgba(
+                                accent.red,
+                                accent.green,
+                                accent.blue,
+                                0.13,
+                            ),
+                        ));
+                    }
+                    style.border_radius = cosmic::iced::border::Radius::from(
+                        theme.cosmic().corner_radii.radius_m,
+                    );
+                    style
+                }),
+                disabled: Box::new(|_| widget::button::Style::new()),
+                hovered: Box::new(|_, theme| {
+                    let mut style = widget::button::Style::new();
+                    let color = theme.cosmic().icon_button.hover;
+                    style.background = Some(cosmic::iced::Background::Color(
+                        cosmic::iced::Color::from_rgba(
+                            color.red,
+                            color.green,
+                            color.blue,
+                            color.alpha,
+                        ),
+                    ));
+                    style.border_radius = cosmic::iced::border::Radius::from(
+                        theme.cosmic().corner_radii.radius_m,
+                    );
+                    style
+                }),
+                pressed: Box::new(|_, theme| {
+                    let mut style = widget::button::Style::new();
+                    let color = theme.cosmic().icon_button.pressed;
+                    style.background = Some(cosmic::iced::Background::Color(
+                        cosmic::iced::Color::from_rgba(
+                            color.red,
+                            color.green,
+                            color.blue,
+                            color.alpha,
+                        ),
+                    ));
+                    style.border_radius = cosmic::iced::border::Radius::from(
+                        theme.cosmic().corner_radii.radius_m,
+                    );
+                    style
+                }),
+            })
+            .width(Length::Fill)
+            .on_press(Message::NavigateToPage(page));
+        widget::mouse_area(button)
+            .on_enter(Message::SidebarHover {
+                page,
+                hovered: true,
+            })
+            .on_exit(Message::SidebarHover {
+                page,
+                hovered: false,
+            })
             .into()
+    }
+
+    fn view_sidebar(&self) -> Element<'_, Message> {
+        let mut entries = widget::column::with_capacity(5)
+            .spacing(8)
+            .width(Length::Fill);
+        for (_, label, page) in self.nav_entries() {
+            if page != Page::Settings {
+                entries = entries.push(self.sidebar_item(label, page));
+            }
+        }
+        let settings = self.sidebar_item(self.language.nav_settings(), Page::Settings);
+        widget::container(
+            widget::column::with_capacity(2)
+                .spacing(10)
+                .padding(8)
+                .width(Length::Fill)
+                .height(Length::Fill)
+                .push(
+                    widget::scrollable(entries)
+                        .width(Length::Fill)
+                        .height(Length::Fill),
+                )
+                .push(settings),
+        )
+        .class(cosmic::theme::Container::Card)
+        .width(Length::Fixed(86.0))
+        .height(Length::Fill)
+        .into()
     }
 
     fn view_nav_tabs(&self) -> Element<'_, Message> {
@@ -2580,11 +2712,6 @@ impl cosmic::Application for AuraApp {
 
         let window_width = config.window_width.clamp(360.0, 3840.0);
         let window_height = config.window_height.clamp(420.0, 2160.0);
-        // Medium windows already use Aura's icon rail. Start with that compact
-        // navigation and let the COSMIC header toggle expand its full sidebar.
-        if (620.0..900.0).contains(&window_width) {
-            core.nav_bar_set_toggled(false);
-        }
         let integration = crate::engine::integration::detect();
         let spectrum_color1_picker =
             spectrum_color_picker(&config.spectrum_color1, [120, 190, 255]);
@@ -2594,6 +2721,7 @@ impl cosmic::Application for AuraApp {
             core,
             nav,
             active_page: Page::Library,
+            sidebar_hovered_page: None,
             selected_settings_category: SettingsCategory::default(),
             settings_scroll_id: cosmic::widget::Id::new("settings-category-content"),
             library_scroll_id: cosmic::widget::Id::new("library-wallpaper-grid"),
@@ -2789,31 +2917,11 @@ impl cosmic::Application for AuraApp {
     }
 
     fn nav_model(&self) -> Option<&nav_bar::Model> {
-        if self.nav_mode() == NavMode::Tabs {
-            None
-        } else {
-            Some(&self.nav)
-        }
+        None
     }
 
     fn nav_bar(&self) -> Option<Element<'_, cosmic::Action<Self::Message>>> {
-        if self.nav_mode() == NavMode::Tabs || !self.core.nav_bar_active() {
-            return None;
-        }
-
-        let nav = widget::nav_bar(&self.nav, |id| {
-            cosmic::Action::Cosmic(cosmic::app::Action::NavBar(id))
-        })
-        .on_context(|id| cosmic::Action::Cosmic(cosmic::app::Action::NavBarContext(id)))
-        .context_menu(self.nav_context_menu());
-        let mut nav = nav
-            .into_container()
-            .width(Length::Shrink)
-            .height(Length::Fill);
-        if !self.core.is_condensed() {
-            nav = nav.max_width(280);
-        }
-        Some(Element::from(nav))
+        None
     }
 
     fn on_nav_select(&mut self, id: nav_bar::Id) -> Task<cosmic::Action<Self::Message>> {
@@ -2896,7 +3004,17 @@ impl cosmic::Application for AuraApp {
     }
 
     fn header_start(&self) -> Vec<Element<'_, Self::Message>> {
-        let mut items = vec![Element::from(widget::text::title3("Aura"))];
+        let app_icon = widget::icon::from_svg_bytes(include_bytes!(
+            "../resources/icons/hicolor/scalable/apps/io.github.antwny.aura.svg"
+        ))
+        .icon()
+        .size(24);
+        let title = widget::row::with_capacity(2)
+            .spacing(8)
+            .align_y(Alignment::Center)
+            .push(app_icon)
+            .push(widget::text::title3("Aura"));
+        let mut items = vec![Element::from(title)];
         if self.window_width >= 420.0 {
             items.push(Element::from(widget::text::body(
                 self.language.header_wallpapers_count(self.videos.len()),
@@ -3191,6 +3309,7 @@ impl cosmic::Application for AuraApp {
                 }
                 self.window_width = size.width.clamp(360.0, 3840.0);
                 self.window_height = size.height.clamp(420.0, 2160.0);
+                self.sidebar_hovered_page = None;
                 self.config.window_width = self.window_width;
                 self.config.window_height = self.window_height;
                 if let Some(position) = position {
@@ -3773,10 +3892,17 @@ impl cosmic::Application for AuraApp {
                 return Task::batch(tasks);
             }
 
+            Message::SidebarHover { page, hovered } => {
+                if hovered {
+                    self.sidebar_hovered_page = Some(page);
+                } else if self.sidebar_hovered_page == Some(page) {
+                    self.sidebar_hovered_page = None;
+                }
+            }
+
             Message::NavigateToPage(page) => {
                 return self.navigate_to_page(page);
             }
-
             Message::SelectSettingsCategory(category) => {
                 if self.selected_settings_category != category {
                     self.selected_settings_category = category;
@@ -4419,6 +4545,9 @@ impl cosmic::Application for AuraApp {
                 if self.switcher_window_id == Some(id) {
                     return Task::done(cosmic::Action::App(Message::CloseQuickSwitcher));
                 }
+                if self.core.main_window_id() == Some(id) {
+                    self.sidebar_hovered_page = None;
+                }
             }
 
             Message::SwitcherWheelScrolled { window, delta } => {
@@ -4683,6 +4812,9 @@ impl cosmic::Application for AuraApp {
             }
 
             Message::SwitcherCursorLeft(window) => {
+                if self.core.main_window_id() == Some(window) {
+                    self.sidebar_hovered_page = None;
+                }
                 if self.switcher_window_id == Some(window) {
                     self.switcher_cursor_position = None;
                     self.switcher_edge_scroll_dir = 0;
@@ -8277,11 +8409,11 @@ impl cosmic::Application for AuraApp {
             main_col = main_col.push(self.view_nav_tabs());
         }
 
-        let body: Element<_> = if mode != NavMode::Tabs && !self.core.nav_bar_active() {
+        let body: Element<_> = if mode != NavMode::Tabs {
             widget::row::with_capacity(2)
                 .spacing(10)
                 .height(Length::Fill)
-                .push(self.view_nav_rail())
+                .push(self.view_sidebar())
                 .push(page_content)
                 .into()
         } else {
