@@ -1,24 +1,26 @@
-use crate::config::{
-    BackendPreference, Config, RotationMediaFilter,
-};
+use crate::config::{BackendPreference, Config, RotationMediaFilter};
 use crate::engine::backend::{Backend, DesktopEnvironment};
 use crate::engine::{detect_outputs, MonitorOutput, WallpaperEngine};
-use crate::scanner::{path_in, same_path, scan_directories, thumbs::generate_thumbnail, VideoItem};
 use crate::online::filters::{CategoryFilter, MediaFilter, ResolutionFilter};
 use crate::online::{
-    download_online_thumbnail, download_to_file_with_progress, fetch_bing_archive_page, fetch_bing_wallpapers,
-    fetch_desktophut_wallpapers, fetch_livewallpapers4free_page, fetch_lively_wallpapers,
-    fetch_minimalistic_wallpapers, fetch_moewalls_wallpapers, fetch_motionbgs_wallpapers,
-    fetch_unified_wallpapers_filled, fetch_wallpaperwaifu_wallpapers,
-    fetch_wallhaven_wallpapers,
-    resolve_download_url, LiveWallpapers4FreePage, OnlineSource, OnlineWallpaperItem,
+    download_online_thumbnail, download_to_file_with_progress, fetch_bing_archive_page,
+    fetch_bing_wallpapers, fetch_desktophut_wallpapers, fetch_lively_wallpapers,
+    fetch_livewallpapers4free_page, fetch_minimalistic_wallpapers, fetch_moewalls_wallpapers,
+    fetch_motionbgs_wallpapers, fetch_unified_wallpapers_filled, fetch_wallhaven_wallpapers,
+    fetch_wallpaperwaifu_wallpapers, resolve_download_url, LiveWallpapers4FreePage, OnlineSource,
+    OnlineWallpaperItem,
 };
+use crate::scanner::{path_in, same_path, scan_directories, thumbs::generate_thumbnail, VideoItem};
 
 use cosmic::app::Core;
 use cosmic::iced::alignment::{Horizontal, Vertical};
+use cosmic::iced::platform_specific::runtime::wayland::layer_surface::{
+    IcedMargin, SctkLayerSurfaceSettings,
+};
+use cosmic::iced::platform_specific::shell::commands::layer_surface::{
+    Anchor, KeyboardInteractivity, Layer,
+};
 use cosmic::iced::{Alignment, Length, Subscription, Task};
-use cosmic::iced::platform_specific::runtime::wayland::layer_surface::{IcedMargin, SctkLayerSurfaceSettings};
-use cosmic::iced::platform_specific::shell::commands::layer_surface::{Anchor, KeyboardInteractivity, Layer};
 use cosmic::surface::action::{app_layer_shell, destroy_layer_shell, LiveSettings};
 use cosmic::widget::{self, nav_bar};
 use cosmic::Element;
@@ -70,7 +72,10 @@ const SWITCHER_SCROLL_THRESHOLD: f32 = 60.0;
 
 /// Keeps only digits (at most five) so the interval field cannot overflow.
 fn sanitize_interval_input(text: &str) -> String {
-    text.chars().filter(|c| c.is_ascii_digit()).take(5).collect()
+    text.chars()
+        .filter(|c| c.is_ascii_digit())
+        .take(5)
+        .collect()
 }
 
 /// Parses a rotation interval in minutes, bounded to one day.
@@ -155,12 +160,7 @@ fn spectrum_color_picker(
 ) -> cosmic::widget::color_picker::ColorPickerModel {
     let rgb = crate::config::parse_hex_color(hex).unwrap_or(fallback);
     let color = cosmic::iced::Color::from_rgb8(rgb[0], rgb[1], rgb[2]);
-    cosmic::widget::color_picker::ColorPickerModel::new(
-        "Hex",
-        "RGB",
-        Some(color),
-        Some(color),
-    )
+    cosmic::widget::color_picker::ColorPickerModel::new("Hex", "RGB", Some(color), Some(color))
 }
 
 pub(crate) fn iced_color_to_hex(color: cosmic::iced::Color) -> String {
@@ -285,7 +285,11 @@ pub enum Message {
     SetParallaxStrength(f32),
     DownloadDepthModel,
     CancelDepthModelDownload,
-    DepthModelProgress { downloaded: u64, total: Option<u64>, percent: f32 },
+    DepthModelProgress {
+        downloaded: u64,
+        total: Option<u64>,
+        percent: f32,
+    },
     DepthModelDownloaded(Result<PathBuf, String>),
     DeleteDepthModel,
     RestartEffects,
@@ -300,6 +304,8 @@ pub enum Message {
     SetSpectrumStyle(crate::config::SpectrumStyle),
     SetSpectrumBarWidth(u32),
     ToggleSpectrumGlow(bool),
+    ToggleSpectrumAutoPause(bool),
+    ToggleSpectrumIdleAnimation(bool),
     SpectrumColor1Update(cosmic::widget::color_picker::ColorPickerUpdate),
     SpectrumColor2Update(cosmic::widget::color_picker::ColorPickerUpdate),
     EffectsSyncDue(u64),
@@ -320,7 +326,10 @@ pub enum Message {
     ChangeVolume(u8),
     VolumeDebounceTick,
     HideExploreSubtitle,
-    ApplyWallpaper { video_path: PathBuf, output: String },
+    ApplyWallpaper {
+        video_path: PathBuf,
+        output: String,
+    },
     EngineApplyFinished {
         token: u64,
         video_path: PathBuf,
@@ -374,12 +383,19 @@ pub enum Message {
     },
     OpenKdePluginPage,
     KdePluginInstalled(Result<(), String>),
-    KdePauseApplied { output: String, paused: bool, success: bool },
+    KdePauseApplied {
+        output: String,
+        paused: bool,
+        success: bool,
+    },
     HudAssetsTick,
     StopWallpaper(Option<String>),
     TogglePause,
     TogglePauseTarget(String),
-    SelectScaling { output: String, scaling: String },
+    SelectScaling {
+        output: String,
+        scaling: String,
+    },
     ToggleAutostart(bool),
     ToggleAutoTheme(bool),
     ToggleAutoDark(bool),
@@ -394,8 +410,15 @@ pub enum Message {
     ToggleKeepRunningOnClose(bool),
     RemoveFolder(String),
     RefreshLibrary,
-    ThumbnailGenerated { video_path: PathBuf, thumb_path: PathBuf },
-    ThumbnailReadyAndApply { video_path: PathBuf, thumb_path: PathBuf, output: String },
+    ThumbnailGenerated {
+        video_path: PathBuf,
+        thumb_path: PathBuf,
+    },
+    ThumbnailReadyAndApply {
+        video_path: PathBuf,
+        thumb_path: PathBuf,
+        output: String,
+    },
     SearchChanged(String),
     RotationTick,
     HotplugTick,
@@ -407,7 +430,10 @@ pub enum Message {
     OutputsUpdated(Vec<MonitorOutput>),
     ChooseWallpaperForOutput(String),
     IdentifyOutput(String),
-    ReorderOutputs { from: String, to: String },
+    ReorderOutputs {
+        from: String,
+        to: String,
+    },
     TopologyEngineFinished {
         outputs: usize,
         result: Result<(), String>,
@@ -463,7 +489,12 @@ pub enum Message {
         token: u64,
         result: Result<crate::online::UnifiedSearchPage, String>,
     },
-    UnifiedSearchPartial { token: u64, page: crate::online::UnifiedSearchPage, completed: usize, total: usize },
+    UnifiedSearchPartial {
+        token: u64,
+        page: crate::online::UnifiedSearchPage,
+        completed: usize,
+        total: usize,
+    },
     UnifiedMoreFetched {
         token: u64,
         page: u32,
@@ -473,13 +504,33 @@ pub enum Message {
     SelectUnifiedSourceFilter(Option<OnlineSource>),
     UnifiedCategoryChanged(Option<CategoryFilter>),
     UnifiedResolutionChanged(Option<ResolutionFilter>),
-    DownloadOnlineWallpaper { item: OnlineWallpaperItem, auto_apply: bool },
+    DownloadOnlineWallpaper {
+        item: OnlineWallpaperItem,
+        auto_apply: bool,
+    },
     CancelOnlineDownload(String),
-    DownloadProgressUpdated { id: String, downloaded: u64, total: Option<u64>, percent: f32 },
-    OnlineWallpaperDownloaded { id: String, path: PathBuf, auto_apply: bool },
-    OnlineWallpaperDownloadFailed { id: String, error: String },
-    OnlineThumbLoaded { id: String, path: PathBuf },
-    OnlineThumbFailed { id: String },
+    DownloadProgressUpdated {
+        id: String,
+        downloaded: u64,
+        total: Option<u64>,
+        percent: f32,
+    },
+    OnlineWallpaperDownloaded {
+        id: String,
+        path: PathBuf,
+        auto_apply: bool,
+    },
+    OnlineWallpaperDownloadFailed {
+        id: String,
+        error: String,
+    },
+    OnlineThumbLoaded {
+        id: String,
+        path: PathBuf,
+    },
+    OnlineThumbFailed {
+        id: String,
+    },
     ApplyDownloadedOnlineWallpaper(PathBuf),
     RemoveWallpaperFromLibrary(PathBuf),
     DeleteDownloadedWallpaper(PathBuf),
@@ -488,10 +539,22 @@ pub enum Message {
     NoticeAction(Box<Message>),
     OpenWallpapersFolder,
     ShowInFileManager(PathBuf),
-    CheckForUpdates { user_initiated: bool },
-    UpdateCheckResult { result: Result<crate::online::updater::ReleaseInfo, String>, user_initiated: bool },
-    PerformGuiUpdate { download_url: String, checksum_url: String, version: String },
-    GuiUpdateProgress { downloaded: u64, total: Option<u64> },
+    CheckForUpdates {
+        user_initiated: bool,
+    },
+    UpdateCheckResult {
+        result: Result<crate::online::updater::ReleaseInfo, String>,
+        user_initiated: bool,
+    },
+    PerformGuiUpdate {
+        download_url: String,
+        checksum_url: String,
+        version: String,
+    },
+    GuiUpdateProgress {
+        downloaded: u64,
+        total: Option<u64>,
+    },
     GuiUpdateResult(Result<(String, String), String>),
     RestartApp,
     OpenQuickSwitcher,
@@ -507,11 +570,20 @@ pub enum Message {
     SwitcherNoop,
     SwitcherTogglePause,
     SwitcherToggleFavorite,
-    SwitcherKeyPressed { window: cosmic::iced::window::Id, key: cosmic::iced::keyboard::Key },
+    SwitcherKeyPressed {
+        window: cosmic::iced::window::Id,
+        key: cosmic::iced::keyboard::Key,
+    },
     SwitcherUnfocused(cosmic::iced::window::Id),
-    SwitcherWheelScrolled { window: cosmic::iced::window::Id, delta: cosmic::iced::mouse::ScrollDelta },
+    SwitcherWheelScrolled {
+        window: cosmic::iced::window::Id,
+        delta: cosmic::iced::mouse::ScrollDelta,
+    },
     SwitcherMouseClicked(cosmic::iced::window::Id),
-    SwitcherCursorMoved { window: cosmic::iced::window::Id, position: cosmic::iced::Point },
+    SwitcherCursorMoved {
+        window: cosmic::iced::window::Id,
+        position: cosmic::iced::Point,
+    },
     SwitcherCursorLeft(cosmic::iced::window::Id),
     SwitcherResized {
         window: cosmic::iced::window::Id,
@@ -544,8 +616,13 @@ pub enum UpdateStatus {
         download_url: Option<String>,
         checksum_url: Option<String>,
     },
-    Downloading { downloaded: u64, total: Option<u64> },
-    UpdatedSuccess { new_version: String },
+    Downloading {
+        downloaded: u64,
+        total: Option<u64>,
+    },
+    UpdatedSuccess {
+        new_version: String,
+    },
     Error(String),
 }
 
@@ -570,9 +647,9 @@ fn handle_window_events(
         cosmic::iced::Event::Window(cosmic::iced::window::Event::Unfocused) => {
             Some(Message::SwitcherUnfocused(window))
         }
-        cosmic::iced::Event::Mouse(cosmic::iced::mouse::Event::ButtonPressed(cosmic::iced::mouse::Button::Left)) => {
-            Some(Message::SwitcherMouseClicked(window))
-        }
+        cosmic::iced::Event::Mouse(cosmic::iced::mouse::Event::ButtonPressed(
+            cosmic::iced::mouse::Button::Left,
+        )) => Some(Message::SwitcherMouseClicked(window)),
         cosmic::iced::Event::Mouse(cosmic::iced::mouse::Event::CursorMoved { position }) => {
             Some(Message::SwitcherCursorMoved { window, position })
         }
@@ -583,11 +660,8 @@ fn handle_window_events(
             Some(Message::SwitcherWheelScrolled { window, delta })
         }
         cosmic::iced::Event::Keyboard(cosmic::iced::keyboard::Event::KeyPressed {
-            key,
-            ..
-        }) => {
-            Some(Message::SwitcherKeyPressed { window, key })
-        }
+            key, ..
+        }) => Some(Message::SwitcherKeyPressed { window, key }),
         cosmic::iced::Event::Window(cosmic::iced::window::Event::Resized(size)) => {
             Some(Message::WindowGeometryChanged {
                 window,
@@ -739,7 +813,8 @@ pub struct AuraApp {
     pub(crate) explore_error: Option<String>,
     pub(crate) downloading_online_ids: std::collections::HashSet<String>,
     pub(crate) download_progress: std::collections::HashMap<String, (u64, Option<u64>, f32)>,
-    pub(crate) download_cancels: std::collections::HashMap<String, std::sync::Arc<std::sync::atomic::AtomicBool>>,
+    pub(crate) download_cancels:
+        std::collections::HashMap<String, std::sync::Arc<std::sync::atomic::AtomicBool>>,
     pub(crate) online_thumbs: std::collections::HashMap<String, PathBuf>,
     pub(crate) online_thumb_failures: std::collections::HashSet<String>,
     pub(crate) http_client: reqwest::Client,
@@ -946,12 +1021,32 @@ impl AuraApp {
 
     fn nav_entries(&self) -> [(&'static str, &'static str, Page); 6] {
         [
-            ("video-x-generic-symbolic", self.language.nav_library(), Page::Library),
-            ("web-browser-symbolic", self.language.nav_explore(), Page::Explore),
-            ("video-display-symbolic", self.language.nav_monitors(), Page::Monitors),
+            (
+                "video-x-generic-symbolic",
+                self.language.nav_library(),
+                Page::Library,
+            ),
+            (
+                "web-browser-symbolic",
+                self.language.nav_explore(),
+                Page::Explore,
+            ),
+            (
+                "video-display-symbolic",
+                self.language.nav_monitors(),
+                Page::Monitors,
+            ),
             ("fire-symbolic", self.language.nav_effects(), Page::Effects),
-            ("preferences-system-symbolic", self.language.nav_settings(), Page::Settings),
-            ("help-about-symbolic", self.language.nav_about(), Page::About),
+            (
+                "preferences-system-symbolic",
+                self.language.nav_settings(),
+                Page::Settings,
+            ),
+            (
+                "help-about-symbolic",
+                self.language.nav_about(),
+                Page::About,
+            ),
         ]
     }
 
@@ -1051,7 +1146,10 @@ impl AuraApp {
 
     /// Shows an error or warning. It replaces routine feedback and stays on
     /// screen longer so a rapid follow-up action cannot hide it.
-    pub(crate) fn notify_error(&mut self, text: impl Into<String>) -> Task<cosmic::Action<Message>> {
+    pub(crate) fn notify_error(
+        &mut self,
+        text: impl Into<String>,
+    ) -> Task<cosmic::Action<Message>> {
         self.show_notice(text.into(), None, true)
     }
 
@@ -1061,11 +1159,7 @@ impl AuraApp {
         action_label: impl Into<String>,
         action_msg: Message,
     ) -> Task<cosmic::Action<Message>> {
-        self.show_notice(
-            text.into(),
-            Some((action_label.into(), action_msg)),
-            true,
-        )
+        self.show_notice(text.into(), Some((action_label.into(), action_msg)), true)
     }
 
     fn show_notice(
@@ -1100,10 +1194,12 @@ impl AuraApp {
     }
 
     fn retire_redundant_wildcard(&self) -> Task<cosmic::Action<Message>> {
-        let outputs: Vec<String> = self.outputs.iter().map(|output| output.name.clone()).collect();
-        if !self.uses_mpvpaper()
-            || outputs.is_empty()
-            || outputs.iter().any(|output| output == "*")
+        let outputs: Vec<String> = self
+            .outputs
+            .iter()
+            .map(|output| output.name.clone())
+            .collect();
+        if !self.uses_mpvpaper() || outputs.is_empty() || outputs.iter().any(|output| output == "*")
         {
             return Task::none();
         }
@@ -1157,29 +1253,62 @@ impl AuraApp {
         let resolution = self.unified_resolution;
         let media = self.unified_media;
         let wallhaven_sorting = self.wallhaven_sorting.clone();
-        let stream = cosmic::iced::stream::channel(32, move |mut output: cosmic::iced::futures::channel::mpsc::Sender<cosmic::Action<Message>>| async move {
-            use cosmic::iced::futures::SinkExt;
-            let (tx, mut rx) = tokio::sync::mpsc::channel(16);
-            let handle = tokio::spawn(async move {
-                crate::online::fetch_unified_wallpapers_progressive(
-                    &client, 1, query.as_deref(), filter, category, resolution, media,
-                    &wallhaven_sorting,
-                    move |page, completed, total| { let _ = tx.try_send((page, completed, total)); },
-                ).await
-            });
-            while let Some((page, completed, total)) = rx.recv().await {
-                let _ = output.send(cosmic::Action::App(Message::UnifiedSearchPartial { token, page, completed, total })).await;
-            }
-            let result = handle.await.unwrap_or_else(|error| Err(format!("Catalogue task failed: {error}")));
-            let _ = output.send(cosmic::Action::App(Message::UnifiedSearchFetched { token, result })).await;
-        });
-        Task::batch([self.scroll_to_top(self.explore_scroll_id.clone()), cosmic::task::stream(stream)])
+        let stream = cosmic::iced::stream::channel(
+            32,
+            move |mut output: cosmic::iced::futures::channel::mpsc::Sender<
+                cosmic::Action<Message>,
+            >| async move {
+                use cosmic::iced::futures::SinkExt;
+                let (tx, mut rx) = tokio::sync::mpsc::channel(16);
+                let handle = tokio::spawn(async move {
+                    crate::online::fetch_unified_wallpapers_progressive(
+                        &client,
+                        1,
+                        query.as_deref(),
+                        filter,
+                        category,
+                        resolution,
+                        media,
+                        &wallhaven_sorting,
+                        move |page, completed, total| {
+                            let _ = tx.try_send((page, completed, total));
+                        },
+                    )
+                    .await
+                });
+                while let Some((page, completed, total)) = rx.recv().await {
+                    let _ = output
+                        .send(cosmic::Action::App(Message::UnifiedSearchPartial {
+                            token,
+                            page,
+                            completed,
+                            total,
+                        }))
+                        .await;
+                }
+                let result = handle
+                    .await
+                    .unwrap_or_else(|error| Err(format!("Catalogue task failed: {error}")));
+                let _ = output
+                    .send(cosmic::Action::App(Message::UnifiedSearchFetched {
+                        token,
+                        result,
+                    }))
+                    .await;
+            },
+        );
+        Task::batch([
+            self.scroll_to_top(self.explore_scroll_id.clone()),
+            cosmic::task::stream(stream),
+        ])
     }
 
     fn needs_occlusion_watcher(&self) -> bool {
         self.occlusion_watcher_supported()
-            && ((self.config.auto_pause && (self.uses_mpvpaper() || self.backend() == Backend::Kde))
-                || (self.config.parallax_enabled && self.config.parallax_auto_pause))
+            && ((self.config.auto_pause
+                && (self.uses_mpvpaper() || self.backend() == Backend::Kde))
+                || (self.config.parallax_enabled && self.config.parallax_auto_pause)
+                || (self.config.spectrum_enabled && self.config.spectrum_auto_pause))
             && !self.config.wallpapers.is_empty()
     }
 
@@ -1196,8 +1325,10 @@ impl AuraApp {
         if !path.is_file() || !is_static_image(path) {
             return EffectsParallaxStatus::NoImage;
         }
-        if matches!(self.effects_renderer_status, crate::effects::EffectsStatus::Failed(_))
-            || self.depth_generation_failed.contains(path)
+        if matches!(
+            self.effects_renderer_status,
+            crate::effects::EffectsStatus::Failed(_)
+        ) || self.depth_generation_failed.contains(path)
         {
             return EffectsParallaxStatus::Failed;
         }
@@ -1228,9 +1359,27 @@ impl AuraApp {
             &self.outputs,
             snapshot.as_ref(),
             self.auto_pause_global_reason(),
-            crate::engine::DesktopEnvironment::detect()
-                == crate::engine::DesktopEnvironment::Kde,
+            crate::engine::DesktopEnvironment::detect() == crate::engine::DesktopEnvironment::Kde,
         );
+        if self.config.spectrum_enabled && self.config.spectrum_auto_pause {
+            let global_pause = self.auto_pause_global_reason();
+            let kde = crate::engine::DesktopEnvironment::detect()
+                == crate::engine::DesktopEnvironment::Kde;
+            for output in &self.outputs {
+                if global_pause
+                    || snapshot.as_ref().is_some_and(|state| {
+                        if kde {
+                            state.should_pause_parallax_kde(&output.name)
+                        } else {
+                            state.should_pause_parallax(&output.name)
+                        }
+                    })
+                {
+                    self.effects_parallax_paused_outputs
+                        .insert(output.name.clone());
+                }
+            }
+        }
         if let Err(error) = self.effects_manager.sync(
             &self.config,
             &self.outputs,
@@ -1294,11 +1443,9 @@ impl AuraApp {
         if has_pending_source || !tasks.is_empty() {
             self.effects_depth_status = EffectsDepthStatus::Generating;
         } else if !active_sources.is_empty()
-            && active_sources
-                .iter()
-                .all(|source| {
-                    crate::depth::depth_map_is_valid(&crate::depth::depth_map_path(source))
-                })
+            && active_sources.iter().all(|source| {
+                crate::depth::depth_map_is_valid(&crate::depth::depth_map_path(source))
+            })
         {
             self.effects_depth_status = EffectsDepthStatus::Ready;
         } else if active_sources
@@ -1376,14 +1523,22 @@ impl AuraApp {
             for monitor in &self.outputs {
                 self.output_pause_states.insert(
                     monitor.name.clone(),
-                    if self.backend() == Backend::Kde { None } else { Some(false) },
+                    if self.backend() == Backend::Kde {
+                        None
+                    } else {
+                        Some(false)
+                    },
                 );
             }
         } else {
             self.manual_paused_outputs.remove(output);
             self.output_pause_states.insert(
                 output.to_string(),
-                if self.backend() == Backend::Kde { None } else { Some(false) },
+                if self.backend() == Backend::Kde {
+                    None
+                } else {
+                    Some(false)
+                },
             );
             self.is_manual_pause = !self.outputs.is_empty()
                 && self
@@ -1532,13 +1687,7 @@ impl AuraApp {
         for output in self.pause_targets() {
             let desired = self.desired_pause_for(&output, global_reason, &occluded);
             any_paused |= desired;
-            if self
-                .output_pause_states
-                .get(&output)
-                .copied()
-                .flatten()
-                != Some(desired)
-            {
+            if self.output_pause_states.get(&output).copied().flatten() != Some(desired) {
                 return false;
             }
         }
@@ -1581,14 +1730,21 @@ impl AuraApp {
                 if self.output_pause_states.get(&output).copied().flatten() == Some(paused) {
                     continue;
                 }
-                self.output_pause_states.insert(output.clone(), Some(paused));
+                self.output_pause_states
+                    .insert(output.clone(), Some(paused));
                 tasks.push(Task::perform(
                     async move {
                         let target = output.clone();
-                        let success = tokio::task::spawn_blocking(move ||
+                        let success = tokio::task::spawn_blocking(move || {
                             crate::engine::kde::set_paused(&target, paused)
-                        ).await.unwrap_or(false);
-                        Message::KdePauseApplied { output, paused, success }
+                        })
+                        .await
+                        .unwrap_or(false);
+                        Message::KdePauseApplied {
+                            output,
+                            paused,
+                            success,
+                        }
                     },
                     cosmic::Action::App,
                 ));
@@ -1611,11 +1767,7 @@ impl AuraApp {
                 continue;
             }
             let pause = occluded.contains(output) || global_reason;
-            let previous = self
-                .output_pause_states
-                .get(output)
-                .copied()
-                .flatten();
+            let previous = self.output_pause_states.get(output).copied().flatten();
             if previous != Some(pause) {
                 // Traces every automatic pause change and its cause so a
                 // pause right after login can be attributed in the journal.
@@ -1624,21 +1776,14 @@ impl AuraApp {
                     occluded.contains(output)
                 );
             }
-            self.output_pause_states
-                .insert(output.clone(), Some(pause));
+            self.output_pause_states.insert(output.clone(), Some(pause));
         }
 
-        let any_paused = targets.iter().any(|output| {
-            self.output_pause_states
-                .get(output)
-                .copied()
-                .flatten()
-                == Some(true)
-        });
-        self.is_paused = global_reason
-            || self.is_manual_pause
-            || !manual_targets.is_empty()
-            || any_paused;
+        let any_paused = targets
+            .iter()
+            .any(|output| self.output_pause_states.get(output).copied().flatten() == Some(true));
+        self.is_paused =
+            global_reason || self.is_manual_pause || !manual_targets.is_empty() || any_paused;
         self.sync_tray_playback_state();
         self.sync_effects_renderer();
 
@@ -1692,20 +1837,33 @@ impl AuraApp {
         let engine = Arc::clone(&self.engine);
         let engine_op_lock = Arc::clone(&self.engine_op_lock);
         let manually_paused = self.manual_paused_outputs.clone();
-        let mut outputs: Vec<String> = self.outputs.iter().map(|output| output.name.clone()).collect();
+        let mut outputs: Vec<String> = self
+            .outputs
+            .iter()
+            .map(|output| output.name.clone())
+            .collect();
         if outputs.is_empty() {
-            outputs.extend(self.config.wallpapers.keys().filter(|output| output.as_str() != "*").cloned());
+            outputs.extend(
+                self.config
+                    .wallpapers
+                    .keys()
+                    .filter(|output| output.as_str() != "*")
+                    .cloned(),
+            );
         }
         tokio::spawn(async move {
             let _operation = engine_op_lock.lock().await;
             let _ = tokio::task::spawn_blocking(move || {
-                let mut engine = engine.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+                let mut engine = engine
+                    .lock()
+                    .unwrap_or_else(|poisoned| poisoned.into_inner());
                 for output in outputs {
                     if !manually_paused.contains(&output) {
                         let _ = engine.set_output_paused(&output, false);
                     }
                 }
-            }).await;
+            })
+            .await;
         });
     }
 
@@ -1719,10 +1877,7 @@ impl AuraApp {
     }
 
     fn try_resume_after_auto_reason(&mut self, _status: &str) {
-        if self.is_paused
-            && !self.is_manual_pause
-            && !self.auto_pause_reason_active()
-        {
+        if self.is_paused && !self.is_manual_pause && !self.auto_pause_reason_active() {
             self.spawn_engine_resume_except_manual();
             self.is_paused = false;
             self.sync_tray_playback_state();
@@ -1734,7 +1889,9 @@ impl AuraApp {
         if crate::engine::gnome::is_active() {
             if err_text.contains("Hanabi extension is required") {
                 self.language.gnome_hanabi_missing_error().to_string()
-            } else if err_text.contains("has not loaded it") || err_text.contains("Log out and back in") {
+            } else if err_text.contains("has not loaded it")
+                || err_text.contains("Log out and back in")
+            {
                 self.language.gnome_hanabi_not_loaded().to_string()
             } else if err_text.contains("Could not disable Hanabi") {
                 self.language.gnome_hanabi_disable_failed().to_string()
@@ -1819,8 +1976,7 @@ impl AuraApp {
         let stale_outputs: Vec<String> = active
             .iter()
             .filter(|out| {
-                out.as_str() != "*"
-                    && !self.outputs.iter().any(|monitor| monitor.name == **out)
+                out.as_str() != "*" && !self.outputs.iter().any(|monitor| monitor.name == **out)
             })
             .cloned()
             .collect();
@@ -1832,12 +1988,7 @@ impl AuraApp {
         // wildcard surface is completely hidden and only duplicates work.
         let all_overrides = all_outputs_have_own_wallpaper(&self.outputs, &self.config.wallpapers);
         let stop_wildcard = wildcard_running && all_overrides;
-        let configured_default = self
-            .config
-            .wallpapers
-            .get("*")
-            .cloned()
-            .or(wildcard_path);
+        let configured_default = self.config.wallpapers.get("*").cloned().or(wildcard_path);
         // Restart the wildcard only when it was already the shared surface.
         // If it is not running, newly connected outputs get their own player
         // below instead of reviving a hidden wildcard over every display.
@@ -1907,7 +2058,6 @@ impl AuraApp {
             && new_wallpapers.is_empty()
             && !stop_wildcard
         {
-
             return Task::none();
         }
 
@@ -1930,29 +2080,31 @@ impl AuraApp {
                         engine.stop_output(&output);
                     }
                     if let Some((path, scaling)) = restart {
-                        engine.restart_wildcard(
-                            &path,
-                            &scaling,
-                            mute,
-                            volume,
-                            &hwdec,
-                            auto_pause,
-                            &gpu_preference,
-                        )
-                        .map_err(|error| error.to_string())?;
+                        engine
+                            .restart_wildcard(
+                                &path,
+                                &scaling,
+                                mute,
+                                volume,
+                                &hwdec,
+                                auto_pause,
+                                &gpu_preference,
+                            )
+                            .map_err(|error| error.to_string())?;
                     }
                     for (output, path, scaling) in new_wallpapers {
-                        engine.set_wallpaper(
-                            &output,
-                            &path,
-                            &scaling,
-                            mute,
-                            volume,
-                            &hwdec,
-                            auto_pause,
-                            &gpu_preference,
-                        )
-                        .map_err(|error| error.to_string())?;
+                        engine
+                            .set_wallpaper(
+                                &output,
+                                &path,
+                                &scaling,
+                                mute,
+                                volume,
+                                &hwdec,
+                                auto_pause,
+                                &gpu_preference,
+                            )
+                            .map_err(|error| error.to_string())?;
                     }
                     if stop_wildcard {
                         engine.stop_output("*");
@@ -1994,7 +2146,10 @@ impl AuraApp {
         paged
     }
 
-    pub(crate) fn queue_thumbnails(&mut self, items: &[OnlineWallpaperItem]) -> Task<cosmic::Action<Message>> {
+    pub(crate) fn queue_thumbnails(
+        &mut self,
+        items: &[OnlineWallpaperItem],
+    ) -> Task<cosmic::Action<Message>> {
         let mut thumb_tasks = Vec::new();
         let client = self.http_client.clone();
         for item in items {
@@ -2053,21 +2208,38 @@ impl AuraApp {
             if v.is_downloaded {
                 count_downloaded += 1;
             }
-            if self.favorites_set.contains(v.path.to_string_lossy().as_ref()) {
+            if self
+                .favorites_set
+                .contains(v.path.to_string_lossy().as_ref())
+            {
                 count_favorites += 1;
             }
         }
 
-        self.category_counts = (count_all, count_live, count_static, count_downloaded, count_favorites);
+        self.category_counts = (
+            count_all,
+            count_live,
+            count_static,
+            count_downloaded,
+            count_favorites,
+        );
     }
 
     pub(crate) fn sort_videos(&mut self) {
         match self.library_sort {
             LibrarySort::Newest => {
-                self.videos.sort_by(|a, b| b.recency().cmp(&a.recency()).then_with(|| a.name_lower.cmp(&b.name_lower)));
+                self.videos.sort_by(|a, b| {
+                    b.recency()
+                        .cmp(&a.recency())
+                        .then_with(|| a.name_lower.cmp(&b.name_lower))
+                });
             }
             LibrarySort::Oldest => {
-                self.videos.sort_by(|a, b| a.recency().cmp(&b.recency()).then_with(|| a.name_lower.cmp(&b.name_lower)));
+                self.videos.sort_by(|a, b| {
+                    a.recency()
+                        .cmp(&b.recency())
+                        .then_with(|| a.name_lower.cmp(&b.name_lower))
+                });
             }
         }
     }
@@ -2097,8 +2269,13 @@ impl AuraApp {
 
     pub(crate) fn switcher_pool(&self) -> Vec<&VideoItem> {
         if self.config.switcher_only_favorites {
-            let favs: Vec<&VideoItem> = self.videos.iter()
-                .filter(|v| self.favorites_set.contains(v.path.to_string_lossy().as_ref()))
+            let favs: Vec<&VideoItem> = self
+                .videos
+                .iter()
+                .filter(|v| {
+                    self.favorites_set
+                        .contains(v.path.to_string_lossy().as_ref())
+                })
                 .collect();
             if !favs.is_empty() {
                 return favs;
@@ -2268,7 +2445,10 @@ impl cosmic::Application for AuraApp {
                     },
                     |(video_path, res)| {
                         if let Some(thumb_path) = res {
-                            cosmic::Action::App(Message::ThumbnailGenerated { video_path, thumb_path })
+                            cosmic::Action::App(Message::ThumbnailGenerated {
+                                video_path,
+                                thumb_path,
+                            })
                         } else {
                             cosmic::Action::None
                         }
@@ -2308,8 +2488,7 @@ impl cosmic::Application for AuraApp {
                 // A wildcard player is only needed to cover monitors without
                 // their own wallpaper. When every connected output has one,
                 // skip it entirely: it would render hidden below both.
-                let all_overrides =
-                    all_outputs_have_own_wallpaper(&outputs, &config.wallpapers);
+                let all_overrides = all_outputs_have_own_wallpaper(&outputs, &config.wallpapers);
                 // `detect_outputs()` uses a `*` fallback when the compositor
                 // is not ready yet (common during login). Treat that as
                 // "unknown" and still start the configured per-output
@@ -2333,9 +2512,22 @@ impl cosmic::Application for AuraApp {
                 // monitors without their own configured wallpaper.
                 startup_wallpapers.sort_by_key(|(out, _)| if out == "*" { 0 } else { 1 });
                 for (out, path) in startup_wallpapers {
-                    let sc = config.scaling.get(&out).cloned().unwrap_or_else(|| "fit".into());
+                    let sc = config
+                        .scaling
+                        .get(&out)
+                        .cloned()
+                        .unwrap_or_else(|| "fit".into());
                     if std::path::Path::new(&path).exists() {
-                        let _ = engine.set_wallpaper(&out, &path, &sc, config.mute, config.volume, &config.hwdec, config.auto_pause, &config.gpu_preference);
+                        let _ = engine.set_wallpaper(
+                            &out,
+                            &path,
+                            &sc,
+                            config.mute,
+                            config.volume,
+                            &config.hwdec,
+                            config.auto_pause,
+                            &config.gpu_preference,
+                        );
                     }
                 }
                 // Retire a wildcard player left over from a previous session
@@ -2359,7 +2551,9 @@ impl cosmic::Application for AuraApp {
                 }
                 "next" => tasks.push(Task::done(cosmic::Action::App(Message::NextWallpaper))),
                 "prev" => tasks.push(Task::done(cosmic::Action::App(Message::PrevWallpaper))),
-                "switcher" => tasks.push(Task::done(cosmic::Action::App(Message::ToggleQuickSwitcher))),
+                "switcher" => tasks.push(Task::done(cosmic::Action::App(
+                    Message::ToggleQuickSwitcher,
+                ))),
                 "stop" => {
                     engine.stop_all();
                     config.wallpapers.clear();
@@ -2381,7 +2575,8 @@ impl cosmic::Application for AuraApp {
         };
 
         let initial_interval = config.interval;
-        let favorites_set: std::collections::HashSet<String> = config.favorites.iter().cloned().collect();
+        let favorites_set: std::collections::HashSet<String> =
+            config.favorites.iter().cloned().collect();
 
         let window_width = config.window_width.clamp(360.0, 3840.0);
         let window_height = config.window_height.clamp(420.0, 2160.0);
@@ -2567,15 +2762,19 @@ impl cosmic::Application for AuraApp {
         }
 
         if !crate::online::updater::is_flatpak() {
-            tasks.push(Task::done(cosmic::Action::App(Message::CheckForUpdates { user_initiated: false })));
+            tasks.push(Task::done(cosmic::Action::App(Message::CheckForUpdates {
+                user_initiated: false,
+            })));
         }
 
         // Restore the remembered position on compositors that honor client
         // requests. Niri intentionally owns window placement, so this may be a
         // no-op there; the size is still restored through Settings::size.
-        if let (Some(x), Some(y), Some(window_id)) =
-            (app.config.window_x, app.config.window_y, app.core.main_window_id())
-        {
+        if let (Some(x), Some(y), Some(window_id)) = (
+            app.config.window_x,
+            app.config.window_y,
+            app.core.main_window_id(),
+        ) {
             tasks.push(
                 cosmic::iced::window::move_to::<Message>(window_id, cosmic::iced::Point::new(x, y))
                     .map(|_| cosmic::Action::None),
@@ -2625,7 +2824,10 @@ impl cosmic::Application for AuraApp {
         Task::none()
     }
 
-    fn dbus_activation(&mut self, msg: cosmic::dbus_activation::Message) -> Task<cosmic::Action<Self::Message>> {
+    fn dbus_activation(
+        &mut self,
+        msg: cosmic::dbus_activation::Message,
+    ) -> Task<cosmic::Action<Self::Message>> {
         match msg.msg {
             cosmic::dbus_activation::Details::Activate => {
                 Task::done(cosmic::Action::App(Message::ShowMainWindow))
@@ -2647,7 +2849,9 @@ impl cosmic::Application for AuraApp {
                     "prev" => Task::done(cosmic::Action::App(Message::PrevWallpaper)),
                     "switcher" => Task::done(cosmic::Action::App(Message::ToggleQuickSwitcher)),
                     "stop" => Task::done(cosmic::Action::App(Message::StopWallpaper(None))),
-                    "toggle-pause" | "pause" => Task::done(cosmic::Action::App(Message::TogglePause)),
+                    "toggle-pause" | "pause" => {
+                        Task::done(cosmic::Action::App(Message::TogglePause))
+                    }
                     _ => Task::none(),
                 }
             }
@@ -2750,18 +2954,19 @@ impl cosmic::Application for AuraApp {
         if self.switcher_window_id.is_some() && self.switcher_edge_scroll_dir != 0 {
             subs.push(
                 cosmic::iced::time::every(Duration::from_millis(180))
-                    .map(|_| Message::SwitcherEdgeScrollTick)
+                    .map(|_| Message::SwitcherEdgeScrollTick),
             );
         }
 
-        let cinematic_animating = self.switcher_cinematic_animating || self.switcher_cinematic_slide.abs() > 0.5;
+        let cinematic_animating =
+            self.switcher_cinematic_animating || self.switcher_cinematic_slide.abs() > 0.5;
         if self.switcher_window_id.is_some()
             && self.config.switcher_style == crate::config::SwitcherStyle::Cinematic
             && cinematic_animating
         {
             subs.push(
                 cosmic::iced::time::every(Duration::from_millis(16))
-                    .map(|_| Message::SwitcherAnimTick)
+                    .map(|_| Message::SwitcherAnimTick),
             );
         }
 
@@ -2772,18 +2977,19 @@ impl cosmic::Application for AuraApp {
         {
             subs.push(
                 cosmic::iced::time::every(Duration::from_millis(16))
-                    .map(|_| Message::SwitcherAnimTick)
+                    .map(|_| Message::SwitcherAnimTick),
             );
         }
 
-        let classic_animating = self.switcher_classic_animating || self.switcher_classic_slide.abs() > 0.5;
+        let classic_animating =
+            self.switcher_classic_animating || self.switcher_classic_slide.abs() > 0.5;
         if self.switcher_window_id.is_some()
             && self.config.switcher_style == crate::config::SwitcherStyle::Classic
             && classic_animating
         {
             subs.push(
                 cosmic::iced::time::every(Duration::from_millis(16))
-                    .map(|_| Message::SwitcherAnimTick)
+                    .map(|_| Message::SwitcherAnimTick),
             );
         }
 
@@ -2794,7 +3000,13 @@ impl cosmic::Application for AuraApp {
             );
         }
 
-        if self.uses_mpvpaper() && self.config.wallpapers.values().any(|path| !is_static_image(Path::new(path))) {
+        if self.uses_mpvpaper()
+            && self
+                .config
+                .wallpapers
+                .values()
+                .any(|path| !is_static_image(Path::new(path)))
+        {
             subs.push(
                 cosmic::iced::time::every(Duration::from_secs(1))
                     .map(|_| Message::PlaybackRefreshTick),
@@ -2809,8 +3021,9 @@ impl cosmic::Application for AuraApp {
         }
 
         fn tray_stream() -> impl cosmic::iced::futures::Stream<Item = Message> {
-            cosmic::iced::stream::channel(10, |mut output: cosmic::iced::futures::channel::mpsc::Sender<Message>| {
-                async move {
+            cosmic::iced::stream::channel(
+                10,
+                |mut output: cosmic::iced::futures::channel::mpsc::Sender<Message>| async move {
                     use cosmic::iced::futures::SinkExt;
                     if let Some(rx) = crate::tray::get_tray_rx() {
                         let mut rx = rx.lock().await;
@@ -2818,8 +3031,8 @@ impl cosmic::Application for AuraApp {
                             let _ = output.send(Message::TrayAction(action)).await;
                         }
                     }
-                }
-            })
+                },
+            )
         }
         subs.push(Subscription::run(tray_stream));
 
@@ -2864,7 +3077,8 @@ impl cosmic::Application for AuraApp {
                             let reader = tokio::io::BufReader::new(stdout);
                             let mut lines = reader.lines();
                             while let Ok(Some(line)) = lines.next_line().await {
-                                let Ok(value) = serde_json::from_str::<serde_json::Value>(&line) else {
+                                let Ok(value) = serde_json::from_str::<serde_json::Value>(&line)
+                                else {
                                     continue;
                                 };
                                 if let Some(overview) = value.get("OverviewOpenedOrClosed") {
@@ -2872,7 +3086,8 @@ impl cosmic::Application for AuraApp {
                                         .get("is_open")
                                         .and_then(|v| v.as_bool())
                                         .unwrap_or(false);
-                                    let _ = output.send(Message::NiriOverviewChanged(is_open)).await;
+                                    let _ =
+                                        output.send(Message::NiriOverviewChanged(is_open)).await;
                                 }
                             }
                             let _ = child.kill().await;
@@ -2890,7 +3105,7 @@ impl cosmic::Application for AuraApp {
         if self.config.rotation && self.config.interval > 0 {
             subs.push(
                 cosmic::iced::time::every(Duration::from_secs(self.config.interval * 60))
-                    .map(|_| Message::RotationTick)
+                    .map(|_| Message::RotationTick),
             );
         }
 
@@ -2901,39 +3116,42 @@ impl cosmic::Application for AuraApp {
         };
         subs.push(
             cosmic::iced::time::every(Duration::from_secs(hotplug_interval))
-                .map(|_| Message::HotplugTick)
+                .map(|_| Message::HotplugTick),
         );
 
         if self.config.smart_pause && !self.config.wallpapers.is_empty() {
             subs.push(
-                cosmic::iced::time::every(Duration::from_secs(3))
-                    .map(|_| Message::SmartPauseTick)
+                cosmic::iced::time::every(Duration::from_secs(3)).map(|_| Message::SmartPauseTick),
             );
         }
 
         if self.needs_occlusion_watcher() {
-            let interval = if self.config.parallax_enabled && self.config.parallax_auto_pause {
+            let interval = if (self.config.parallax_enabled && self.config.parallax_auto_pause)
+                || (self.config.spectrum_enabled && self.config.spectrum_auto_pause)
+                || (self.config.auto_pause && self.uses_mpvpaper()) {
                 250
             } else {
                 700
             };
             subs.push(
                 cosmic::iced::time::every(Duration::from_millis(interval))
-                    .map(|_| Message::OcclusionTick)
+                    .map(|_| Message::OcclusionTick),
             );
         }
 
         if self.config.pause_on_battery && !self.config.wallpapers.is_empty() {
             subs.push(
-                cosmic::iced::time::every(Duration::from_secs(4))
-                    .map(|_| Message::BatteryTick)
+                cosmic::iced::time::every(Duration::from_secs(4)).map(|_| Message::BatteryTick),
             );
         }
 
         if !crate::online::updater::is_flatpak() {
             subs.push(
-                cosmic::iced::time::every(Duration::from_secs(4 * 3600))
-                    .map(|_| Message::CheckForUpdates { user_initiated: false })
+                cosmic::iced::time::every(Duration::from_secs(4 * 3600)).map(|_| {
+                    Message::CheckForUpdates {
+                        user_initiated: false,
+                    }
+                }),
             );
         }
 
@@ -2999,7 +3217,10 @@ impl cosmic::Application for AuraApp {
                 if self.switcher_window_id == Some(window) {
                     return Task::done(cosmic::Action::App(Message::SwitcherResized {
                         window,
-                        size: cosmic::iced::Size::new(self.switcher_window_width, self.switcher_window_height),
+                        size: cosmic::iced::Size::new(
+                            self.switcher_window_width,
+                            self.switcher_window_height,
+                        ),
                         position: Some(position),
                     }));
                 }
@@ -3218,10 +3439,7 @@ impl cosmic::Application for AuraApp {
                     self.engine_guard().stop_all();
                 }
                 let status = self.language.status_backend_selected(preference.as_str());
-                return Task::batch([
-                    self.reapply_all_wallpapers(),
-                    self.set_status(status),
-                ]);
+                return Task::batch([self.reapply_all_wallpapers(), self.set_status(status)]);
             }
 
             Message::ToggleParallax(enabled) => {
@@ -3308,6 +3526,16 @@ impl cosmic::Application for AuraApp {
                 let _ = self.config.save();
                 return self.sync_effects();
             }
+            Message::ToggleSpectrumAutoPause(enabled) => {
+                self.config.spectrum_auto_pause = enabled;
+                let _ = self.config.save();
+                return self.sync_effects();
+            }
+            Message::ToggleSpectrumIdleAnimation(enabled) => {
+                self.config.spectrum_idle_animation = enabled;
+                let _ = self.config.save();
+                return self.sync_effects();
+            }
 
             Message::SpectrumColor1Update(update) => {
                 return self.update_spectrum_color_picker(1, update);
@@ -3342,7 +3570,8 @@ impl cosmic::Application for AuraApp {
                     >| {
                         async move {
                             use cosmic::iced::futures::SinkExt;
-                            let (tx, mut rx) = tokio::sync::mpsc::channel::<(u64, Option<u64>, f32)>(30);
+                            let (tx, mut rx) =
+                                tokio::sync::mpsc::channel::<(u64, Option<u64>, f32)>(30);
                             let handle = tokio::spawn(async move {
                                 crate::depth::download_model(
                                     Some(cancel),
@@ -3361,11 +3590,9 @@ impl cosmic::Application for AuraApp {
                                     }))
                                     .await;
                             }
-                            let result = handle
-                                .await
-                                .unwrap_or_else(|error| {
-                                    Err(format!("Depth model task error: {error}"))
-                                });
+                            let result = handle.await.unwrap_or_else(|error| {
+                                Err(format!("Depth model task error: {error}"))
+                            });
                             let _ = output
                                 .send(cosmic::Action::App(Message::DepthModelDownloaded(result)))
                                 .await;
@@ -3484,7 +3711,11 @@ impl cosmic::Application for AuraApp {
             Message::ToggleRotation(active) => {
                 self.config.rotation = active;
                 let _ = self.config.save();
-                let status_msg = if active { self.language.status_rotation_enabled() } else { self.language.status_rotation_disabled() };
+                let status_msg = if active {
+                    self.language.status_rotation_enabled()
+                } else {
+                    self.language.status_rotation_disabled()
+                };
                 return self.set_status(status_msg);
             }
 
@@ -3502,7 +3733,8 @@ impl cosmic::Application for AuraApp {
             Message::SelectRotationMediaFilter(filter) => {
                 self.config.rotation_media_filter = filter;
                 let _ = self.config.save();
-                return self.set_status(self.language.status_rotation_media_filter(filter.as_str()));
+                return self
+                    .set_status(self.language.status_rotation_media_filter(filter.as_str()));
             }
 
             Message::StartFavoritesRotation => {
@@ -3520,7 +3752,12 @@ impl cosmic::Application for AuraApp {
                 let mut tasks = Vec::new();
                 if let Some(first_path) = pool.first() {
                     let path_str = first_path.to_string_lossy();
-                    let current_is_fav = self.config.current.as_deref().map(|c| c == path_str).unwrap_or(false);
+                    let current_is_fav = self
+                        .config
+                        .current
+                        .as_deref()
+                        .map(|c| c == path_str)
+                        .unwrap_or(false);
                     if !current_is_fav {
                         let output = self.selected_output.clone();
                         tasks.push(Task::done(cosmic::Action::App(Message::ApplyWallpaper {
@@ -3529,7 +3766,9 @@ impl cosmic::Application for AuraApp {
                         })));
                     }
                 }
-                let status_msg = self.language.status_favs_rotation_started(self.config.interval);
+                let status_msg = self
+                    .language
+                    .status_favs_rotation_started(self.config.interval);
                 tasks.push(self.set_status(status_msg));
                 return Task::batch(tasks);
             }
@@ -3582,7 +3821,11 @@ impl cosmic::Application for AuraApp {
                 if !active {
                     self.try_resume_after_auto_reason(self.language.status_battery_resumed());
                 }
-                return self.set_status(if active { self.language.status_pause_battery_enabled() } else { self.language.status_pause_battery_disabled() });
+                return self.set_status(if active {
+                    self.language.status_pause_battery_enabled()
+                } else {
+                    self.language.status_pause_battery_disabled()
+                });
             }
 
             Message::ChangeVolume(vol) => {
@@ -3592,7 +3835,10 @@ impl cosmic::Application for AuraApp {
             }
 
             Message::VolumeDebounceTick => {
-                if self.pending_volume_updated_at.is_some_and(|last| last.elapsed() < Duration::from_millis(250)) {
+                if self
+                    .pending_volume_updated_at
+                    .is_some_and(|last| last.elapsed() < Duration::from_millis(250))
+                {
                     return Task::none();
                 }
                 if let Some(vol) = self.pending_volume.take() {
@@ -3671,7 +3917,7 @@ impl cosmic::Application for AuraApp {
                 crate::tray::TrayAction::QuitApp => {
                     return Task::done(cosmic::Action::App(Message::QuitApp));
                 }
-            }
+            },
 
             Message::ShowMainWindow => {
                 let mut tasks = Vec::new();
@@ -3704,8 +3950,15 @@ impl cosmic::Application for AuraApp {
                 }
 
                 if !crate::online::updater::is_flatpak() {
-                    if let UpdateStatus::Available { ref latest_tag, ref download_url, ref checksum_url, .. } = self.update_status {
-                        let toast_text = format!("{} {}", self.language.about_update_available(), latest_tag);
+                    if let UpdateStatus::Available {
+                        ref latest_tag,
+                        ref download_url,
+                        ref checksum_url,
+                        ..
+                    } = self.update_status
+                    {
+                        let toast_text =
+                            format!("{} {}", self.language.about_update_available(), latest_tag);
                         if let (Some(url), Some(checksum_url)) = (download_url, checksum_url) {
                             let action_lbl = self.language.toast_update_available_action();
                             tasks.push(self.notify_with_action(
@@ -3729,8 +3982,15 @@ impl cosmic::Application for AuraApp {
                             Some(last) => last.elapsed() > Duration::from_secs(45 * 60),
                             None => true,
                         };
-                        if should_check && !matches!(self.update_status, UpdateStatus::Checking | UpdateStatus::Downloading { .. }) {
-                            tasks.push(Task::done(cosmic::Action::App(Message::CheckForUpdates { user_initiated: false })));
+                        if should_check
+                            && !matches!(
+                                self.update_status,
+                                UpdateStatus::Checking | UpdateStatus::Downloading { .. }
+                            )
+                        {
+                            tasks.push(Task::done(cosmic::Action::App(Message::CheckForUpdates {
+                                user_initiated: false,
+                            })));
                         }
                     }
                 }
@@ -3757,13 +4017,21 @@ impl cosmic::Application for AuraApp {
                 self.switcher_active_output = crate::engine::outputs::focused_output_name()
                     .filter(|name| self.outputs.iter().any(|output| output.name == *name))
                     .or_else(|| (self.selected_output != "*").then(|| self.selected_output.clone()))
-                    .or_else(|| self.outputs.iter().find(|output| output.is_primary).map(|output| output.name.clone()))
+                    .or_else(|| {
+                        self.outputs
+                            .iter()
+                            .find(|output| output.is_primary)
+                            .map(|output| output.name.clone())
+                    })
                     .or_else(|| self.outputs.first().map(|output| output.name.clone()));
-                let (def_w, def_h) = self.outputs.iter()
+                let (def_w, def_h) = self
+                    .outputs
+                    .iter()
                     .find(|o| Some(&o.name) == self.switcher_active_output.as_ref())
                     .map(|o| (o.width as f32, o.height as f32))
                     .unwrap_or_else(|| {
-                        self.outputs.first()
+                        self.outputs
+                            .first()
                             .map(|o| (o.width as f32, o.height as f32))
                             .unwrap_or((1920.0, 1080.0))
                     });
@@ -3778,7 +4046,8 @@ impl cosmic::Application for AuraApp {
                 self.switcher_cinematic_slide = 0.0;
                 self.switcher_honeycomb_hover = None;
                 self.switcher_honeycomb_animating = false;
-                let init_layout = crate::ui::switcher::HoneycombLayout::new(def_w, def_h, pool_len, curr_idx);
+                let init_layout =
+                    crate::ui::switcher::HoneycombLayout::new(def_w, def_h, pool_len, curr_idx);
                 self.switcher_honeycomb_cam_x = Some(init_layout.camera_x);
                 self.switcher_classic_hover = None;
                 self.switcher_classic_scales = [0.0; 5];
@@ -3803,7 +4072,8 @@ impl cosmic::Application for AuraApp {
                     win_settings.level = cosmic::iced::window::Level::AlwaysOnTop;
                     #[cfg(target_os = "linux")]
                     {
-                        win_settings.platform_specific.application_id = "io.github.antwny.aura".to_string();
+                        win_settings.platform_specific.application_id =
+                            "io.github.antwny.aura".to_string();
                     }
 
                     let (new_id, open_task) = cosmic::iced::window::open(win_settings);
@@ -3817,20 +4087,25 @@ impl cosmic::Application for AuraApp {
                 let id = cosmic::iced::window::Id::unique();
                 self.switcher_window_id = Some(id);
 
-                let is_fullscreen_overlay = matches!(self.config.switcher_style, crate::config::SwitcherStyle::Cinematic | crate::config::SwitcherStyle::Honeycomb);
+                let is_fullscreen_overlay = matches!(
+                    self.config.switcher_style,
+                    crate::config::SwitcherStyle::Cinematic
+                        | crate::config::SwitcherStyle::Honeycomb
+                );
                 let surface_action = app_layer_shell(
-                    move |_app: &AuraApp| {
-                        LiveSettings {
-                            blur: Some(is_fullscreen_overlay),
-                            ..Default::default()
-                        }
+                    move |_app: &AuraApp| LiveSettings {
+                        blur: Some(is_fullscreen_overlay),
+                        ..Default::default()
                     },
                     move |_app: &mut AuraApp| {
                         let mut settings = SctkLayerSurfaceSettings {
                             id,
                             layer: Layer::Overlay,
                             keyboard_interactivity: KeyboardInteractivity::Exclusive,
-                            anchor: Anchor::TOP.union(Anchor::BOTTOM).union(Anchor::LEFT).union(Anchor::RIGHT),
+                            anchor: Anchor::TOP
+                                .union(Anchor::BOTTOM)
+                                .union(Anchor::LEFT)
+                                .union(Anchor::RIGHT),
                             margin: IcedMargin::default(),
                             size: None,
                             namespace: "aura-switcher".to_string(),
@@ -3849,7 +4124,9 @@ impl cosmic::Application for AuraApp {
                     None,
                 );
 
-                return Task::done(cosmic::Action::Cosmic(cosmic::app::Action::Surface(surface_action)));
+                return Task::done(cosmic::Action::Cosmic(cosmic::app::Action::Surface(
+                    surface_action,
+                )));
             }
 
             Message::CloseQuickSwitcher => {
@@ -3877,7 +4154,9 @@ impl cosmic::Application for AuraApp {
                     if !self.uses_mpvpaper() {
                         return cosmic::iced::window::close(id);
                     } else {
-                        return Task::done(cosmic::Action::Cosmic(cosmic::app::Action::Surface(destroy_layer_shell(id))));
+                        return Task::done(cosmic::Action::Cosmic(cosmic::app::Action::Surface(
+                            destroy_layer_shell(id),
+                        )));
                     }
                 }
             }
@@ -3897,16 +4176,19 @@ impl cosmic::Application for AuraApp {
                     self.switcher_cinematic_hover = None;
                     self.switcher_cinematic_animating = true;
                     self.switcher_cinematic_scales = [0.0; 7];
-                    self.switcher_cinematic_slide = (self.switcher_cinematic_slide - 200.0).clamp(-240.0, 240.0);
+                    self.switcher_cinematic_slide =
+                        (self.switcher_cinematic_slide - 200.0).clamp(-240.0, 240.0);
                     self.prewarm_switcher_around(self.switcher_index);
                     if self.config.switcher_style == crate::config::SwitcherStyle::Cinematic {
                         return Task::done(cosmic::Action::App(Message::SwitcherAnimTick));
-                    } else if self.config.switcher_style == crate::config::SwitcherStyle::Honeycomb {
+                    } else if self.config.switcher_style == crate::config::SwitcherStyle::Honeycomb
+                    {
                         self.switcher_honeycomb_animating = true;
                         return Task::done(cosmic::Action::App(Message::SwitcherAnimTick));
                     } else if self.config.switcher_style == crate::config::SwitcherStyle::Classic {
                         self.switcher_classic_animating = true;
-                        self.switcher_classic_slide = (self.switcher_classic_slide - 32.0).clamp(-40.0, 40.0);
+                        self.switcher_classic_slide =
+                            (self.switcher_classic_slide - 32.0).clamp(-40.0, 40.0);
                         return Task::done(cosmic::Action::App(Message::SwitcherAnimTick));
                     }
                 }
@@ -3919,16 +4201,19 @@ impl cosmic::Application for AuraApp {
                     self.switcher_cinematic_hover = None;
                     self.switcher_cinematic_animating = true;
                     self.switcher_cinematic_scales = [0.0; 7];
-                    self.switcher_cinematic_slide = (self.switcher_cinematic_slide + 200.0).clamp(-240.0, 240.0);
+                    self.switcher_cinematic_slide =
+                        (self.switcher_cinematic_slide + 200.0).clamp(-240.0, 240.0);
                     self.prewarm_switcher_around(self.switcher_index);
                     if self.config.switcher_style == crate::config::SwitcherStyle::Cinematic {
                         return Task::done(cosmic::Action::App(Message::SwitcherAnimTick));
-                    } else if self.config.switcher_style == crate::config::SwitcherStyle::Honeycomb {
+                    } else if self.config.switcher_style == crate::config::SwitcherStyle::Honeycomb
+                    {
                         self.switcher_honeycomb_animating = true;
                         return Task::done(cosmic::Action::App(Message::SwitcherAnimTick));
                     } else if self.config.switcher_style == crate::config::SwitcherStyle::Classic {
                         self.switcher_classic_animating = true;
-                        self.switcher_classic_slide = (self.switcher_classic_slide + 32.0).clamp(-40.0, 40.0);
+                        self.switcher_classic_slide =
+                            (self.switcher_classic_slide + 32.0).clamp(-40.0, 40.0);
                         return Task::done(cosmic::Action::App(Message::SwitcherAnimTick));
                     }
                 }
@@ -3981,7 +4266,11 @@ impl cosmic::Application for AuraApp {
                 let mut tasks = Vec::new();
                 let pool = self.switcher_pool();
                 if let Some(video) = pool.get(idx) {
-                    let target_output = self.switcher_active_output.as_ref().unwrap_or(&self.selected_output).clone();
+                    let target_output = self
+                        .switcher_active_output
+                        .as_ref()
+                        .unwrap_or(&self.selected_output)
+                        .clone();
                     tasks.push(Task::done(cosmic::Action::App(Message::ApplyWallpaper {
                         video_path: video.path.clone(),
                         output: target_output,
@@ -3993,7 +4282,9 @@ impl cosmic::Application for AuraApp {
                     if !self.uses_mpvpaper() {
                         tasks.push(cosmic::iced::window::close(id));
                     } else {
-                        tasks.push(Task::done(cosmic::Action::Cosmic(cosmic::app::Action::Surface(destroy_layer_shell(id)))));
+                        tasks.push(Task::done(cosmic::Action::Cosmic(
+                            cosmic::app::Action::Surface(destroy_layer_shell(id)),
+                        )));
                     }
                 }
                 crate::scanner::thumbs::trim_memory();
@@ -4001,7 +4292,9 @@ impl cosmic::Application for AuraApp {
             }
 
             Message::SwitcherApply => {
-                return Task::done(cosmic::Action::App(Message::SwitcherApplyIndex(self.switcher_index)));
+                return Task::done(cosmic::Action::App(Message::SwitcherApplyIndex(
+                    self.switcher_index,
+                )));
             }
 
             Message::SwitcherNoop => {
@@ -4011,10 +4304,21 @@ impl cosmic::Application for AuraApp {
             Message::SwitcherTogglePause => {
                 let now_paused = self.engine_guard().toggle_pause();
                 self.is_paused = now_paused;
-                let current_title = self.config.current.as_ref()
-                    .and_then(|c| std::path::Path::new(c).file_stem().map(|s| s.to_string_lossy().to_string()))
+                let current_title = self
+                    .config
+                    .current
+                    .as_ref()
+                    .and_then(|c| {
+                        std::path::Path::new(c)
+                            .file_stem()
+                            .map(|s| s.to_string_lossy().to_string())
+                    })
                     .unwrap_or_else(|| "Video".into());
-                self.tray_controller.update_state(current_title, now_paused, self.config.current.is_some());
+                self.tray_controller.update_state(
+                    current_title,
+                    now_paused,
+                    self.config.current.is_some(),
+                );
             }
 
             Message::SwitcherToggleFavorite => {
@@ -4027,58 +4331,83 @@ impl cosmic::Application for AuraApp {
 
             Message::SwitcherKeyPressed { window, key } => {
                 if self.switcher_window_id == Some(window) {
-                    let is_honeycomb = self.config.switcher_style == crate::config::SwitcherStyle::Honeycomb;
+                    let is_honeycomb =
+                        self.config.switcher_style == crate::config::SwitcherStyle::Honeycomb;
                     match key {
-                        cosmic::iced::keyboard::Key::Named(cosmic::iced::keyboard::key::Named::ArrowLeft) => {
+                        cosmic::iced::keyboard::Key::Named(
+                            cosmic::iced::keyboard::key::Named::ArrowLeft,
+                        ) => {
                             if is_honeycomb {
                                 return Task::done(cosmic::Action::App(Message::SwitcherPrevCol));
                             } else {
                                 return Task::done(cosmic::Action::App(Message::SwitcherPrev));
                             }
                         }
-                        cosmic::iced::keyboard::Key::Named(cosmic::iced::keyboard::key::Named::ArrowRight) => {
+                        cosmic::iced::keyboard::Key::Named(
+                            cosmic::iced::keyboard::key::Named::ArrowRight,
+                        ) => {
                             if is_honeycomb {
                                 return Task::done(cosmic::Action::App(Message::SwitcherNextCol));
                             } else {
                                 return Task::done(cosmic::Action::App(Message::SwitcherNext));
                             }
                         }
-                        cosmic::iced::keyboard::Key::Named(cosmic::iced::keyboard::key::Named::ArrowUp) => {
+                        cosmic::iced::keyboard::Key::Named(
+                            cosmic::iced::keyboard::key::Named::ArrowUp,
+                        ) => {
                             return Task::done(cosmic::Action::App(Message::SwitcherPrev));
                         }
-                        cosmic::iced::keyboard::Key::Named(cosmic::iced::keyboard::key::Named::ArrowDown) => {
+                        cosmic::iced::keyboard::Key::Named(
+                            cosmic::iced::keyboard::key::Named::ArrowDown,
+                        ) => {
                             return Task::done(cosmic::Action::App(Message::SwitcherNext));
                         }
-                        cosmic::iced::keyboard::Key::Named(cosmic::iced::keyboard::key::Named::Enter) => {
+                        cosmic::iced::keyboard::Key::Named(
+                            cosmic::iced::keyboard::key::Named::Enter,
+                        ) => {
                             return Task::done(cosmic::Action::App(Message::SwitcherApply));
                         }
-                        cosmic::iced::keyboard::Key::Named(cosmic::iced::keyboard::key::Named::Escape) => {
+                        cosmic::iced::keyboard::Key::Named(
+                            cosmic::iced::keyboard::key::Named::Escape,
+                        ) => {
                             return Task::done(cosmic::Action::App(Message::CloseQuickSwitcher));
                         }
                         cosmic::iced::keyboard::Key::Character(ref c) if c == " " => {
                             return Task::done(cosmic::Action::App(Message::SwitcherTogglePause));
                         }
-                        cosmic::iced::keyboard::Key::Character(ref c) if c.eq_ignore_ascii_case("f") => {
-                            return Task::done(cosmic::Action::App(Message::SwitcherToggleFavorite));
+                        cosmic::iced::keyboard::Key::Character(ref c)
+                            if c.eq_ignore_ascii_case("f") =>
+                        {
+                            return Task::done(cosmic::Action::App(
+                                Message::SwitcherToggleFavorite,
+                            ));
                         }
-                        cosmic::iced::keyboard::Key::Character(ref c) if c.eq_ignore_ascii_case("a") => {
+                        cosmic::iced::keyboard::Key::Character(ref c)
+                            if c.eq_ignore_ascii_case("a") =>
+                        {
                             if is_honeycomb {
                                 return Task::done(cosmic::Action::App(Message::SwitcherPrevCol));
                             } else {
                                 return Task::done(cosmic::Action::App(Message::SwitcherPrev));
                             }
                         }
-                        cosmic::iced::keyboard::Key::Character(ref c) if c.eq_ignore_ascii_case("d") => {
+                        cosmic::iced::keyboard::Key::Character(ref c)
+                            if c.eq_ignore_ascii_case("d") =>
+                        {
                             if is_honeycomb {
                                 return Task::done(cosmic::Action::App(Message::SwitcherNextCol));
                             } else {
                                 return Task::done(cosmic::Action::App(Message::SwitcherNext));
                             }
                         }
-                        cosmic::iced::keyboard::Key::Character(ref c) if c.eq_ignore_ascii_case("w") => {
+                        cosmic::iced::keyboard::Key::Character(ref c)
+                            if c.eq_ignore_ascii_case("w") =>
+                        {
                             return Task::done(cosmic::Action::App(Message::SwitcherPrev));
                         }
-                        cosmic::iced::keyboard::Key::Character(ref c) if c.eq_ignore_ascii_case("s") => {
+                        cosmic::iced::keyboard::Key::Character(ref c)
+                            if c.eq_ignore_ascii_case("s") =>
+                        {
                             return Task::done(cosmic::Action::App(Message::SwitcherNext));
                         }
                         _ => {}
@@ -4094,8 +4423,10 @@ impl cosmic::Application for AuraApp {
 
             Message::SwitcherWheelScrolled { window, delta } => {
                 if self.switcher_window_id == Some(window) {
-                    const SCROLL_COOLDOWN: std::time::Duration = std::time::Duration::from_millis(130);
-                    const GESTURE_TIMEOUT: std::time::Duration = std::time::Duration::from_millis(220);
+                    const SCROLL_COOLDOWN: std::time::Duration =
+                        std::time::Duration::from_millis(130);
+                    const GESTURE_TIMEOUT: std::time::Duration =
+                        std::time::Duration::from_millis(220);
 
                     let now = Instant::now();
                     if let Some(last_event) = self.switcher_last_event_time {
@@ -4105,22 +4436,39 @@ impl cosmic::Application for AuraApp {
                     }
                     self.switcher_last_event_time = Some(now);
 
-                    let is_vertical = matches!(self.config.switcher_position.as_str(), "left" | "right");
+                    let is_vertical =
+                        matches!(self.config.switcher_position.as_str(), "left" | "right");
 
                     let increment = match delta {
                         cosmic::iced::mouse::ScrollDelta::Lines { x, y } => {
                             let dir = if is_vertical {
-                                if y.abs() >= x.abs() { -y } else { x }
+                                if y.abs() >= x.abs() {
+                                    -y
+                                } else {
+                                    x
+                                }
                             } else {
-                                if x.abs() >= y.abs() { x } else { -y }
+                                if x.abs() >= y.abs() {
+                                    x
+                                } else {
+                                    -y
+                                }
                             };
                             dir * SWITCHER_SCROLL_THRESHOLD
                         }
                         cosmic::iced::mouse::ScrollDelta::Pixels { x, y } => {
                             if is_vertical {
-                                if y.abs() >= x.abs() { -y } else { x }
+                                if y.abs() >= x.abs() {
+                                    -y
+                                } else {
+                                    x
+                                }
                             } else {
-                                if x.abs() >= y.abs() { x } else { -y }
+                                if x.abs() >= y.abs() {
+                                    x
+                                } else {
+                                    -y
+                                }
                             }
                         }
                     };
@@ -4138,7 +4486,8 @@ impl cosmic::Application for AuraApp {
                         if step != 0 {
                             self.switcher_scroll_accum = 0.0;
                             self.switcher_last_scroll = Some(now);
-                            if self.config.switcher_style == crate::config::SwitcherStyle::Honeycomb {
+                            if self.config.switcher_style == crate::config::SwitcherStyle::Honeycomb
+                            {
                                 return Task::done(cosmic::Action::App(if step > 0 {
                                     Message::SwitcherNextCol
                                 } else {
@@ -4157,20 +4506,52 @@ impl cosmic::Application for AuraApp {
             }
 
             Message::SwitcherMouseClicked(window) => {
-                if self.switcher_window_id == Some(window) && self.config.switcher_style == crate::config::SwitcherStyle::Honeycomb {
+                if self.switcher_window_id == Some(window)
+                    && self.config.switcher_style == crate::config::SwitcherStyle::Honeycomb
+                {
                     let pool = self.switcher_pool();
                     let n = pool.len();
                     if let Some(pos) = self.switcher_cursor_position {
-                        let stored_w = f32::from_bits(crate::ui::switcher::SWITCHER_LOGICAL_WIDTH.load(std::sync::atomic::Ordering::Relaxed));
-                        let stored_h = f32::from_bits(crate::ui::switcher::SWITCHER_LOGICAL_HEIGHT.load(std::sync::atomic::Ordering::Relaxed));
-                        let width = if stored_w > 100.0 { stored_w } else if self.switcher_window_width > 100.0 { self.switcher_window_width } else { 1366.0 };
-                        let height = if stored_h > 100.0 { stored_h } else if self.switcher_window_height > 100.0 { self.switcher_window_height } else { 768.0 };
-                        let mut layout = crate::ui::switcher::HoneycombLayout::new(width, height, n, self.switcher_index);
+                        let stored_w = f32::from_bits(
+                            crate::ui::switcher::SWITCHER_LOGICAL_WIDTH
+                                .load(std::sync::atomic::Ordering::Relaxed),
+                        );
+                        let stored_h = f32::from_bits(
+                            crate::ui::switcher::SWITCHER_LOGICAL_HEIGHT
+                                .load(std::sync::atomic::Ordering::Relaxed),
+                        );
+                        let width = if stored_w > 100.0 {
+                            stored_w
+                        } else if self.switcher_window_width > 100.0 {
+                            self.switcher_window_width
+                        } else {
+                            1366.0
+                        };
+                        let height = if stored_h > 100.0 {
+                            stored_h
+                        } else if self.switcher_window_height > 100.0 {
+                            self.switcher_window_height
+                        } else {
+                            768.0
+                        };
+                        let mut layout = crate::ui::switcher::HoneycombLayout::new(
+                            width,
+                            height,
+                            n,
+                            self.switcher_index,
+                        );
                         if let Some(cam_x) = self.switcher_honeycomb_cam_x {
                             layout = layout.with_camera_x(cam_x);
                         }
-                        if let Some(idx) = layout.hit_test_with_hover(n, pos.x, pos.y, self.switcher_honeycomb_hover) {
-                            return Task::done(cosmic::Action::App(Message::SwitcherApplyIndex(idx)));
+                        if let Some(idx) = layout.hit_test_with_hover(
+                            n,
+                            pos.x,
+                            pos.y,
+                            self.switcher_honeycomb_hover,
+                        ) {
+                            return Task::done(cosmic::Action::App(Message::SwitcherApplyIndex(
+                                idx,
+                            )));
                         } else {
                             return Task::done(cosmic::Action::App(Message::CloseQuickSwitcher));
                         }
@@ -4185,10 +4566,28 @@ impl cosmic::Application for AuraApp {
                     self.switcher_cursor_position = Some(position);
                     if self.config.switcher_style == crate::config::SwitcherStyle::Cinematic {
                         let pool_len = self.switcher_pool().len();
-                        let stored_w = f32::from_bits(crate::ui::switcher::SWITCHER_LOGICAL_WIDTH.load(std::sync::atomic::Ordering::Relaxed));
-                        let stored_h = f32::from_bits(crate::ui::switcher::SWITCHER_LOGICAL_HEIGHT.load(std::sync::atomic::Ordering::Relaxed));
-                        let win_w = if stored_w > 100.0 { stored_w } else if self.switcher_window_width > 100.0 { self.switcher_window_width } else { 1366.0 };
-                        let win_h = if stored_h > 100.0 { stored_h } else if self.switcher_window_height > 100.0 { self.switcher_window_height } else { 768.0 };
+                        let stored_w = f32::from_bits(
+                            crate::ui::switcher::SWITCHER_LOGICAL_WIDTH
+                                .load(std::sync::atomic::Ordering::Relaxed),
+                        );
+                        let stored_h = f32::from_bits(
+                            crate::ui::switcher::SWITCHER_LOGICAL_HEIGHT
+                                .load(std::sync::atomic::Ordering::Relaxed),
+                        );
+                        let win_w = if stored_w > 100.0 {
+                            stored_w
+                        } else if self.switcher_window_width > 100.0 {
+                            self.switcher_window_width
+                        } else {
+                            1366.0
+                        };
+                        let win_h = if stored_h > 100.0 {
+                            stored_h
+                        } else if self.switcher_window_height > 100.0 {
+                            self.switcher_window_height
+                        } else {
+                            768.0
+                        };
                         let new_hover = crate::ui::switcher::cinematic_hit_test(
                             win_w,
                             win_h,
@@ -4207,18 +4606,47 @@ impl cosmic::Application for AuraApp {
                             // and the cards appear frozen until some other event fires.
                             return Task::done(cosmic::Action::App(Message::SwitcherAnimTick));
                         }
-                    } else if self.config.switcher_style == crate::config::SwitcherStyle::Honeycomb {
+                    } else if self.config.switcher_style == crate::config::SwitcherStyle::Honeycomb
+                    {
                         let pool_len = self.switcher_pool().len();
-                        let stored_w = f32::from_bits(crate::ui::switcher::SWITCHER_LOGICAL_WIDTH.load(std::sync::atomic::Ordering::Relaxed));
-                        let stored_h = f32::from_bits(crate::ui::switcher::SWITCHER_LOGICAL_HEIGHT.load(std::sync::atomic::Ordering::Relaxed));
-                        let width = if stored_w > 100.0 { stored_w } else if self.switcher_window_width > 100.0 { self.switcher_window_width } else { 1366.0 };
-                        let height = if stored_h > 100.0 { stored_h } else if self.switcher_window_height > 100.0 { self.switcher_window_height } else { 768.0 };
+                        let stored_w = f32::from_bits(
+                            crate::ui::switcher::SWITCHER_LOGICAL_WIDTH
+                                .load(std::sync::atomic::Ordering::Relaxed),
+                        );
+                        let stored_h = f32::from_bits(
+                            crate::ui::switcher::SWITCHER_LOGICAL_HEIGHT
+                                .load(std::sync::atomic::Ordering::Relaxed),
+                        );
+                        let width = if stored_w > 100.0 {
+                            stored_w
+                        } else if self.switcher_window_width > 100.0 {
+                            self.switcher_window_width
+                        } else {
+                            1366.0
+                        };
+                        let height = if stored_h > 100.0 {
+                            stored_h
+                        } else if self.switcher_window_height > 100.0 {
+                            self.switcher_window_height
+                        } else {
+                            768.0
+                        };
 
-                        let mut layout = crate::ui::switcher::HoneycombLayout::new(width, height, pool_len, self.switcher_index);
+                        let mut layout = crate::ui::switcher::HoneycombLayout::new(
+                            width,
+                            height,
+                            pool_len,
+                            self.switcher_index,
+                        );
                         if let Some(cam_x) = self.switcher_honeycomb_cam_x {
                             layout = layout.with_camera_x(cam_x);
                         }
-                        let new_hover = layout.hit_test_with_hover(pool_len, position.x, position.y, self.switcher_honeycomb_hover);
+                        let new_hover = layout.hit_test_with_hover(
+                            pool_len,
+                            position.x,
+                            position.y,
+                            self.switcher_honeycomb_hover,
+                        );
                         if self.switcher_honeycomb_hover != new_hover {
                             self.switcher_honeycomb_hover = new_hover;
                         }
@@ -4229,7 +4657,8 @@ impl cosmic::Application for AuraApp {
 
                         if new_dir != 0 && prev_dir == 0 {
                             let now = Instant::now();
-                            let should_step = self.switcher_last_edge_scroll
+                            let should_step = self
+                                .switcher_last_edge_scroll
                                 .map(|last| now.duration_since(last) > Duration::from_millis(180))
                                 .unwrap_or(true);
                             if should_step {
@@ -4238,10 +4667,14 @@ impl cosmic::Application for AuraApp {
                                 let sel_col = self.switcher_index / rows;
                                 if new_dir > 0 && sel_col + 1 < total_cols {
                                     self.switcher_last_edge_scroll = Some(now);
-                                    return Task::done(cosmic::Action::App(Message::SwitcherNextCol));
+                                    return Task::done(cosmic::Action::App(
+                                        Message::SwitcherNextCol,
+                                    ));
                                 } else if new_dir < 0 && sel_col > 0 {
                                     self.switcher_last_edge_scroll = Some(now);
-                                    return Task::done(cosmic::Action::App(Message::SwitcherPrevCol));
+                                    return Task::done(cosmic::Action::App(
+                                        Message::SwitcherPrevCol,
+                                    ));
                                 }
                             }
                         }
@@ -4319,10 +4752,28 @@ impl cosmic::Application for AuraApp {
                         // 2. Re-evaluate hit test if cursor is on window
                         if let Some(pos) = self.switcher_cursor_position {
                             let pool_len = self.switcher_pool().len();
-                            let stored_w = f32::from_bits(crate::ui::switcher::SWITCHER_LOGICAL_WIDTH.load(std::sync::atomic::Ordering::Relaxed));
-                            let stored_h = f32::from_bits(crate::ui::switcher::SWITCHER_LOGICAL_HEIGHT.load(std::sync::atomic::Ordering::Relaxed));
-                            let win_w = if stored_w > 100.0 { stored_w } else if self.switcher_window_width > 100.0 { self.switcher_window_width } else { 1366.0 };
-                            let win_h = if stored_h > 100.0 { stored_h } else if self.switcher_window_height > 100.0 { self.switcher_window_height } else { 768.0 };
+                            let stored_w = f32::from_bits(
+                                crate::ui::switcher::SWITCHER_LOGICAL_WIDTH
+                                    .load(std::sync::atomic::Ordering::Relaxed),
+                            );
+                            let stored_h = f32::from_bits(
+                                crate::ui::switcher::SWITCHER_LOGICAL_HEIGHT
+                                    .load(std::sync::atomic::Ordering::Relaxed),
+                            );
+                            let win_w = if stored_w > 100.0 {
+                                stored_w
+                            } else if self.switcher_window_width > 100.0 {
+                                self.switcher_window_width
+                            } else {
+                                1366.0
+                            };
+                            let win_h = if stored_h > 100.0 {
+                                stored_h
+                            } else if self.switcher_window_height > 100.0 {
+                                self.switcher_window_height
+                            } else {
+                                768.0
+                            };
                             let new_hover = crate::ui::switcher::cinematic_hit_test(
                                 win_w,
                                 win_h,
@@ -4341,8 +4792,13 @@ impl cosmic::Application for AuraApp {
                         // 3. Lerp scales towards hover targets
                         for (i, current) in self.switcher_cinematic_scales.iter_mut().enumerate() {
                             let offset = (i as i32) - 3;
-                            let target = if self.switcher_cinematic_hover == Some(offset) { 1.0 } else { 0.0 };
-                            let (next, animating) = crate::ui::switcher::cinematic_lerp_step(*current, target);
+                            let target = if self.switcher_cinematic_hover == Some(offset) {
+                                1.0
+                            } else {
+                                0.0
+                            };
+                            let (next, animating) =
+                                crate::ui::switcher::cinematic_lerp_step(*current, target);
                             *current = next;
                             if animating {
                                 any_animating = true;
@@ -4350,17 +4806,42 @@ impl cosmic::Application for AuraApp {
                         }
 
                         self.switcher_cinematic_animating = any_animating;
-                    } else if self.config.switcher_style == crate::config::SwitcherStyle::Honeycomb {
+                    } else if self.config.switcher_style == crate::config::SwitcherStyle::Honeycomb
+                    {
                         let pool_len = self.switcher_pool().len();
                         if pool_len > 0 {
-                            let stored_w = f32::from_bits(crate::ui::switcher::SWITCHER_LOGICAL_WIDTH.load(std::sync::atomic::Ordering::Relaxed));
-                            let stored_h = f32::from_bits(crate::ui::switcher::SWITCHER_LOGICAL_HEIGHT.load(std::sync::atomic::Ordering::Relaxed));
-                            let win_w = if stored_w > 100.0 { stored_w } else if self.switcher_window_width > 100.0 { self.switcher_window_width } else { 1366.0 };
-                            let win_h = if stored_h > 100.0 { stored_h } else if self.switcher_window_height > 100.0 { self.switcher_window_height } else { 768.0 };
+                            let stored_w = f32::from_bits(
+                                crate::ui::switcher::SWITCHER_LOGICAL_WIDTH
+                                    .load(std::sync::atomic::Ordering::Relaxed),
+                            );
+                            let stored_h = f32::from_bits(
+                                crate::ui::switcher::SWITCHER_LOGICAL_HEIGHT
+                                    .load(std::sync::atomic::Ordering::Relaxed),
+                            );
+                            let win_w = if stored_w > 100.0 {
+                                stored_w
+                            } else if self.switcher_window_width > 100.0 {
+                                self.switcher_window_width
+                            } else {
+                                1366.0
+                            };
+                            let win_h = if stored_h > 100.0 {
+                                stored_h
+                            } else if self.switcher_window_height > 100.0 {
+                                self.switcher_window_height
+                            } else {
+                                768.0
+                            };
 
-                            let layout = crate::ui::switcher::HoneycombLayout::new(win_w, win_h, pool_len, self.switcher_index);
+                            let layout = crate::ui::switcher::HoneycombLayout::new(
+                                win_w,
+                                win_h,
+                                pool_len,
+                                self.switcher_index,
+                            );
                             let target_cam_x = layout.camera_x;
-                            let current_cam_x = self.switcher_honeycomb_cam_x.unwrap_or(target_cam_x);
+                            let current_cam_x =
+                                self.switcher_honeycomb_cam_x.unwrap_or(target_cam_x);
 
                             let diff = target_cam_x - current_cam_x;
                             if diff.abs() > 0.5 {
@@ -4372,12 +4853,18 @@ impl cosmic::Application for AuraApp {
                             }
 
                             if let Some(pos) = self.switcher_cursor_position {
-                                let active_layout = if let Some(cam_x) = self.switcher_honeycomb_cam_x {
-                                    layout.with_camera_x(cam_x)
-                                } else {
-                                    layout
-                                };
-                                let new_hover = active_layout.hit_test_with_hover(pool_len, pos.x, pos.y, self.switcher_honeycomb_hover);
+                                let active_layout =
+                                    if let Some(cam_x) = self.switcher_honeycomb_cam_x {
+                                        layout.with_camera_x(cam_x)
+                                    } else {
+                                        layout
+                                    };
+                                let new_hover = active_layout.hit_test_with_hover(
+                                    pool_len,
+                                    pos.x,
+                                    pos.y,
+                                    self.switcher_honeycomb_hover,
+                                );
                                 if self.switcher_honeycomb_hover != new_hover {
                                     self.switcher_honeycomb_hover = new_hover;
                                 }
@@ -4403,8 +4890,13 @@ impl cosmic::Application for AuraApp {
                         // 2. Lerp hover scales for 5 slots
                         for (i, current) in self.switcher_classic_scales.iter_mut().enumerate() {
                             let offset = (i as i32) - 2;
-                            let target = if self.switcher_classic_hover == Some(offset) { 1.0 } else { 0.0 };
-                            let (next, animating) = crate::ui::switcher::classic_lerp_step(*current, target);
+                            let target = if self.switcher_classic_hover == Some(offset) {
+                                1.0
+                            } else {
+                                0.0
+                            };
+                            let (next, animating) =
+                                crate::ui::switcher::classic_lerp_step(*current, target);
                             *current = next;
                             if animating {
                                 any_animating = true;
@@ -4421,7 +4913,9 @@ impl cosmic::Application for AuraApp {
             }
 
             Message::SwitcherEdgeScrollTick => {
-                if self.switcher_window_id.is_some() && self.config.switcher_style == crate::config::SwitcherStyle::Honeycomb {
+                if self.switcher_window_id.is_some()
+                    && self.config.switcher_style == crate::config::SwitcherStyle::Honeycomb
+                {
                     let pool_len = self.switcher_pool().len();
                     let rows = crate::ui::switcher::HoneycombLayout::ROWS_PER_COL;
                     let total_cols = (pool_len + rows - 1) / rows;
@@ -4437,26 +4931,36 @@ impl cosmic::Application for AuraApp {
                 }
             }
 
-            Message::SwitcherResized { window, size, position } => {
+            Message::SwitcherResized {
+                window,
+                size,
+                position,
+            } => {
                 if self.switcher_window_id == Some(window) {
                     self.switcher_window_width = size.width;
                     self.switcher_window_height = size.height;
                     if let Some(position) = position {
                         let center_x = position.x + size.width / 2.0;
                         let center_y = position.y + size.height / 2.0;
-                        let matched = self.outputs.iter().find(|output| {
-                            center_x >= output.x as f32
-                                && center_x < output.x as f32 + output.width as f32
-                                && center_y >= output.y as f32
-                                && center_y < output.y as f32 + output.height as f32
-                        }).or_else(|| self.outputs.iter().min_by(|a, b| {
-                            let distance = |output: &MonitorOutput| {
-                                let x = output.x as f32 + output.width as f32 / 2.0;
-                                let y = output.y as f32 + output.height as f32 / 2.0;
-                                (x - center_x).powi(2) + (y - center_y).powi(2)
-                            };
-                            distance(a).total_cmp(&distance(b))
-                        }));
+                        let matched = self
+                            .outputs
+                            .iter()
+                            .find(|output| {
+                                center_x >= output.x as f32
+                                    && center_x < output.x as f32 + output.width as f32
+                                    && center_y >= output.y as f32
+                                    && center_y < output.y as f32 + output.height as f32
+                            })
+                            .or_else(|| {
+                                self.outputs.iter().min_by(|a, b| {
+                                    let distance = |output: &MonitorOutput| {
+                                        let x = output.x as f32 + output.width as f32 / 2.0;
+                                        let y = output.y as f32 + output.height as f32 / 2.0;
+                                        (x - center_x).powi(2) + (y - center_y).powi(2)
+                                    };
+                                    distance(a).total_cmp(&distance(b))
+                                })
+                            });
                         if let Some(matched) = matched {
                             self.switcher_active_output = Some(matched.name.clone());
                         }
@@ -4493,7 +4997,9 @@ impl cosmic::Application for AuraApp {
             }
 
             Message::WindowCloseRequested(id) => {
-                if self.switcher_window_id == Some(id) || self.closing_switcher_window_id == Some(id) {
+                if self.switcher_window_id == Some(id)
+                    || self.closing_switcher_window_id == Some(id)
+                {
                     self.switcher_window_id = None;
                     self.closing_switcher_window_id = Some(id);
                     self.switcher_cursor_position = None;
@@ -4504,7 +5010,9 @@ impl cosmic::Application for AuraApp {
                     if !self.uses_mpvpaper() {
                         return cosmic::iced::window::close(id);
                     } else {
-                        return Task::done(cosmic::Action::Cosmic(cosmic::app::Action::Surface(destroy_layer_shell(id))));
+                        return Task::done(cosmic::Action::Cosmic(cosmic::app::Action::Surface(
+                            destroy_layer_shell(id),
+                        )));
                     }
                 }
                 if self.core().main_window_id() == Some(id) {
@@ -4591,11 +5099,12 @@ impl cosmic::Application for AuraApp {
             Message::PrevWallpaper => {
                 let pool = self.rotation_pool();
                 if !pool.is_empty() {
-                    let prev_idx = if self.config.seq_index == 0 || self.config.seq_index >= pool.len() {
-                        pool.len() - 1
-                    } else {
-                        self.config.seq_index - 1
-                    };
+                    let prev_idx =
+                        if self.config.seq_index == 0 || self.config.seq_index >= pool.len() {
+                            pool.len() - 1
+                        } else {
+                            self.config.seq_index - 1
+                        };
                     let video_path = pool[prev_idx].clone();
                     self.config.seq_index = prev_idx;
                     let _ = self.config.save();
@@ -4649,83 +5158,127 @@ impl cosmic::Application for AuraApp {
                 self.update_status = UpdateStatus::Checking;
                 let client = self.http_client.clone();
                 return Task::perform(
-                    async move {
-                        crate::online::updater::check_latest_release(&client).await
+                    async move { crate::online::updater::check_latest_release(&client).await },
+                    move |res| {
+                        cosmic::Action::App(Message::UpdateCheckResult {
+                            result: res,
+                            user_initiated,
+                        })
                     },
-                    move |res| cosmic::Action::App(Message::UpdateCheckResult { result: res, user_initiated }),
                 );
             }
 
-            Message::UpdateCheckResult { result, user_initiated } => {
-                match result {
-                    Ok(release) => {
-                        let clean_latest = release.tag.trim_start_matches('v');
-                        let current_version = env!("CARGO_PKG_VERSION");
-                        if crate::online::updater::is_newer_version(clean_latest, current_version) {
-                            self.update_status = UpdateStatus::Available {
-                                latest_tag: release.tag.clone(),
-                                notes: release.body,
-                                download_url: release.download_url.clone(),
-                                checksum_url: release.checksum_url.clone(),
-                            };
-                            if self.is_window_open {
-                                let toast_text = format!("{} {}", self.language.about_update_available(), release.tag);
-                                if let (Some(url), Some(checksum_url)) = (release.download_url, release.checksum_url) {
-                                    let action_lbl = self.language.toast_update_available_action();
-                                    return self.notify_with_action(
-                                        toast_text,
-                                        action_lbl,
-                                        Message::PerformGuiUpdate {
-                                            download_url: url,
-                                            checksum_url,
-                                            version: release.tag,
-                                        },
-                                    );
-                                } else {
-                                    return self.notify_with_action(
-                                        toast_text,
-                                        self.language.about_github_btn(),
-                                        Message::OpenGitHub,
-                                    );
-                                }
-                            }
-                        } else {
-                            self.update_status = UpdateStatus::UpToDate;
-                            if user_initiated {
-                                return self.notify(self.language.about_up_to_date());
+            Message::UpdateCheckResult {
+                result,
+                user_initiated,
+            } => match result {
+                Ok(release) => {
+                    let clean_latest = release.tag.trim_start_matches('v');
+                    let current_version = env!("CARGO_PKG_VERSION");
+                    if crate::online::updater::is_newer_version(clean_latest, current_version) {
+                        self.update_status = UpdateStatus::Available {
+                            latest_tag: release.tag.clone(),
+                            notes: release.body,
+                            download_url: release.download_url.clone(),
+                            checksum_url: release.checksum_url.clone(),
+                        };
+                        if self.is_window_open {
+                            let toast_text = format!(
+                                "{} {}",
+                                self.language.about_update_available(),
+                                release.tag
+                            );
+                            if let (Some(url), Some(checksum_url)) =
+                                (release.download_url, release.checksum_url)
+                            {
+                                let action_lbl = self.language.toast_update_available_action();
+                                return self.notify_with_action(
+                                    toast_text,
+                                    action_lbl,
+                                    Message::PerformGuiUpdate {
+                                        download_url: url,
+                                        checksum_url,
+                                        version: release.tag,
+                                    },
+                                );
+                            } else {
+                                return self.notify_with_action(
+                                    toast_text,
+                                    self.language.about_github_btn(),
+                                    Message::OpenGitHub,
+                                );
                             }
                         }
-                    }
-                    Err(e) => {
-                        self.update_status = UpdateStatus::Error(e.clone());
+                    } else {
+                        self.update_status = UpdateStatus::UpToDate;
                         if user_initiated {
-                            return self.notify_error(e);
+                            return self.notify(self.language.about_up_to_date());
                         }
                     }
                 }
-            }
-
-            Message::PerformGuiUpdate { download_url, checksum_url, version } => {
-                self.updated_binary = None;
-                if matches!(self.update_status, UpdateStatus::Downloading { .. }) { return Task::none(); }
-                self.update_status = UpdateStatus::Downloading { downloaded: 0, total: None };
-                self.notice_token = self.notice_token.wrapping_add(1);
-                self.notice = Some(Notice { text: self.language.about_updating().into(), action: None, critical: true });
-                let client = self.http_client.clone();
-                let stream = cosmic::iced::stream::channel(32, move |mut output: cosmic::iced::futures::channel::mpsc::Sender<cosmic::Action<Message>>| async move {
-                    use cosmic::iced::futures::SinkExt;
-                    let (tx, mut rx) = tokio::sync::mpsc::channel(16);
-                    let handle = tokio::spawn(async move {
-                        crate::online::updater::perform_update_with_progress(&client, &download_url, &checksum_url,
-                            move |downloaded, total| { let _ = tx.try_send((downloaded, total)); }).await
-                            .map(|path| (version, path))
-                    });
-                    while let Some((downloaded, total)) = rx.recv().await {
-                        let _ = output.send(cosmic::Action::App(Message::GuiUpdateProgress { downloaded, total })).await;
+                Err(e) => {
+                    self.update_status = UpdateStatus::Error(e.clone());
+                    if user_initiated {
+                        return self.notify_error(e);
                     }
-                    let result = handle.await.unwrap_or_else(|error| Err(format!("Update task failed: {error}")));
-                    let _ = output.send(cosmic::Action::App(Message::GuiUpdateResult(result))).await;
+                }
+            },
+
+            Message::PerformGuiUpdate {
+                download_url,
+                checksum_url,
+                version,
+            } => {
+                self.updated_binary = None;
+                if matches!(self.update_status, UpdateStatus::Downloading { .. }) {
+                    return Task::none();
+                }
+                self.update_status = UpdateStatus::Downloading {
+                    downloaded: 0,
+                    total: None,
+                };
+                self.notice_token = self.notice_token.wrapping_add(1);
+                self.notice = Some(Notice {
+                    text: self.language.about_updating().into(),
+                    action: None,
+                    critical: true,
                 });
+                let client = self.http_client.clone();
+                let stream = cosmic::iced::stream::channel(
+                    32,
+                    move |mut output: cosmic::iced::futures::channel::mpsc::Sender<
+                        cosmic::Action<Message>,
+                    >| async move {
+                        use cosmic::iced::futures::SinkExt;
+                        let (tx, mut rx) = tokio::sync::mpsc::channel(16);
+                        let handle = tokio::spawn(async move {
+                            crate::online::updater::perform_update_with_progress(
+                                &client,
+                                &download_url,
+                                &checksum_url,
+                                move |downloaded, total| {
+                                    let _ = tx.try_send((downloaded, total));
+                                },
+                            )
+                            .await
+                            .map(|path| (version, path))
+                        });
+                        while let Some((downloaded, total)) = rx.recv().await {
+                            let _ = output
+                                .send(cosmic::Action::App(Message::GuiUpdateProgress {
+                                    downloaded,
+                                    total,
+                                }))
+                                .await;
+                        }
+                        let result = handle
+                            .await
+                            .unwrap_or_else(|error| Err(format!("Update task failed: {error}")));
+                        let _ = output
+                            .send(cosmic::Action::App(Message::GuiUpdateResult(result)))
+                            .await;
+                    },
+                );
                 return cosmic::task::stream(stream);
             }
 
@@ -4733,35 +5286,39 @@ impl cosmic::Application for AuraApp {
                 if matches!(self.update_status, UpdateStatus::Downloading { .. }) {
                     self.update_status = UpdateStatus::Downloading { downloaded, total };
                     if let Some(notice) = self.notice.as_mut() {
-                        let progress = total.filter(|size| *size > 0)
-                            .map(|size| format!("{}%", (downloaded.saturating_mul(100) / size).min(100)))
+                        let progress = total
+                            .filter(|size| *size > 0)
+                            .map(|size| {
+                                format!("{}%", (downloaded.saturating_mul(100) / size).min(100))
+                            })
                             .unwrap_or_else(|| format!("{} MiB", downloaded / (1024 * 1024)));
                         notice.text = format!("{} — {}", self.language.about_updating(), progress);
                     }
                 }
             }
 
-            Message::GuiUpdateResult(res) => {
-                match res {
-                    Ok((ver, path)) => {
-                        self.updated_binary = Some(PathBuf::from(path));
-                        self.update_status = UpdateStatus::UpdatedSuccess { new_version: ver.clone() };
-                        return self.notify_with_action(
-                            self.language.about_updated_toast(&ver),
-                            self.language.toast_restart_action(),
-                            Message::RestartApp,
-                        );
-                    }
-                    Err(e) => {
-                        self.update_status = UpdateStatus::Error(e.clone());
-                        return self.notify_error(e);
-                    }
+            Message::GuiUpdateResult(res) => match res {
+                Ok((ver, path)) => {
+                    self.updated_binary = Some(PathBuf::from(path));
+                    self.update_status = UpdateStatus::UpdatedSuccess {
+                        new_version: ver.clone(),
+                    };
+                    return self.notify_with_action(
+                        self.language.about_updated_toast(&ver),
+                        self.language.toast_restart_action(),
+                        Message::RestartApp,
+                    );
                 }
-            }
+                Err(e) => {
+                    self.update_status = UpdateStatus::Error(e.clone());
+                    return self.notify_error(e);
+                }
+            },
 
             Message::RestartApp => {
                 let Some(target) = self.updated_binary.as_ref() else {
-                    return self.notify_error("No updated Aura executable is available for restart.");
+                    return self
+                        .notify_error("No updated Aura executable is available for restart.");
                 };
                 match crate::restart::schedule(target) {
                     Ok(guard) => {
@@ -4795,7 +5352,12 @@ impl cosmic::Application for AuraApp {
                     return Task::none();
                 }
 
-                let scaling = self.config.scaling.get(&output).cloned().unwrap_or_else(|| "fit".into());
+                let scaling = self
+                    .config
+                    .scaling
+                    .get(&output)
+                    .cloned()
+                    .unwrap_or_else(|| "fit".into());
                 let mute = self.effective_mute();
                 let volume = self.config.volume;
                 let hwdec = self.config.hwdec.clone();
@@ -4805,7 +5367,9 @@ impl cosmic::Application for AuraApp {
                 let is_video = video_path
                     .extension()
                     .and_then(|e| e.to_str())
-                    .map(|ext| crate::scanner::VIDEO_EXTENSIONS.contains(&ext.to_lowercase().as_str()))
+                    .map(|ext| {
+                        crate::scanner::VIDEO_EXTENSIONS.contains(&ext.to_lowercase().as_str())
+                    })
                     .unwrap_or(false);
                 let backend = self.backend();
                 let desktop = self.desktop_environment();
@@ -4837,8 +5401,9 @@ impl cosmic::Application for AuraApp {
                         async move {
                             let result = tokio::task::spawn_blocking(move || {
                                 if static_fallback {
-                                    let poster = crate::scanner::thumbs::poster_for_media(&task_path)
-                                        .ok_or(plugin_hint)?;
+                                    let poster =
+                                        crate::scanner::thumbs::poster_for_media(&task_path)
+                                            .ok_or(plugin_hint)?;
                                     crate::engine::kde::set_image_on_output(
                                         &task_output,
                                         &poster,
@@ -4900,8 +5465,12 @@ impl cosmic::Application for AuraApp {
                                 if is_image {
                                     crate::engine::gnome::set_image(&task_path, &task_scaling)
                                 } else if force_static {
-                                    let poster = crate::scanner::thumbs::poster_for_media(&task_path)
-                                        .ok_or_else(|| "Could not generate a still poster for this video.".to_string())?;
+                                    let poster =
+                                        crate::scanner::thumbs::poster_for_media(&task_path)
+                                            .ok_or_else(|| {
+                                                "Could not generate a still poster for this video."
+                                                    .to_string()
+                                            })?;
                                     crate::engine::gnome::set_image(&poster, &task_scaling)
                                 } else {
                                     crate::engine::gnome::set_video(
@@ -4989,7 +5558,12 @@ impl cosmic::Application for AuraApp {
                 );
             }
 
-            Message::GnomeApplyFinished { video_path, output, token, result } => {
+            Message::GnomeApplyFinished {
+                video_path,
+                output,
+                token,
+                result,
+            } => {
                 if token != self.gnome_apply_token {
                     return Task::none();
                 }
@@ -5007,7 +5581,12 @@ impl cosmic::Application for AuraApp {
                 }
             }
 
-            Message::KdeApplyFinished { video_path, output, token, result } => {
+            Message::KdeApplyFinished {
+                video_path,
+                output,
+                token,
+                result,
+            } => {
                 if token != self.kde_apply_token {
                     return Task::none();
                 }
@@ -5033,10 +5612,13 @@ impl cosmic::Application for AuraApp {
             }
 
             Message::OpenKdePluginPage => {
-                if self.kde_plugin_installing { return Task::none(); }
+                if self.kde_plugin_installing {
+                    return Task::none();
+                }
                 self.kde_plugin_installing = true;
-                return Task::perform(crate::engine::kde::install_plugin(),
-                    |result| cosmic::Action::App(Message::KdePluginInstalled(result)));
+                return Task::perform(crate::engine::kde::install_plugin(), |result| {
+                    cosmic::Action::App(Message::KdePluginInstalled(result))
+                });
             }
 
             Message::KdePluginInstalled(result) => {
@@ -5046,9 +5628,12 @@ impl cosmic::Application for AuraApp {
                         let mut tasks = vec![self.notify(self.language.settings_kde_plugin_ok())];
                         for (output, path) in &self.config.wallpapers {
                             if !is_static_image(Path::new(path)) {
-                                tasks.push(Task::done(cosmic::Action::App(Message::ApplyWallpaper {
-                                    video_path: PathBuf::from(path), output: output.clone(),
-                                })));
+                                tasks.push(Task::done(cosmic::Action::App(
+                                    Message::ApplyWallpaper {
+                                        video_path: PathBuf::from(path),
+                                        output: output.clone(),
+                                    },
+                                )));
                             }
                         }
                         Task::batch(tasks)
@@ -5057,7 +5642,11 @@ impl cosmic::Application for AuraApp {
                 };
             }
 
-            Message::KdePauseApplied { output, paused, success } => {
+            Message::KdePauseApplied {
+                output,
+                paused,
+                success,
+            } => {
                 if self.backend() != Backend::Kde {
                     return Task::none();
                 }
@@ -5072,7 +5661,9 @@ impl cosmic::Application for AuraApp {
                     self.output_pause_states.insert(output, None);
                     return self.apply_occlusion_state();
                 }
-                if !success && self.output_pause_states.get(&output).copied().flatten() == Some(paused) {
+                if !success
+                    && self.output_pause_states.get(&output).copied().flatten() == Some(paused)
+                {
                     self.output_pause_states.insert(output, None);
                 }
             }
@@ -5120,7 +5711,8 @@ impl cosmic::Application for AuraApp {
                 self.manual_paused_outputs.clear();
                 self.auto_pause_overrides.clear();
                 if now_paused {
-                    self.manual_paused_outputs.extend(self.outputs.iter().map(|output| output.name.clone()));
+                    self.manual_paused_outputs
+                        .extend(self.outputs.iter().map(|output| output.name.clone()));
                 } else if !self.is_paused_by_occlusion.is_empty() {
                     // Resuming while auto-paused is an explicit override for
                     // the current window layout, not a no-op that re-pauses
@@ -5132,11 +5724,20 @@ impl cosmic::Application for AuraApp {
                     }
                 }
                 for output in &self.outputs {
-                    self.output_pause_states.insert(output.name.clone(), Some(now_paused));
+                    self.output_pause_states
+                        .insert(output.name.clone(), Some(now_paused));
                 }
-                self.output_pause_states.insert("*".into(), Some(now_paused));
-                let current_title = self.config.current.as_ref()
-                    .and_then(|c| std::path::Path::new(c).file_stem().map(|s| s.to_string_lossy().to_string()))
+                self.output_pause_states
+                    .insert("*".into(), Some(now_paused));
+                let current_title = self
+                    .config
+                    .current
+                    .as_ref()
+                    .and_then(|c| {
+                        std::path::Path::new(c)
+                            .file_stem()
+                            .map(|s| s.to_string_lossy().to_string())
+                    })
                     .unwrap_or_default();
                 self.tray_controller.update_state(
                     current_title,
@@ -5155,7 +5756,8 @@ impl cosmic::Application for AuraApp {
             Message::PlaybackRefreshTick => {
                 let engine = Arc::clone(&self.engine);
                 let engine_op_lock = Arc::clone(&self.engine_op_lock);
-                let mut outputs: Vec<String> = self.outputs.iter().map(|o| o.name.clone()).collect();
+                let mut outputs: Vec<String> =
+                    self.outputs.iter().map(|o| o.name.clone()).collect();
                 if outputs.is_empty() {
                     outputs.push("*".into());
                 }
@@ -5185,14 +5787,12 @@ impl cosmic::Application for AuraApp {
                 let occluded = self.effective_occluded_outputs();
                 let mut needs_reconcile = false;
                 for (output, observed) in states {
-                    let desired =
-                        self.desired_pause_for(&output, global_reason, &occluded);
+                    let desired = self.desired_pause_for(&output, global_reason, &occluded);
                     match observed {
                         Some(actual) if actual != desired => {
                             // Keep showing the intended state and retry the
                             // actual player state below.
-                            self.output_pause_states
-                                .insert(output, Some(desired));
+                            self.output_pause_states.insert(output, Some(desired));
                             needs_reconcile = true;
                         }
                         Some(actual) => {
@@ -5204,9 +5804,7 @@ impl cosmic::Application for AuraApp {
                         None => {
                             // Missing IPC is not proof that playback resumed.
                             // Keep the last known state until it is known.
-                            self.output_pause_states
-                                .entry(output)
-                                .or_insert(None);
+                            self.output_pause_states.entry(output).or_insert(None);
                         }
                     }
                 }
@@ -5219,10 +5817,12 @@ impl cosmic::Application for AuraApp {
                 if self.backend() == Backend::Kde {
                     self.is_manual_pause = !self.is_manual_pause;
                     if self.is_manual_pause {
-                        self.manual_paused_outputs.extend(self.outputs.iter().map(|output| output.name.clone()));
+                        self.manual_paused_outputs
+                            .extend(self.outputs.iter().map(|output| output.name.clone()));
                     } else {
                         self.manual_paused_outputs.clear();
-                        self.auto_pause_overrides.extend(self.is_paused_by_occlusion.iter().cloned());
+                        self.auto_pause_overrides
+                            .extend(self.is_paused_by_occlusion.iter().cloned());
                     }
                     return self.apply_occlusion_state();
                 }
@@ -5260,7 +5860,8 @@ impl cosmic::Application for AuraApp {
                 }
                 let engine = Arc::clone(&self.engine);
                 let engine_op_lock = Arc::clone(&self.engine_op_lock);
-                let mut output_names: Vec<String> = self.outputs.iter().map(|o| o.name.clone()).collect();
+                let mut output_names: Vec<String> =
+                    self.outputs.iter().map(|o| o.name.clone()).collect();
                 if target != "*" && !output_names.iter().any(|output| output == &target) {
                     output_names.push(target.clone());
                 }
@@ -5298,13 +5899,34 @@ impl cosmic::Application for AuraApp {
                                 // displays. Promote its effective wallpaper to
                                 // per-output players before pausing one display.
                                 for output in &output_names {
-                                    if engine.has_output_player(output) { continue; }
-                                    let was_paused = engine.output_pause_state(output).unwrap_or(false);
-                                    let path = wallpapers.get(output).or_else(|| wallpapers.get("*"));
-                                    let Some(path) = path else { continue; };
-                                    let fit = scaling.get(output).or_else(|| scaling.get("*"))
-                                        .map(String::as_str).unwrap_or("fit");
-                                    if engine.set_wallpaper(output, path, fit, mute, volume, &hwdec, auto_pause, &gpu_preference).is_err() {
+                                    if engine.has_output_player(output) {
+                                        continue;
+                                    }
+                                    let was_paused =
+                                        engine.output_pause_state(output).unwrap_or(false);
+                                    let path =
+                                        wallpapers.get(output).or_else(|| wallpapers.get("*"));
+                                    let Some(path) = path else {
+                                        continue;
+                                    };
+                                    let fit = scaling
+                                        .get(output)
+                                        .or_else(|| scaling.get("*"))
+                                        .map(String::as_str)
+                                        .unwrap_or("fit");
+                                    if engine
+                                        .set_wallpaper(
+                                            output,
+                                            path,
+                                            fit,
+                                            mute,
+                                            volume,
+                                            &hwdec,
+                                            auto_pause,
+                                            &gpu_preference,
+                                        )
+                                        .is_err()
+                                    {
                                         success = false;
                                         break;
                                     }
@@ -5312,7 +5934,11 @@ impl cosmic::Application for AuraApp {
                                         let _ = engine.set_output_paused(output, true);
                                     }
                                 }
-                                if success && output_names.iter().all(|output| engine.has_output_player(output)) {
+                                if success
+                                    && output_names
+                                        .iter()
+                                        .all(|output| engine.has_output_player(output))
+                                {
                                     engine.stop_output("*");
                                 } else if success {
                                     success = false;
@@ -5331,26 +5957,36 @@ impl cosmic::Application for AuraApp {
                         .await
                         .unwrap_or_else(|_| (false, std::collections::HashMap::new()))
                     },
-                    move |(success, states)| cosmic::Action::App(Message::EnginePauseTargetFinished {
-                        target,
-                        success,
-                        states,
-                    }),
+                    move |(success, states)| {
+                        cosmic::Action::App(Message::EnginePauseTargetFinished {
+                            target,
+                            success,
+                            states,
+                        })
+                    },
                 );
             }
 
-            Message::EnginePauseTargetFinished { target, success, states } => {
+            Message::EnginePauseTargetFinished {
+                target,
+                success,
+                states,
+            } => {
                 self.output_pause_states = states;
                 if success {
                     let paused = if target == "*" {
-                        !self.output_pause_states.values().any(|state| *state == Some(false))
+                        !self
+                            .output_pause_states
+                            .values()
+                            .any(|state| *state == Some(false))
                     } else {
                         self.output_pause_states.get(&target).copied().flatten() == Some(true)
                     };
                     if target == "*" || !self.uses_mpvpaper() {
                         self.manual_paused_outputs.clear();
                         if paused {
-                            self.manual_paused_outputs.extend(self.outputs.iter().map(|output| output.name.clone()));
+                            self.manual_paused_outputs
+                                .extend(self.outputs.iter().map(|output| output.name.clone()));
                         }
                         self.is_manual_pause = paused;
                     } else if paused {
@@ -5386,12 +6022,17 @@ impl cosmic::Application for AuraApp {
                             });
                         if self.uses_mpvpaper() {
                             self.is_manual_pause = !self.manual_paused_outputs.is_empty()
-                                && self.outputs.iter().all(|output| self.manual_paused_outputs.contains(&output.name));
+                                && self.outputs.iter().all(|output| {
+                                    self.manual_paused_outputs.contains(&output.name)
+                                });
                         }
                     }
                 }
                 if target == "*" && success {
-                    self.is_paused = !self.output_pause_states.values().any(|state| *state == Some(false));
+                    self.is_paused = !self
+                        .output_pause_states
+                        .values()
+                        .any(|state| *state == Some(false));
                     self.is_manual_pause = self.is_paused;
                 }
                 if success {
@@ -5399,17 +6040,28 @@ impl cosmic::Application for AuraApp {
                 }
                 let status = if !success {
                     match self.language {
-                        crate::i18n::Language::Es => "No se pudo cambiar la reproducción en esa pantalla.",
+                        crate::i18n::Language::Es => {
+                            "No se pudo cambiar la reproducción en esa pantalla."
+                        }
                         crate::i18n::Language::En => "Could not change playback on that display.",
-                        crate::i18n::Language::Fr => "Impossible de modifier la lecture sur cet écran.",
+                        crate::i18n::Language::Fr => {
+                            "Impossible de modifier la lecture sur cet écran."
+                        }
                     }
-                } else if target == "*" && self.output_pause_states.values().any(|state| *state == Some(false)) {
+                } else if target == "*"
+                    && self
+                        .output_pause_states
+                        .values()
+                        .any(|state| *state == Some(false))
+                {
                     match self.language {
                         crate::i18n::Language::Es => "Todos los fondos reanudados.",
                         crate::i18n::Language::En => "All wallpapers resumed.",
                         crate::i18n::Language::Fr => "Tous les fonds ont repris.",
                     }
-                } else if target == "*" || self.output_pause_states.get(&target).copied().flatten() == Some(true) {
+                } else if target == "*"
+                    || self.output_pause_states.get(&target).copied().flatten() == Some(true)
+                {
                     self.language.status_paused()
                 } else {
                     self.language.status_resumed()
@@ -5433,7 +6085,11 @@ impl cosmic::Application for AuraApp {
                         self.config.wallpapers.clear();
                         self.config.current = None;
                     } else {
-                        self.config.current = self.config.wallpapers.get("*").cloned()
+                        self.config.current = self
+                            .config
+                            .wallpapers
+                            .get("*")
+                            .cloned()
                             .or_else(|| self.config.wallpapers.values().next().cloned());
                     }
                 }
@@ -5455,10 +6111,21 @@ impl cosmic::Application for AuraApp {
                 let _ = self.config.save();
                 let effects_task = self.sync_effects();
 
-                let current_title = self.config.current.as_ref()
-                    .and_then(|c| std::path::Path::new(c).file_stem().map(|s| s.to_string_lossy().to_string()))
+                let current_title = self
+                    .config
+                    .current
+                    .as_ref()
+                    .and_then(|c| {
+                        std::path::Path::new(c)
+                            .file_stem()
+                            .map(|s| s.to_string_lossy().to_string())
+                    })
                     .unwrap_or_default();
-                self.tray_controller.update_state(current_title, false, !self.config.wallpapers.is_empty());
+                self.tray_controller.update_state(
+                    current_title,
+                    false,
+                    !self.config.wallpapers.is_empty(),
+                );
 
                 if !self.uses_mpvpaper() {
                     let backend = self.backend();
@@ -5514,7 +6181,9 @@ impl cosmic::Application for AuraApp {
                             }
                         })
                         .await;
-                        Message::EngineStopFinished { output: output_for_task }
+                        Message::EngineStopFinished {
+                            output: output_for_task,
+                        }
                     },
                     cosmic::Action::App,
                 );
@@ -5543,7 +6212,8 @@ impl cosmic::Application for AuraApp {
                                         let mut engine = engine
                                             .lock()
                                             .unwrap_or_else(|poisoned| poisoned.into_inner());
-                                        if !engine.set_scaling(&output_for_task, &scaling_for_task) {
+                                        if !engine.set_scaling(&output_for_task, &scaling_for_task)
+                                        {
                                             engine
                                                 .set_wallpaper(
                                                     &output_for_task,
@@ -5562,13 +6232,17 @@ impl cosmic::Application for AuraApp {
                                     .await;
                                     let result = match result {
                                         Ok(result) => result,
-                                        Err(error) => Err(format!("Scaling engine task failed: {error}")),
+                                        Err(error) => {
+                                            Err(format!("Scaling engine task failed: {error}"))
+                                        }
                                     };
                                     Message::EngineMaintenanceFinished(result)
                                 },
                                 cosmic::Action::App,
                             ),
-                            self.set_status(self.language.status_scaling_changed(&output, &scaling)),
+                            self.set_status(
+                                self.language.status_scaling_changed(&output, &scaling),
+                            ),
                         ]);
                     }
                 }
@@ -5609,12 +6283,8 @@ impl cosmic::Application for AuraApp {
                 let _ = self.config.save();
 
                 let status = match mode {
-                    crate::config::ThemeMode::Dark => {
-                        self.language.status_theme_mode_dark()
-                    }
-                    crate::config::ThemeMode::Light => {
-                        self.language.status_theme_mode_light()
-                    }
+                    crate::config::ThemeMode::Dark => self.language.status_theme_mode_dark(),
+                    crate::config::ThemeMode::Light => self.language.status_theme_mode_light(),
                     crate::config::ThemeMode::Auto => self.language.status_theme_mode_auto(),
                     crate::config::ThemeMode::Manual => self.language.status_theme_mode_manual(),
                 };
@@ -5685,7 +6355,9 @@ impl cosmic::Application for AuraApp {
 
             Message::ToggleMuteOnMedia(enabled) => {
                 self.config.mute_when_media_playing = enabled;
-                if !enabled { self.external_media_playing = false; }
+                if !enabled {
+                    self.external_media_playing = false;
+                }
                 let _ = self.config.save();
                 if enabled {
                     return Task::done(cosmic::Action::App(Message::CheckExternalMedia));
@@ -5694,11 +6366,12 @@ impl cosmic::Application for AuraApp {
             }
 
             Message::CheckExternalMedia => {
-                if !self.config.mute_when_media_playing { return Task::none(); }
-                return Task::perform(
-                    crate::media::external_media_playing(),
-                    |state| cosmic::Action::App(Message::ExternalMediaState(state)),
-                );
+                if !self.config.mute_when_media_playing {
+                    return Task::none();
+                }
+                return Task::perform(crate::media::external_media_playing(), |state| {
+                    cosmic::Action::App(Message::ExternalMediaState(state))
+                });
             }
 
             Message::ExternalMediaState(Some(playing)) => {
@@ -5727,7 +6400,10 @@ impl cosmic::Application for AuraApp {
                 return self.set_status(self.language.status_library_refreshed());
             }
 
-            Message::ThumbnailGenerated { video_path, thumb_path } => {
+            Message::ThumbnailGenerated {
+                video_path,
+                thumb_path,
+            } => {
                 let is_current = self
                     .config
                     .current
@@ -5741,7 +6417,11 @@ impl cosmic::Application for AuraApp {
                 }
             }
 
-            Message::ThumbnailReadyAndApply { video_path, thumb_path, output } => {
+            Message::ThumbnailReadyAndApply {
+                video_path,
+                thumb_path,
+                output,
+            } => {
                 if let Some(item) = self.videos.iter_mut().find(|v| v.path == video_path) {
                     item.thumb_path = Some(thumb_path);
                 }
@@ -5762,7 +6442,13 @@ impl cosmic::Application for AuraApp {
                     async move {
                         let file = rfd::AsyncFileDialog::new()
                             .set_title(title)
-                            .add_filter("Supported Media", &["mp4", "webm", "mkv", "avi", "mov", "jpg", "jpeg", "png", "webp"])
+                            .add_filter(
+                                "Supported Media",
+                                &[
+                                    "mp4", "webm", "mkv", "avi", "mov", "jpg", "jpeg", "png",
+                                    "webp",
+                                ],
+                            )
                             .add_filter("Videos", &["mp4", "webm", "mkv", "avi", "mov"])
                             .add_filter("Images", &["jpg", "jpeg", "png", "webp"])
                             .pick_file()
@@ -5779,13 +6465,19 @@ impl cosmic::Application for AuraApp {
                 self.rescan_and_update();
 
                 let output = self.selected_output.clone();
-                let is_image = path.extension()
+                let is_image = path
+                    .extension()
                     .and_then(|e| e.to_str())
-                    .map(|ext| crate::scanner::IMAGE_EXTENSIONS.contains(&ext.to_lowercase().as_str()))
+                    .map(|ext| {
+                        crate::scanner::IMAGE_EXTENSIONS.contains(&ext.to_lowercase().as_str())
+                    })
                     .unwrap_or(false);
 
                 if is_image {
-                    return Task::done(cosmic::Action::App(Message::ApplyWallpaper { video_path: path, output }));
+                    return Task::done(cosmic::Action::App(Message::ApplyWallpaper {
+                        video_path: path,
+                        output,
+                    }));
                 }
 
                 let v_path = path.clone();
@@ -5796,9 +6488,16 @@ impl cosmic::Application for AuraApp {
                     },
                     move |(v_path, thumb)| {
                         if let Some(thumb_path) = thumb {
-                            cosmic::Action::App(Message::ThumbnailReadyAndApply { video_path: v_path, thumb_path, output })
+                            cosmic::Action::App(Message::ThumbnailReadyAndApply {
+                                video_path: v_path,
+                                thumb_path,
+                                output,
+                            })
                         } else {
-                            cosmic::Action::App(Message::ApplyWallpaper { video_path: v_path, output })
+                            cosmic::Action::App(Message::ApplyWallpaper {
+                                video_path: v_path,
+                                output,
+                            })
                         }
                     },
                 );
@@ -5826,7 +6525,8 @@ impl cosmic::Application for AuraApp {
                     let _ = self.config.save();
                 }
                 self.rescan_and_update();
-                let mut tasks = vec![self.set_status(self.language.status_folder_added(&folder_str))];
+                let mut tasks =
+                    vec![self.set_status(self.language.status_folder_added(&folder_str))];
                 for item in &self.videos {
                     if item.thumb_path.is_none() {
                         let vp = item.path.clone();
@@ -5834,7 +6534,10 @@ impl cosmic::Application for AuraApp {
                             async move { (vp.clone(), generate_thumbnail(&vp).await) },
                             |(vp, t)| {
                                 if let Some(thumb_path) = t {
-                                    cosmic::Action::App(Message::ThumbnailGenerated { video_path: vp, thumb_path })
+                                    cosmic::Action::App(Message::ThumbnailGenerated {
+                                        video_path: vp,
+                                        thumb_path,
+                                    })
                                 } else {
                                     cosmic::Action::None
                                 }
@@ -5866,9 +6569,13 @@ impl cosmic::Application for AuraApp {
 
                     if let Some(media_to_apply) = apply_last {
                         let out = self.selected_output.clone();
-                        let is_img = media_to_apply.extension()
+                        let is_img = media_to_apply
+                            .extension()
                             .and_then(|e| e.to_str())
-                            .map(|ext| crate::scanner::IMAGE_EXTENSIONS.contains(&ext.to_lowercase().as_str()))
+                            .map(|ext| {
+                                crate::scanner::IMAGE_EXTENSIONS
+                                    .contains(&ext.to_lowercase().as_str())
+                            })
                             .unwrap_or(false);
 
                         if is_img {
@@ -5882,9 +6589,16 @@ impl cosmic::Application for AuraApp {
                                 async move { (vp.clone(), generate_thumbnail(&vp).await) },
                                 move |(vp, t)| {
                                     if let Some(thumb_path) = t {
-                                        cosmic::Action::App(Message::ThumbnailReadyAndApply { video_path: vp, thumb_path, output: out })
+                                        cosmic::Action::App(Message::ThumbnailReadyAndApply {
+                                            video_path: vp,
+                                            thumb_path,
+                                            output: out,
+                                        })
                                     } else {
-                                        cosmic::Action::App(Message::ApplyWallpaper { video_path: vp, output: out })
+                                        cosmic::Action::App(Message::ApplyWallpaper {
+                                            video_path: vp,
+                                            output: out,
+                                        })
                                     }
                                 },
                             );
@@ -5906,7 +6620,8 @@ impl cosmic::Application for AuraApp {
                 };
                 if !dead.is_empty() && no_players {
                     self.is_paused = false;
-                    self.tray_controller.update_state(String::new(), false, false);
+                    self.tray_controller
+                        .update_state(String::new(), false, false);
                 }
                 let current_outputs = detect_outputs();
                 return self.handle_topology_change(current_outputs);
@@ -5916,28 +6631,28 @@ impl cosmic::Application for AuraApp {
                 return self.handle_topology_change(new_outs);
             }
 
-            Message::TopologyEngineFinished { outputs, result } => {
-                match result {
-                    Ok(()) => {
-                        return self.set_status(self.language.status_topology_updated(outputs));
-                    }
-                    Err(error) => {
-                        self.player_reconcile_in_flight = false;
-                        let message = match self.language {
-                            crate::i18n::Language::Es => {
-                                format!("No se pudo actualizar la disposición de monitores: {error}")
-                            }
-                            crate::i18n::Language::En => {
-                                format!("Could not update the monitor layout: {error}")
-                            }
-                            crate::i18n::Language::Fr => {
-                                format!("Impossible de mettre à jour la disposition des écrans : {error}")
-                            }
-                        };
-                        return self.notify_error(message);
-                    }
+            Message::TopologyEngineFinished { outputs, result } => match result {
+                Ok(()) => {
+                    return self.set_status(self.language.status_topology_updated(outputs));
                 }
-            }
+                Err(error) => {
+                    self.player_reconcile_in_flight = false;
+                    let message = match self.language {
+                        crate::i18n::Language::Es => {
+                            format!("No se pudo actualizar la disposición de monitores: {error}")
+                        }
+                        crate::i18n::Language::En => {
+                            format!("Could not update the monitor layout: {error}")
+                        }
+                        crate::i18n::Language::Fr => {
+                            format!(
+                                "Impossible de mettre à jour la disposition des écrans : {error}"
+                            )
+                        }
+                    };
+                    return self.notify_error(message);
+                }
+            },
 
             Message::EngineMaintenanceFinished(result) => {
                 if let Err(error) = result {
@@ -5966,7 +6681,8 @@ impl cosmic::Application for AuraApp {
                         self.player_reconcile_after = None;
                     }
                     Err(error) => {
-                        self.player_reconcile_failures = self.player_reconcile_failures.saturating_add(1);
+                        self.player_reconcile_failures =
+                            self.player_reconcile_failures.saturating_add(1);
                         let delay = if self.player_reconcile_failures <= 3 {
                             Duration::from_secs(3)
                         } else {
@@ -5996,8 +6712,7 @@ impl cosmic::Application for AuraApp {
             }
 
             Message::SmartPauseStateChanged { game, locked } => {
-                let changed =
-                    self.is_paused_by_smart != game || self.is_paused_by_locked != locked;
+                let changed = self.is_paused_by_smart != game || self.is_paused_by_locked != locked;
                 self.is_paused_by_smart = game;
                 self.is_paused_by_locked = locked;
                 if changed {
@@ -6020,7 +6735,9 @@ impl cosmic::Application for AuraApp {
                     return Task::none();
                 }
                 self.sync_effects_renderer();
-                if !self.config.auto_pause || (!self.uses_mpvpaper() && self.backend() != Backend::Kde) {
+                if !self.config.auto_pause
+                    || (!self.uses_mpvpaper() && self.backend() != Backend::Kde)
+                {
                     return Task::none();
                 }
                 let Some(snapshot) = crate::toplevels::snapshot() else {
@@ -6031,9 +6748,7 @@ impl cosmic::Application for AuraApp {
                     // stalled IPC). Its last layout is no longer valid; clear
                     // the pause instead of leaving the wallpaper stuck.
                     if !self.is_paused_by_occlusion.is_empty() {
-                        eprintln!(
-                            "[Aura] occlusion watcher unavailable; releasing auto-pause"
-                        );
+                        eprintln!("[Aura] occlusion watcher unavailable; releasing auto-pause");
                         self.is_paused_by_occlusion.clear();
                         self.auto_pause_overrides.clear();
                         return self.apply_occlusion_state();
@@ -6064,9 +6779,7 @@ impl cosmic::Application for AuraApp {
                     let coverage: Vec<_> = self
                         .outputs
                         .iter()
-                        .map(|output| {
-                            (output.name.clone(), snapshot.coverage_for(&output.name))
-                        })
+                        .map(|output| (output.name.clone(), snapshot.coverage_for(&output.name)))
                         .collect();
                     eprintln!(
                         "[Aura] occlusion pause outputs: {previous:?} -> {occluded:?} coverage={coverage:?}"
@@ -6078,10 +6791,7 @@ impl cosmic::Application for AuraApp {
                 // state we last applied no longer matches the player. This
                 // covers missed compositor events, manual overrides and IPC
                 // commands that failed silently.
-                if !occlusion_changed
-                    && !revision_changed
-                    && self.occlusion_state_is_synced()
-                {
+                if !occlusion_changed && !revision_changed && self.occlusion_state_is_synced() {
                     return Task::none();
                 }
                 return self.apply_occlusion_state();
@@ -6125,10 +6835,9 @@ impl cosmic::Application for AuraApp {
 
             Message::BatteryTick => {
                 if self.config.pause_on_battery && !self.config.wallpapers.is_empty() {
-                    return Task::perform(
-                        crate::system::check_on_battery(),
-                        |b| cosmic::Action::App(Message::BatteryStateChanged(b)),
-                    );
+                    return Task::perform(crate::system::check_on_battery(), |b| {
+                        cosmic::Action::App(Message::BatteryStateChanged(b))
+                    });
                 }
             }
 
@@ -6224,7 +6933,9 @@ impl cosmic::Application for AuraApp {
                 self.explore_source = source;
                 let need_fetch = match source {
                     OnlineSource::MotionBGS => self.motionbgs_wallpapers.is_empty(),
-                    OnlineSource::LiveWallpapers4Free => self.livewallpapers4free_wallpapers.is_empty(),
+                    OnlineSource::LiveWallpapers4Free => {
+                        self.livewallpapers4free_wallpapers.is_empty()
+                    }
                     OnlineSource::Lively => self.lively_wallpapers.is_empty(),
                     OnlineSource::DesktopHut => self.desktophut_wallpapers.is_empty(),
                     OnlineSource::MoeWalls => self.moewalls_wallpapers.is_empty(),
@@ -6294,31 +7005,34 @@ impl cosmic::Application for AuraApp {
                 return Task::perform(
                     async move {
                         match source {
-                            OnlineSource::MotionBGS => {
-                                fetch_motionbgs_wallpapers(&client, 1, motion_search.as_deref(), &motion_cat, &motion_res)
-                                    .await
-                                    .map(|items| (source, items))
-                            }
-                            OnlineSource::Bing => {
-                                fetch_bing_wallpapers(&client)
-                                    .await
-                                    .map(|items| (source, items))
-                            }
-                            OnlineSource::Wallhaven => {
-                                fetch_wallhaven_wallpapers(&client, 1, search.as_deref(), &cat, &sort, &res)
-                                    .await
-                                    .map(|items| (source, items))
-                            }
-                            OnlineSource::Minimalistic => {
-                                fetch_minimalistic_wallpapers(&client)
-                                    .await
-                                    .map(|items| (source, items))
-                            }
-                            OnlineSource::Lively => {
-                                fetch_lively_wallpapers(&client, 1, None)
-                                    .await
-                                    .map(|items| (source, items))
-                            }
+                            OnlineSource::MotionBGS => fetch_motionbgs_wallpapers(
+                                &client,
+                                1,
+                                motion_search.as_deref(),
+                                &motion_cat,
+                                &motion_res,
+                            )
+                            .await
+                            .map(|items| (source, items)),
+                            OnlineSource::Bing => fetch_bing_wallpapers(&client)
+                                .await
+                                .map(|items| (source, items)),
+                            OnlineSource::Wallhaven => fetch_wallhaven_wallpapers(
+                                &client,
+                                1,
+                                search.as_deref(),
+                                &cat,
+                                &sort,
+                                &res,
+                            )
+                            .await
+                            .map(|items| (source, items)),
+                            OnlineSource::Minimalistic => fetch_minimalistic_wallpapers(&client)
+                                .await
+                                .map(|items| (source, items)),
+                            OnlineSource::Lively => fetch_lively_wallpapers(&client, 1, None)
+                                .await
+                                .map(|items| (source, items)),
                             OnlineSource::DesktopHut => {
                                 fetch_desktophut_wallpapers(&client, 1, None, "all")
                                     .await
@@ -6416,7 +7130,9 @@ impl cosmic::Application for AuraApp {
                     return Task::none();
                 }
                 if self.explore_source == OnlineSource::Unified
-                    && self.unified_progress.is_some_and(|(done, total)| done < total)
+                    && self
+                        .unified_progress
+                        .is_some_and(|(done, total)| done < total)
                 {
                     return Task::none();
                 }
@@ -6466,7 +7182,11 @@ impl cosmic::Application for AuraApp {
                             .await
                         },
                         move |result| {
-                            cosmic::Action::App(Message::UnifiedMoreFetched { token, page, result })
+                            cosmic::Action::App(Message::UnifiedMoreFetched {
+                                token,
+                                page,
+                                result,
+                            })
                         },
                     );
                 }
@@ -6510,9 +7230,15 @@ impl cosmic::Application for AuraApp {
 
                         return Task::perform(
                             async move {
-                                fetch_motionbgs_wallpapers(&client, page, search.as_deref(), &cat, &res)
-                                    .await
-                                    .map(|items| (source, items))
+                                fetch_motionbgs_wallpapers(
+                                    &client,
+                                    page,
+                                    search.as_deref(),
+                                    &cat,
+                                    &res,
+                                )
+                                .await
+                                .map(|items| (source, items))
                             },
                             |res| cosmic::Action::App(Message::OnlineMoreWallpapersFetched(res)),
                         );
@@ -6543,9 +7269,16 @@ impl cosmic::Application for AuraApp {
 
                         return Task::perform(
                             async move {
-                                fetch_wallhaven_wallpapers(&client, page, search.as_deref(), &cat, &sort, &res)
-                                    .await
-                                    .map(|items| (source, items))
+                                fetch_wallhaven_wallpapers(
+                                    &client,
+                                    page,
+                                    search.as_deref(),
+                                    &cat,
+                                    &sort,
+                                    &res,
+                                )
+                                .await
+                                .map(|items| (source, items))
                             },
                             |res| cosmic::Action::App(Message::OnlineMoreWallpapersFetched(res)),
                         );
@@ -6667,7 +7400,11 @@ impl cosmic::Application for AuraApp {
                             }
                             OnlineSource::WallpaperWaifu => {
                                 for item in items {
-                                    if !self.wallpaperwaifu_wallpapers.iter().any(|e| e.id == item.id) {
+                                    if !self
+                                        .wallpaperwaifu_wallpapers
+                                        .iter()
+                                        .any(|e| e.id == item.id)
+                                    {
                                         new_items.push(item.clone());
                                         self.wallpaperwaifu_wallpapers.push(item);
                                     }
@@ -6683,34 +7420,54 @@ impl cosmic::Application for AuraApp {
                     Err(err) => {
                         match self.explore_source {
                             OnlineSource::MotionBGS => {
-                                if self.motionbgs_page > 1 { self.motionbgs_page -= 1; }
+                                if self.motionbgs_page > 1 {
+                                    self.motionbgs_page -= 1;
+                                }
                             }
                             OnlineSource::Bing => {
-                                if self.bing_page > 1 { self.bing_page -= 1; }
+                                if self.bing_page > 1 {
+                                    self.bing_page -= 1;
+                                }
                             }
                             OnlineSource::Wallhaven => {
-                                if self.wallhaven_page > 1 { self.wallhaven_page -= 1; }
+                                if self.wallhaven_page > 1 {
+                                    self.wallhaven_page -= 1;
+                                }
                             }
                             OnlineSource::Minimalistic => {
-                                if self.minimalistic_page > 1 { self.minimalistic_page -= 1; }
+                                if self.minimalistic_page > 1 {
+                                    self.minimalistic_page -= 1;
+                                }
                             }
                             OnlineSource::Lively => {
-                                if self.lively_page > 1 { self.lively_page -= 1; }
+                                if self.lively_page > 1 {
+                                    self.lively_page -= 1;
+                                }
                             }
                             OnlineSource::DesktopHut => {
-                                if self.desktophut_page > 1 { self.desktophut_page -= 1; }
+                                if self.desktophut_page > 1 {
+                                    self.desktophut_page -= 1;
+                                }
                             }
                             OnlineSource::MoeWalls => {
-                                if self.moewalls_page > 1 { self.moewalls_page -= 1; }
+                                if self.moewalls_page > 1 {
+                                    self.moewalls_page -= 1;
+                                }
                             }
                             OnlineSource::WallpaperWaifu => {
-                                if self.wallpaperwaifu_page > 1 { self.wallpaperwaifu_page -= 1; }
+                                if self.wallpaperwaifu_page > 1 {
+                                    self.wallpaperwaifu_page -= 1;
+                                }
                             }
                             OnlineSource::LiveWallpapers4Free | OnlineSource::Unified => {
                                 unreachable!("handled above")
                             }
                         }
-                        return self.notify_error(format!("{} {}", self.language.explore_error_prefix(), err));
+                        return self.notify_error(format!(
+                            "{} {}",
+                            self.language.explore_error_prefix(),
+                            err
+                        ));
                     }
                 }
             }
@@ -6721,7 +7478,11 @@ impl cosmic::Application for AuraApp {
                     Ok(page) => {
                         let mut new_items = Vec::new();
                         for item in page.items {
-                            if !self.livewallpapers4free_wallpapers.iter().any(|existing| existing.id == item.id) {
+                            if !self
+                                .livewallpapers4free_wallpapers
+                                .iter()
+                                .any(|existing| existing.id == item.id)
+                            {
                                 new_items.push(item.clone());
                                 self.livewallpapers4free_wallpapers.push(item);
                             }
@@ -6733,7 +7494,11 @@ impl cosmic::Application for AuraApp {
                         if self.livewallpapers4free_page > 1 {
                             self.livewallpapers4free_page -= 1;
                         }
-                        return self.notify_error(format!("{} {}", self.language.explore_error_prefix(), err));
+                        return self.notify_error(format!(
+                            "{} {}",
+                            self.language.explore_error_prefix(),
+                            err
+                        ));
                     }
                 }
             }
@@ -6795,12 +7560,28 @@ impl cosmic::Application for AuraApp {
                 return self.refresh_unified_explore();
             }
 
-            Message::UnifiedSearchPartial { token, page, completed, total } => {
-                if self.explore_source != OnlineSource::Unified || token != self.unified_request_token {
+            Message::UnifiedSearchPartial {
+                token,
+                page,
+                completed,
+                total,
+            } => {
+                if self.explore_source != OnlineSource::Unified
+                    || token != self.unified_request_token
+                {
                     return Task::none();
                 }
-                let existing: std::collections::HashSet<_> = self.unified_wallpapers.iter().map(|item| item.id.clone()).collect();
-                let newcomers: Vec<_> = page.items.iter().filter(|item| !existing.contains(&item.id)).cloned().collect();
+                let existing: std::collections::HashSet<_> = self
+                    .unified_wallpapers
+                    .iter()
+                    .map(|item| item.id.clone())
+                    .collect();
+                let newcomers: Vec<_> = page
+                    .items
+                    .iter()
+                    .filter(|item| !existing.contains(&item.id))
+                    .cloned()
+                    .collect();
                 self.explore_loading = false;
                 self.unified_progress = Some((completed, total));
                 self.unified_has_more = page.has_more;
@@ -6830,8 +7611,13 @@ impl cosmic::Application for AuraApp {
                         // failure; keep the combined results visible.
                         self.explore_error = None;
                         let items = page.items;
-                        let existing: std::collections::HashSet<_> = self.unified_wallpapers.iter().map(|item| item.id.clone()).collect();
-                        let visible: Vec<_> = items.iter()
+                        let existing: std::collections::HashSet<_> = self
+                            .unified_wallpapers
+                            .iter()
+                            .map(|item| item.id.clone())
+                            .collect();
+                        let visible: Vec<_> = items
+                            .iter()
                             .filter(|item| !existing.contains(&item.id))
                             .cloned()
                             .into_iter()
@@ -6848,7 +7634,11 @@ impl cosmic::Application for AuraApp {
                 }
             }
 
-            Message::UnifiedMoreFetched { token, page, result } => {
+            Message::UnifiedMoreFetched {
+                token,
+                page,
+                result,
+            } => {
                 if self.explore_source != OnlineSource::Unified
                     || !unified_response_matches(
                         self.unified_request_token,
@@ -6895,7 +7685,9 @@ impl cosmic::Application for AuraApp {
                     self.motionbgs_category = cat;
                     self.motionbgs_page = 1;
                     self.motionbgs_wallpapers.clear();
-                    return Task::done(cosmic::Action::App(Message::FetchOnlineWallpapers(OnlineSource::MotionBGS)));
+                    return Task::done(cosmic::Action::App(Message::FetchOnlineWallpapers(
+                        OnlineSource::MotionBGS,
+                    )));
                 }
             }
 
@@ -6904,7 +7696,9 @@ impl cosmic::Application for AuraApp {
                     self.motionbgs_resolution = res;
                     self.motionbgs_page = 1;
                     self.motionbgs_wallpapers.clear();
-                    return Task::done(cosmic::Action::App(Message::FetchOnlineWallpapers(OnlineSource::MotionBGS)));
+                    return Task::done(cosmic::Action::App(Message::FetchOnlineWallpapers(
+                        OnlineSource::MotionBGS,
+                    )));
                 }
             }
 
@@ -6916,7 +7710,9 @@ impl cosmic::Application for AuraApp {
                 self.motionbgs_category = "all".into();
                 self.motionbgs_page = 1;
                 self.motionbgs_wallpapers.clear();
-                return Task::done(cosmic::Action::App(Message::FetchOnlineWallpapers(OnlineSource::MotionBGS)));
+                return Task::done(cosmic::Action::App(Message::FetchOnlineWallpapers(
+                    OnlineSource::MotionBGS,
+                )));
             }
 
             Message::ClearMotionbgsSearch => {
@@ -6924,12 +7720,16 @@ impl cosmic::Application for AuraApp {
                     self.motionbgs_search.clear();
                     self.motionbgs_page = 1;
                     self.motionbgs_wallpapers.clear();
-                    return Task::done(cosmic::Action::App(Message::FetchOnlineWallpapers(OnlineSource::MotionBGS)));
+                    return Task::done(cosmic::Action::App(Message::FetchOnlineWallpapers(
+                        OnlineSource::MotionBGS,
+                    )));
                 }
             }
 
             Message::LiveWallpapers4FreeCategoryChanged(category) => {
-                if let Some((category, _)) = crate::online::livewallpapers4free::CATEGORIES.get(category) {
+                if let Some((category, _)) =
+                    crate::online::livewallpapers4free::CATEGORIES.get(category)
+                {
                     if self.livewallpapers4free_category == *category {
                         return Task::none();
                     }
@@ -6943,7 +7743,9 @@ impl cosmic::Application for AuraApp {
             }
 
             Message::LiveWallpapers4FreeResolutionChanged(resolution) => {
-                if let Some((resolution, _)) = crate::online::livewallpapers4free::RESOLUTIONS.get(resolution) {
+                if let Some((resolution, _)) =
+                    crate::online::livewallpapers4free::RESOLUTIONS.get(resolution)
+                {
                     if self.livewallpapers4free_resolution == *resolution {
                         return Task::none();
                     }
@@ -6986,7 +7788,9 @@ impl cosmic::Application for AuraApp {
                     self.wallhaven_category = cat;
                     self.wallhaven_page = 1;
                     self.wallhaven_wallpapers.clear();
-                    return Task::done(cosmic::Action::App(Message::FetchOnlineWallpapers(OnlineSource::Wallhaven)));
+                    return Task::done(cosmic::Action::App(Message::FetchOnlineWallpapers(
+                        OnlineSource::Wallhaven,
+                    )));
                 }
             }
 
@@ -6998,7 +7802,9 @@ impl cosmic::Application for AuraApp {
                     }
                     self.wallhaven_page = 1;
                     self.wallhaven_wallpapers.clear();
-                    return Task::done(cosmic::Action::App(Message::FetchOnlineWallpapers(OnlineSource::Wallhaven)));
+                    return Task::done(cosmic::Action::App(Message::FetchOnlineWallpapers(
+                        OnlineSource::Wallhaven,
+                    )));
                 }
             }
 
@@ -7007,7 +7813,9 @@ impl cosmic::Application for AuraApp {
                     self.wallhaven_resolution = res;
                     self.wallhaven_page = 1;
                     self.wallhaven_wallpapers.clear();
-                    return Task::done(cosmic::Action::App(Message::FetchOnlineWallpapers(OnlineSource::Wallhaven)));
+                    return Task::done(cosmic::Action::App(Message::FetchOnlineWallpapers(
+                        OnlineSource::Wallhaven,
+                    )));
                 }
             }
 
@@ -7018,7 +7826,9 @@ impl cosmic::Application for AuraApp {
             Message::SubmitWallhavenSearch => {
                 self.wallhaven_page = 1;
                 self.wallhaven_wallpapers.clear();
-                return Task::done(cosmic::Action::App(Message::FetchOnlineWallpapers(OnlineSource::Wallhaven)));
+                return Task::done(cosmic::Action::App(Message::FetchOnlineWallpapers(
+                    OnlineSource::Wallhaven,
+                )));
             }
 
             Message::ClearWallhavenSearch => {
@@ -7026,7 +7836,9 @@ impl cosmic::Application for AuraApp {
                     self.wallhaven_search.clear();
                     self.wallhaven_page = 1;
                     self.wallhaven_wallpapers.clear();
-                    return Task::done(cosmic::Action::App(Message::FetchOnlineWallpapers(OnlineSource::Wallhaven)));
+                    return Task::done(cosmic::Action::App(Message::FetchOnlineWallpapers(
+                        OnlineSource::Wallhaven,
+                    )));
                 }
             }
 
@@ -7067,9 +7879,11 @@ impl cosmic::Application for AuraApp {
 
             Message::DownloadOnlineWallpaper { item, auto_apply } => {
                 self.downloading_online_ids.insert(item.id.clone());
-                self.download_progress.insert(item.id.clone(), (0, None, 0.0));
+                self.download_progress
+                    .insert(item.id.clone(), (0, None, 0.0));
                 let cancel_flag = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
-                self.download_cancels.insert(item.id.clone(), cancel_flag.clone());
+                self.download_cancels
+                    .insert(item.id.clone(), cancel_flag.clone());
                 if auto_apply {
                     self.pending_auto_apply_id = Some(item.id.clone());
                 }
@@ -7079,89 +7893,132 @@ impl cosmic::Application for AuraApp {
                 let dest = item.local_wallpaper_path();
                 let thumb_src = item.local_thumb_path();
 
-                let stream = cosmic::iced::stream::channel(50, move |mut output: cosmic::iced::futures::channel::mpsc::Sender<cosmic::Action<Message>>| {
-                    async move {
-                        use cosmic::iced::futures::SinkExt;
-                        let (tx, mut rx) = tokio::sync::mpsc::channel::<(u64, Option<u64>, f32)>(30);
-                        let client_task = client.clone();
-                        let url_task = url.clone();
-                        let dest_task = dest.clone();
-                        let cancel_task = cancel_flag.clone();
-                        let resolve_item = item.clone();
+                let stream = cosmic::iced::stream::channel(
+                    50,
+                    move |mut output: cosmic::iced::futures::channel::mpsc::Sender<
+                        cosmic::Action<Message>,
+                    >| {
+                        async move {
+                            use cosmic::iced::futures::SinkExt;
+                            let (tx, mut rx) =
+                                tokio::sync::mpsc::channel::<(u64, Option<u64>, f32)>(30);
+                            let client_task = client.clone();
+                            let url_task = url.clone();
+                            let dest_task = dest.clone();
+                            let cancel_task = cancel_flag.clone();
+                            let resolve_item = item.clone();
 
-                        let dl_handle = tokio::spawn(async move {
-                            let referer = resolve_item
-                                .source
-                                .needs_resolution()
-                                .then(|| resolve_item.full_url.clone());
-                            let media_url = if resolve_item.source.needs_resolution() {
-                                resolve_download_url(&client_task, &resolve_item).await?
-                            } else {
-                                url_task
-                            };
-                            download_to_file_with_progress(&client_task, &media_url, &dest_task, referer.as_deref(), Some(cancel_task), move |down, tot, pct| {
-                                let _ = tx.try_send((down, tot, pct));
-                            }).await
-                        });
-
-                        // Forward real-time throttled progress updates to Iced UI
-                        while let Some((downloaded, total, percent)) = rx.recv().await {
-                            let _ = output.send(cosmic::Action::App(Message::DownloadProgressUpdated {
-                                id: id.clone(),
-                                downloaded,
-                                total,
-                                percent,
-                            })).await;
-                        }
-
-                        let download_res = dl_handle.await.unwrap_or_else(|e| Err(format!("Download task error: {}", e)));
-
-                        match download_res {
-                            Ok(p) => {
-                                let target_thumb = crate::scanner::thumbs::thumb_path_for_video(&p);
-                                let is_image = p.extension()
-                                    .and_then(|e| e.to_str())
-                                    .map(|ext| crate::scanner::IMAGE_EXTENSIONS.contains(&ext.to_lowercase().as_str()))
-                                    .unwrap_or(false);
-
-                                let generated = if is_image {
-                                    let _ = tokio::fs::remove_file(&target_thumb).await;
-                                    crate::scanner::thumbs::generate_thumbnail(&p).await.is_some()
+                            let dl_handle = tokio::spawn(async move {
+                                let referer = resolve_item
+                                    .source
+                                    .needs_resolution()
+                                    .then(|| resolve_item.full_url.clone());
+                                let media_url = if resolve_item.source.needs_resolution() {
+                                    resolve_download_url(&client_task, &resolve_item).await?
                                 } else {
-                                    false
+                                    url_task
                                 };
+                                download_to_file_with_progress(
+                                    &client_task,
+                                    &media_url,
+                                    &dest_task,
+                                    referer.as_deref(),
+                                    Some(cancel_task),
+                                    move |down, tot, pct| {
+                                        let _ = tx.try_send((down, tot, pct));
+                                    },
+                                )
+                                .await
+                            });
 
-                                if !generated && thumb_src.exists() && !target_thumb.exists() {
-                                    if let Some(parent) = target_thumb.parent() {
-                                        let _ = tokio::fs::create_dir_all(parent).await;
-                                    }
-                                    let _ = tokio::fs::copy(&thumb_src, &target_thumb).await;
-                                }
-
-                                let _ = output.send(cosmic::Action::App(Message::OnlineWallpaperDownloaded {
-                                    id: id.clone(),
-                                    path: p,
-                                    auto_apply,
-                                })).await;
+                            // Forward real-time throttled progress updates to Iced UI
+                            while let Some((downloaded, total, percent)) = rx.recv().await {
+                                let _ = output
+                                    .send(cosmic::Action::App(Message::DownloadProgressUpdated {
+                                        id: id.clone(),
+                                        downloaded,
+                                        total,
+                                        percent,
+                                    }))
+                                    .await;
                             }
-                            Err(err) => {
-                                let _ = output.send(cosmic::Action::App(Message::OnlineWallpaperDownloadFailed {
-                                    id: id.clone(),
-                                    error: err,
-                                })).await;
+
+                            let download_res = dl_handle
+                                .await
+                                .unwrap_or_else(|e| Err(format!("Download task error: {}", e)));
+
+                            match download_res {
+                                Ok(p) => {
+                                    let target_thumb =
+                                        crate::scanner::thumbs::thumb_path_for_video(&p);
+                                    let is_image = p
+                                        .extension()
+                                        .and_then(|e| e.to_str())
+                                        .map(|ext| {
+                                            crate::scanner::IMAGE_EXTENSIONS
+                                                .contains(&ext.to_lowercase().as_str())
+                                        })
+                                        .unwrap_or(false);
+
+                                    let generated = if is_image {
+                                        let _ = tokio::fs::remove_file(&target_thumb).await;
+                                        crate::scanner::thumbs::generate_thumbnail(&p)
+                                            .await
+                                            .is_some()
+                                    } else {
+                                        false
+                                    };
+
+                                    if !generated && thumb_src.exists() && !target_thumb.exists() {
+                                        if let Some(parent) = target_thumb.parent() {
+                                            let _ = tokio::fs::create_dir_all(parent).await;
+                                        }
+                                        let _ = tokio::fs::copy(&thumb_src, &target_thumb).await;
+                                    }
+
+                                    let _ = output
+                                        .send(cosmic::Action::App(
+                                            Message::OnlineWallpaperDownloaded {
+                                                id: id.clone(),
+                                                path: p,
+                                                auto_apply,
+                                            },
+                                        ))
+                                        .await;
+                                }
+                                Err(err) => {
+                                    let _ = output
+                                        .send(cosmic::Action::App(
+                                            Message::OnlineWallpaperDownloadFailed {
+                                                id: id.clone(),
+                                                error: err,
+                                            },
+                                        ))
+                                        .await;
+                                }
                             }
                         }
-                    }
-                });
+                    },
+                );
 
                 return cosmic::task::stream(stream);
             }
 
-            Message::DownloadProgressUpdated { id, downloaded, total, percent } => {
-                self.download_progress.insert(id, (downloaded, total, percent));
+            Message::DownloadProgressUpdated {
+                id,
+                downloaded,
+                total,
+                percent,
+            } => {
+                self.download_progress
+                    .insert(id, (downloaded, total, percent));
             }
 
-            Message::OnlineWallpaperDownloaded { id, path, auto_apply } => {
+            Message::OnlineWallpaperDownloaded {
+                id,
+                path,
+                auto_apply,
+            } => {
                 self.download_cancels.remove(&id);
                 self.downloading_online_ids.remove(&id);
                 self.download_progress.remove(&id);
@@ -7173,9 +8030,13 @@ impl cosmic::Application for AuraApp {
                     if item.thumb_path.is_none() {
                         let vp = path.clone();
                         let vp_for_msg = path.clone();
-                        let is_video = vp.extension()
+                        let is_video = vp
+                            .extension()
                             .and_then(|e| e.to_str())
-                            .map(|ext| crate::scanner::VIDEO_EXTENSIONS.contains(&ext.to_lowercase().as_str()))
+                            .map(|ext| {
+                                crate::scanner::VIDEO_EXTENSIONS
+                                    .contains(&ext.to_lowercase().as_str())
+                            })
                             .unwrap_or(false);
                         if is_video {
                             tasks.push(Task::perform(
@@ -7200,11 +8061,18 @@ impl cosmic::Application for AuraApp {
                 if auto_apply {
                     if self.pending_auto_apply_id.as_deref() == Some(&id) {
                         self.pending_auto_apply_id = None;
-                        tasks.push(Task::done(cosmic::Action::App(Message::ApplyDownloadedOnlineWallpaper(path))));
+                        tasks.push(Task::done(cosmic::Action::App(
+                            Message::ApplyDownloadedOnlineWallpaper(path),
+                        )));
                     }
                 } else {
-                    let fname = path.file_name().unwrap_or_default().to_string_lossy().to_string();
-                    let msg_text = format!("{}: {}", self.language.explore_toast_downloaded(), fname);
+                    let fname = path
+                        .file_name()
+                        .unwrap_or_default()
+                        .to_string_lossy()
+                        .to_string();
+                    let msg_text =
+                        format!("{}: {}", self.language.explore_toast_downloaded(), fname);
                     tasks.push(self.notify_with_action(
                         msg_text,
                         self.language.toast_open_folder(),
@@ -7363,7 +8231,11 @@ impl cosmic::Application for AuraApp {
                 let _ = self.config.save();
                 self.rescan_and_update();
 
-                let fname = path.file_name().unwrap_or_default().to_string_lossy().to_string();
+                let fname = path
+                    .file_name()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .to_string();
                 let had_error = delete_error.is_some();
                 let status = match delete_error {
                     Some(error) => self.language.library_delete_failed(&fname, &error),
@@ -7374,10 +8246,7 @@ impl cosmic::Application for AuraApp {
                 } else {
                     self.set_status(status)
                 };
-                return Task::batch([
-                    self.stop_outputs_async(outputs_to_stop),
-                    status_task,
-                ]);
+                return Task::batch([self.stop_outputs_async(outputs_to_stop), status_task]);
             }
         }
         Task::none()
@@ -7524,9 +8393,12 @@ impl AuraApp {
             self.unified_subtitle_visible = true;
             return Task::batch([
                 self.load_page_data(page),
-                Task::perform(async {
-                    tokio::time::sleep(Duration::from_secs(5)).await;
-                }, |_| cosmic::Action::App(Message::HideExploreSubtitle)),
+                Task::perform(
+                    async {
+                        tokio::time::sleep(Duration::from_secs(5)).await;
+                    },
+                    |_| cosmic::Action::App(Message::HideExploreSubtitle),
+                ),
             ]);
         }
         if page == Page::Settings {
@@ -7581,7 +8453,9 @@ impl AuraApp {
             return Task::none();
         }
         if self.player_reconcile_in_flight
-            || self.player_reconcile_after.is_some_and(|retry_at| Instant::now() < retry_at)
+            || self
+                .player_reconcile_after
+                .is_some_and(|retry_at| Instant::now() < retry_at)
         {
             return Task::none();
         }
@@ -7656,8 +8530,11 @@ impl AuraApp {
             return Task::none();
         }
         wallpapers.sort_by_key(|(output, _)| if output == "*" { 0 } else { 1 });
-        let output_names: Vec<String> =
-            self.outputs.iter().map(|output| output.name.clone()).collect();
+        let output_names: Vec<String> = self
+            .outputs
+            .iter()
+            .map(|output| output.name.clone())
+            .collect();
         let scaling = self.config.scaling.clone();
         let mute = self.effective_mute();
         let volume = self.config.volume;
@@ -7787,12 +8664,24 @@ impl AuraApp {
             .icon(widget::icon::from_name("help-about-symbolic"));
 
         match active_page {
-            Page::Library => { nav.activate_position(0); }
-            Page::Explore => { nav.activate_position(1); }
-            Page::Monitors => { nav.activate_position(2); }
-            Page::Effects => { nav.activate_position(3); }
-            Page::Settings => { nav.activate_position(4); }
-            Page::About => { nav.activate_position(5); }
+            Page::Library => {
+                nav.activate_position(0);
+            }
+            Page::Explore => {
+                nav.activate_position(1);
+            }
+            Page::Monitors => {
+                nav.activate_position(2);
+            }
+            Page::Effects => {
+                nav.activate_position(3);
+            }
+            Page::Settings => {
+                nav.activate_position(4);
+            }
+            Page::About => {
+                nav.activate_position(5);
+            }
         }
 
         nav
@@ -7810,10 +8699,18 @@ mod tests {
         let mut config = Config::default();
         config.parallax_enabled = true;
         config.auto_pause = false;
-        config.wallpapers.insert("*".into(), "/wallpaper.jpg".into());
+        config
+            .wallpapers
+            .insert("*".into(), "/wallpaper.jpg".into());
         let outputs = vec![
-            MonitorOutput { name: "eDP-1".into(), ..MonitorOutput::default() },
-            MonitorOutput { name: "HDMI-A-1".into(), ..MonitorOutput::default() },
+            MonitorOutput {
+                name: "eDP-1".into(),
+                ..MonitorOutput::default()
+            },
+            MonitorOutput {
+                name: "HDMI-A-1".into(),
+                ..MonitorOutput::default()
+            },
         ];
         let mut snapshot = crate::toplevels::OcclusionSnapshot {
             available: true,
@@ -7826,11 +8723,22 @@ mod tests {
             std::collections::HashSet::from(["eDP-1".into()]),
         );
         snapshot.coverage.insert("HDMI-A-1".into(), 0.95);
-        assert_eq!(parallax_paused_outputs(&config, &outputs, Some(&snapshot), false, true).len(), 1);
+        assert_eq!(
+            parallax_paused_outputs(&config, &outputs, Some(&snapshot), false, true).len(),
+            1
+        );
         snapshot.coverage.insert("HDMI-A-1".into(), 1.0);
-        assert_eq!(parallax_paused_outputs(&config, &outputs, Some(&snapshot), false, true).len(), 2);
-        config.wallpapers.insert("HDMI-A-1".into(), "/wallpaper.mp4".into());
-        assert_eq!(parallax_paused_outputs(&config, &outputs, Some(&snapshot), false, true).len(), 1);
+        assert_eq!(
+            parallax_paused_outputs(&config, &outputs, Some(&snapshot), false, true).len(),
+            2
+        );
+        config
+            .wallpapers
+            .insert("HDMI-A-1".into(), "/wallpaper.mp4".into());
+        assert_eq!(
+            parallax_paused_outputs(&config, &outputs, Some(&snapshot), false, true).len(),
+            1
+        );
         config.parallax_auto_pause = false;
         assert!(parallax_paused_outputs(&config, &outputs, Some(&snapshot), true, true).is_empty());
     }
@@ -7839,8 +8747,13 @@ mod tests {
     fn parallax_releases_stale_occlusion_and_respects_global_pause() {
         let mut config = Config::default();
         config.parallax_enabled = true;
-        config.wallpapers.insert("*".into(), "/wallpaper.png".into());
-        let outputs = vec![MonitorOutput { name: "eDP-1".into(), ..MonitorOutput::default() }];
+        config
+            .wallpapers
+            .insert("*".into(), "/wallpaper.png".into());
+        let outputs = vec![MonitorOutput {
+            name: "eDP-1".into(),
+            ..MonitorOutput::default()
+        }];
         let mut stale = crate::toplevels::OcclusionSnapshot::default();
         stale.maximized.insert("eDP-1".into());
         assert!(parallax_paused_outputs(&config, &outputs, Some(&stale), false, true).is_empty());
@@ -7894,10 +8807,7 @@ mod tests {
         ]);
         assert!(!all_outputs_have_own_wallpaper(&outputs, &one_missing));
 
-        let wildcard_only = HashMap::from([(
-            "*".into(),
-            first.to_string_lossy().into_owned(),
-        )]);
+        let wildcard_only = HashMap::from([("*".into(), first.to_string_lossy().into_owned())]);
         assert!(!all_outputs_have_own_wallpaper(&outputs, &wildcard_only));
 
         let missing_file = HashMap::from([

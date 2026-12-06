@@ -52,6 +52,7 @@ struct Parallax {
     image: String,
     depth: String,
     strength: f32,
+    auto_pause: bool,
 }
 
 #[derive(Serialize)]
@@ -66,6 +67,8 @@ struct Spectrum {
     style: &'static str,
     bar_width_pct: u32,
     glow: bool,
+    idle_animation: bool,
+    auto_pause: bool,
 }
 
 /// Effects are drawn as wlr-layer-shell surfaces. GNOME does not implement
@@ -102,7 +105,12 @@ impl EffectsManager {
     /// `top` selects which screen edge the palette should match.
     fn auto_palette(&mut self, wallpaper: &Path, top: bool) -> ([u8; 3], [u8; 3], [u8; 3]) {
         let key = (wallpaper.to_path_buf(), top);
-        let stamp = std::fs::metadata(wallpaper)
+        let stamp_source = if is_static_image(wallpaper) {
+            wallpaper.to_path_buf()
+        } else {
+            crate::scanner::thumbs::thumb_path_for_video(wallpaper)
+        };
+        let stamp = std::fs::metadata(stamp_source)
             .and_then(|meta| meta.modified())
             .ok()
             .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
@@ -154,6 +162,7 @@ impl EffectsManager {
                     image: path.to_string(),
                     depth: depth.to_string_lossy().into_owned(),
                     strength: config.parallax_strength.clamp(0.1, 1.0),
+                    auto_pause: config.parallax_auto_pause,
                 })
             } else {
                 None
@@ -171,6 +180,21 @@ impl EffectsManager {
                         image_path,
                         config.spectrum_position == crate::config::SpectrumPosition::Top,
                     ),
+                    crate::config::SpectrumColorMode::Desktop => {
+                        let accent: cosmic::iced::Color =
+                            cosmic::theme::active().cosmic().accent.base.into();
+                        let color1 = [
+                            (accent.r * 255.0).round() as u8,
+                            (accent.g * 255.0).round() as u8,
+                            (accent.b * 255.0).round() as u8,
+                        ];
+                        let color2 = [
+                            color1[0].saturating_add(35),
+                            color1[1].saturating_add(35),
+                            color1[2].saturating_add(35),
+                        ];
+                        (color1, color2, halo_for_colors(color1, color2))
+                    }
                 };
                 Spectrum {
                     bars: config.spectrum_bars.clamp(8, 64),
@@ -191,6 +215,8 @@ impl EffectsManager {
                     },
                     bar_width_pct: config.spectrum_bar_width_pct.clamp(10, 100),
                     glow: config.spectrum_glow,
+                    idle_animation: config.spectrum_idle_animation,
+                    auto_pause: config.spectrum_auto_pause,
                 }
             });
             if parallax.is_some() || spectrum.is_some() {
@@ -247,7 +273,9 @@ impl EffectsManager {
     /// The config sync may already have recreated the renderer after a
     /// wallpaper apply. Avoid the second Niri restack restart in that case.
     pub fn restart_after_apply_if_stale(&mut self, minimum_age: std::time::Duration) {
-        if self.started_at.is_some_and(|started| started.elapsed() < minimum_age)
+        if self
+            .started_at
+            .is_some_and(|started| started.elapsed() < minimum_age)
             && self.child_is_running()
         {
             return;
@@ -433,7 +461,11 @@ impl EffectsManager {
 }
 
 fn paused_snapshot(outputs: &HashSet<String>) -> Result<Vec<u8>, String> {
-    if outputs.len() > 64 || outputs.iter().any(|name| name.is_empty() || name.len() > 256) {
+    if outputs.len() > 64
+        || outputs
+            .iter()
+            .any(|name| name.is_empty() || name.len() > 256)
+    {
         return Err("Invalid paused outputs: maximum 64 nonempty names of 256 bytes".into());
     }
     let mut names: Vec<&str> = outputs.iter().map(String::as_str).collect();
@@ -449,13 +481,24 @@ fn paused_snapshot(outputs: &HashSet<String>) -> Result<Vec<u8>, String> {
 
 fn write_control(writer: &mut impl Write, message: &[u8], pipe_buf: usize) -> io::Result<bool> {
     if message.is_empty() || message.len() >= pipe_buf {
-        return Err(io::Error::new(io::ErrorKind::InvalidInput, "Control snapshot exceeds PIPE_BUF"));
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "Control snapshot exceeds PIPE_BUF",
+        ));
     }
     // One atomic pipe write; EAGAIN keeps only the latest desired snapshot.
     match writer.write(message) {
         Ok(written) if written == message.len() => Ok(true),
-        Ok(_) => Err(io::Error::new(io::ErrorKind::WriteZero, "Incomplete atomic control write")),
-        Err(error) if matches!(error.kind(), io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted) => {
+        Ok(_) => Err(io::Error::new(
+            io::ErrorKind::WriteZero,
+            "Incomplete atomic control write",
+        )),
+        Err(error)
+            if matches!(
+                error.kind(),
+                io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted
+            ) =>
+        {
             Ok(false)
         }
         Err(error) => Err(error),
@@ -540,7 +583,10 @@ pub fn cava_available() -> bool {
 
 fn helper_path() -> PathBuf {
     if let Ok(executable) = std::env::current_exe() {
-        if let Some(sibling) = executable.parent().map(|parent| parent.join("aura-effects")) {
+        if let Some(sibling) = executable
+            .parent()
+            .map(|parent| parent.join("aura-effects"))
+        {
             if sibling.is_file() {
                 return sibling;
             }

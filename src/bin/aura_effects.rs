@@ -23,16 +23,15 @@ use std::time::{Duration, Instant};
 #[path = "../effects_cursor.rs"]
 mod effects_cursor;
 
-use effects_cursor::CursorTracker;
 use bytemuck::{Pod, Zeroable};
+use effects_cursor::CursorTracker;
 use raw_window_handle::{
     RawDisplayHandle, RawWindowHandle, WaylandDisplayHandle, WaylandWindowHandle,
 };
 use serde::Deserialize;
 use smithay_client_toolkit::{
     compositor::{CompositorHandler, CompositorState},
-    delegate_compositor, delegate_layer, delegate_output, delegate_registry,
-    delegate_seat,
+    delegate_compositor, delegate_layer, delegate_output, delegate_registry, delegate_seat,
     output::{OutputHandler, OutputState},
     registry::{ProvidesRegistryState, RegistryState},
     registry_handlers,
@@ -83,6 +82,8 @@ struct ParallaxConfig {
     depth: Option<String>,
     #[serde(default = "default_strength")]
     strength: f32,
+    #[serde(default = "default_glow")]
+    auto_pause: bool,
 }
 
 fn default_strength() -> f32 {
@@ -129,6 +130,10 @@ struct SpectrumConfig {
     bar_width_pct: u32,
     #[serde(default = "default_glow")]
     glow: bool,
+    #[serde(default)]
+    idle_animation: bool,
+    #[serde(default = "default_glow")]
+    auto_pause: bool,
 }
 
 fn default_bars() -> u32 {
@@ -179,9 +184,10 @@ impl ControlParser {
                 let snapshot: ControlSnapshot = serde_json::from_slice(&self.buffer)
                     .map_err(|error| format!("Invalid control snapshot: {error}"))?;
                 if snapshot.paused_outputs.len() > CONTROL_MAX_OUTPUTS
-                    || snapshot.paused_outputs.iter().any(|name| {
-                        name.is_empty() || name.len() > CONTROL_MAX_NAME_BYTES
-                    })
+                    || snapshot
+                        .paused_outputs
+                        .iter()
+                        .any(|name| name.is_empty() || name.len() > CONTROL_MAX_NAME_BYTES)
                 {
                     return Err("Control snapshot exceeds output/name limits".into());
                 }
@@ -218,22 +224,29 @@ impl ControlInput {
     fn stdin() -> io::Result<Self> {
         let flags = unsafe { libc::fcntl(libc::STDIN_FILENO, libc::F_GETFL) };
         if flags < 0
-            || unsafe { libc::fcntl(libc::STDIN_FILENO, libc::F_SETFL, flags | libc::O_NONBLOCK) } < 0
+            || unsafe { libc::fcntl(libc::STDIN_FILENO, libc::F_SETFL, flags | libc::O_NONBLOCK) }
+                < 0
         {
             return Err(io::Error::last_os_error());
         }
         let fd = unsafe { OwnedFd::from_raw_fd(libc::STDIN_FILENO) };
-        Ok(Self { fd, parser: ControlParser::default(), read_after: Instant::now() })
+        Ok(Self {
+            fd,
+            parser: ControlParser::default(),
+            read_after: Instant::now(),
+        })
     }
 
     fn read_updates(&mut self) -> Result<(Option<HashSet<String>>, bool), String> {
         let mut bytes = [0u8; CONTROL_MAX_MESSAGE_BYTES];
-        let count = unsafe {
-            libc::read(self.fd.as_raw_fd(), bytes.as_mut_ptr().cast(), bytes.len())
-        };
+        let count =
+            unsafe { libc::read(self.fd.as_raw_fd(), bytes.as_mut_ptr().cast(), bytes.len()) };
         if count < 0 {
             let error = io::Error::last_os_error();
-            return if matches!(error.kind(), io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted) {
+            return if matches!(
+                error.kind(),
+                io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted
+            ) {
                 Ok((None, false))
             } else {
                 Err(format!("Cannot read control stdin: {error}"))
@@ -423,7 +436,9 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     let count = max(u.params.x, 1.0);
     let x = in.uv.x * count;
     let y = select(1.0 - in.uv.y, in.uv.y, u.shape.z > 0.5);
-    let bottom = 0.035;
+    // Bars and waves start at the physical screen edge. A normalized inset
+    // grows in pixels when the user increases the strip height.
+    let bottom = 0.0;
     let halo_width = 0.020;
 
     // 0: bars.
@@ -604,6 +619,9 @@ struct EffectSurface {
     flip: f32,
     style: f32,
     alpha: f32,
+    idle_animation: bool,
+    auto_pause: bool,
+    height_pct: u32,
 }
 
 struct App {
@@ -617,9 +635,13 @@ struct App {
     surfaces: Vec<EffectSurface>,
     bars_rx: Option<Receiver<Vec<f32>>>,
     cava: Option<Child>,
+    cava_suspended: bool,
     cava_config: Option<PathBuf>,
     bars_count: u32,
     last_cava_retry: Instant,
+    cava_source: Option<String>,
+    last_source_check: Instant,
+    idle_animation: bool,
     levels: Vec<f32>,
     last_active_at: Instant,
     parent_pid: Option<u32>,
@@ -699,9 +721,13 @@ fn run(
         surfaces: Vec::new(),
         bars_rx: None,
         cava: None,
+        cava_suspended: false,
         cava_config: None,
         bars_count: 56,
         last_cava_retry: Instant::now(),
+        cava_source: None,
+        last_source_check: Instant::now(),
+        idle_animation: false,
         levels: vec![0.0; 56],
         last_active_at: Instant::now(),
         parent_pid,
@@ -789,6 +815,9 @@ fn run(
                 flip: 0.0,
                 style: 0.0,
                 alpha: 0.0,
+                idle_animation: false,
+                auto_pause: parallax.auto_pause,
+                height_pct: 0,
             });
         }
 
@@ -845,6 +874,9 @@ fn run(
                     SpectrumStyle::Mirror => 3.0,
                 },
                 alpha: spectrum.alpha.clamp(0.0, 1.0),
+                idle_animation: spectrum.idle_animation,
+                auto_pause: spectrum.auto_pause,
+                height_pct: spectrum.height_pct,
             });
         }
     }
@@ -876,7 +908,10 @@ fn run(
         force_fallback_adapter: false,
     }))?;
     let adapter_info = adapter.get_info();
-    eprintln!("aura-effects: adapter {} ({:?})", adapter_info.name, adapter_info.backend);
+    eprintln!(
+        "aura-effects: adapter {} ({:?})",
+        adapter_info.name, adapter_info.backend
+    );
     let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
         label: Some("aura-effects"),
         ..Default::default()
@@ -944,6 +979,11 @@ fn run(
     app.cava_config = cava_config;
     app.bars_count = bars_count;
     app.levels = vec![0.0; bars_count as usize];
+    app.cava_source = default_sink_monitor();
+    app.idle_animation = config
+        .outputs
+        .iter()
+        .any(|o| o.spectrum.as_ref().is_some_and(|s| s.idle_animation));
 
     // Let the compositor send the initial configure events.
     event_queue.roundtrip(&mut app)?;
@@ -973,7 +1013,8 @@ fn run(
             let now = Instant::now();
             let audio_active = app.last_active_at.elapsed() < Duration::from_millis(1500);
             let redraw = app.surfaces.iter().any(|surface| surface.needs_redraw);
-            let interval = frame_interval(app.active_parallax() || redraw, has_spectrum, audio_active);
+            let interval =
+                frame_interval(app.active_parallax() || redraw, has_spectrum, audio_active);
             let mut timeout = interval.saturating_sub(now.duration_since(last_draw));
             let control_fd = match control.as_ref() {
                 Some(input) if now >= input.read_after => input.fd.as_raw_fd(),
@@ -984,10 +1025,19 @@ fn run(
                 None => -1,
             };
             let mut pollfds = [
-                libc::pollfd { fd: guard.connection_fd().as_raw_fd(), events: libc::POLLIN, revents: 0 },
-                libc::pollfd { fd: control_fd, events: libc::POLLIN, revents: 0 },
+                libc::pollfd {
+                    fd: guard.connection_fd().as_raw_fd(),
+                    events: libc::POLLIN,
+                    revents: 0,
+                },
+                libc::pollfd {
+                    fd: control_fd,
+                    events: libc::POLLIN,
+                    revents: 0,
+                },
             ];
-            let timeout_ms = timeout.as_millis() + u128::from(timeout.subsec_nanos() % 1_000_000 != 0);
+            let timeout_ms =
+                timeout.as_millis() + u128::from(timeout.subsec_nanos() % 1_000_000 != 0);
             let ready = unsafe { libc::poll(pollfds.as_mut_ptr(), 2, timeout_ms as i32) };
             if ready < 0 {
                 let error = io::Error::last_os_error();
@@ -1035,17 +1085,30 @@ fn run(
         }
 
         app.poll_levels();
+        if has_spectrum
+            && app.surfaces.iter().any(|s| s.kind == Kind::Spectrum && !s.paused)
+            && app.last_source_check.elapsed() >= Duration::from_secs(5) {
+            app.last_source_check = Instant::now();
+            let source = default_sink_monitor();
+            if source != app.cava_source {
+                app.cava_source = source;
+                app.restart_cava();
+            }
+        }
         // cava can die when the audio server restarts (GNOME/KDE session
         // changes, PipeWire restarts, device hotplug). Without this the
         // spectrum stayed on the idle wave until the renderer was restarted.
         if has_spectrum
             && app.bars_rx.is_none()
+            && app.surfaces.iter().any(|s| s.kind == Kind::Spectrum && !s.paused)
             && app.last_cava_retry.elapsed() >= Duration::from_secs(10)
         {
             app.restart_cava();
         }
-        if has_spectrum {
+        if has_spectrum && app.idle_animation {
             app.apply_idle_levels(started.elapsed().as_secs_f32());
+        } else if has_spectrum && app.last_active_at.elapsed() >= Duration::from_secs(2) {
+            app.levels.fill(0.0);
         }
 
         let active = app.last_active_at.elapsed() < Duration::from_millis(1500);
@@ -1080,6 +1143,9 @@ struct PendingSurface {
     flip: f32,
     style: f32,
     alpha: f32,
+    idle_animation: bool,
+    auto_pause: bool,
+    height_pct: u32,
 }
 
 fn create_effect_surface(
@@ -1158,10 +1224,12 @@ fn create_effect_surface(
         ),
     };
 
-    let module = gpu.device.create_shader_module(wgpu::ShaderModuleDescriptor {
-        label: Some("aura-effects shader"),
-        source: wgpu::ShaderSource::Wgsl(shader.into()),
-    });
+    let module = gpu
+        .device
+        .create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("aura-effects shader"),
+            source: wgpu::ShaderSource::Wgsl(shader.into()),
+        });
 
     let bind_group_layout = gpu
         .device
@@ -1294,6 +1362,9 @@ fn create_effect_surface(
         flip: pending.flip,
         style: pending.style,
         alpha: pending.alpha,
+        idle_animation: pending.idle_animation,
+        auto_pause: pending.auto_pause,
+        height_pct: pending.height_pct,
     };
     Ok(surface)
 }
@@ -1350,7 +1421,12 @@ fn create_texture(
 /// Returns `true` if the paused state changed, allowing the caller to skip
 /// work when nothing changed.  When pausing, the last cursor timestamp is
 /// frozen so that the cursor smoother does not jump on resume.
-fn set_cursor_paused(paused: &mut bool, new_value: bool, last_cursor: &mut Instant, now: Instant) -> bool {
+fn set_cursor_paused(
+    paused: &mut bool,
+    new_value: bool,
+    last_cursor: &mut Instant,
+    now: Instant,
+) -> bool {
     if *paused == new_value {
         return false;
     }
@@ -1387,24 +1463,51 @@ impl EffectSurface {
 
 impl App {
     fn active_parallax(&self) -> bool {
-        self.surfaces.iter().any(|surface| surface.kind == Kind::Parallax && !surface.paused)
+        self.surfaces
+            .iter()
+            .any(|surface| surface.kind == Kind::Parallax && !surface.paused)
     }
 
     fn set_paused_outputs(&mut self, outputs: &HashSet<String>) {
         let now = Instant::now();
-        for surface in self.surfaces.iter_mut().filter(|surface| surface.kind == Kind::Parallax) {
-            let paused = outputs.contains(&surface.output_name);
-            if !set_cursor_paused(&mut surface.paused, paused, &mut surface.last_cursor_update, now) {
+        for surface in &mut self.surfaces {
+            let paused = surface.auto_pause && outputs.contains(&surface.output_name);
+            if !set_cursor_paused(
+                &mut surface.paused,
+                paused,
+                &mut surface.last_cursor_update,
+                now,
+            ) {
                 continue;
             }
-            if !paused {
-                surface.needs_redraw = true;
-            }
+            surface.needs_redraw = true;
             eprintln!(
                 "aura-effects: parallax {} on {}",
                 if paused { "frozen" } else { "resumed" },
                 surface.output_name,
             );
+        }
+        let spectrum_running = self.surfaces.iter().any(|s| s.kind == Kind::Spectrum && !s.paused);
+        if !spectrum_running {
+            if !self.cava_suspended {
+                if let Some(child) = self.cava.as_ref() {
+                    self.cava_suspended = unsafe { libc::kill(child.id() as i32, libc::SIGSTOP) } == 0;
+                }
+            }
+            self.levels.fill(0.0);
+        } else {
+            if self.cava_suspended {
+                if let Some(rx) = self.bars_rx.as_ref() {
+                    while rx.try_recv().is_ok() {}
+                }
+                if let Some(child) = self.cava.as_ref() {
+                    let _ = unsafe { libc::kill(child.id() as i32, libc::SIGCONT) };
+                }
+                self.cava_suspended = false;
+                self.levels.fill(0.0);
+            } else if self.bars_rx.is_none() {
+                self.restart_cava();
+            }
         }
     }
 
@@ -1429,6 +1532,7 @@ impl App {
 
     fn restart_cava(&mut self) {
         self.last_cava_retry = Instant::now();
+        self.cava_suspended = false;
         if find_cava_binary().is_none() {
             return;
         }
@@ -1510,7 +1614,13 @@ impl App {
             if !surface.configured {
                 continue;
             }
-            if !redraw_due(surface.kind, surface.paused, surface.needs_redraw, surface.last_drawn.elapsed(), audio_active) {
+            if !redraw_due(
+                surface.kind,
+                surface.paused,
+                surface.needs_redraw,
+                surface.last_drawn.elapsed(),
+                audio_active,
+            ) {
                 continue;
             }
             let previous_cursor = surface.cursor;
@@ -1518,7 +1628,9 @@ impl App {
                 let target = if surface.paused {
                     surface.cursor
                 } else {
-                    cursor.map(|tracker| tracker.position(&surface.output_name)).unwrap_or([0.0; 2])
+                    cursor
+                        .map(|tracker| tracker.position(&surface.output_name))
+                        .unwrap_or([0.0; 2])
                 };
                 let moved = smooth_active_cursor(
                     &mut surface.cursor,
@@ -1531,7 +1643,13 @@ impl App {
                     continue;
                 }
             }
-            if draw_surface(gpu, surface, levels, elapsed) {
+            let empty = [0.0f32; 64];
+            let visible_levels = if surface.kind == Kind::Spectrum && surface.paused {
+                &empty[..]
+            } else {
+                levels
+            };
+            if draw_surface(gpu, surface, visible_levels, elapsed) {
                 surface.needs_redraw = false;
                 surface.last_drawn = Instant::now();
             } else {
@@ -1545,15 +1663,23 @@ fn frame_interval(active_parallax: bool, has_spectrum: bool, audio_active: bool)
     Duration::from_millis(if active_parallax || (has_spectrum && audio_active) {
         16
     } else if has_spectrum {
-        50
+        1000
     } else {
         1000
     })
 }
 
-fn redraw_due(kind: Kind, paused: bool, dirty: bool, since_draw: Duration, audio_active: bool) -> bool {
-    dirty || (!(kind == Kind::Parallax && paused)
-        && since_draw >= frame_interval(kind == Kind::Parallax, kind == Kind::Spectrum, audio_active))
+fn redraw_due(
+    kind: Kind,
+    paused: bool,
+    dirty: bool,
+    since_draw: Duration,
+    audio_active: bool,
+) -> bool {
+    dirty
+        || (!paused
+            && since_draw
+                >= frame_interval(kind == Kind::Parallax, kind == Kind::Spectrum, audio_active))
 }
 
 fn smooth_active_cursor(
@@ -1566,7 +1692,11 @@ fn smooth_active_cursor(
     if paused {
         return false;
     }
-    let moved = smooth_cursor(current, target, now.duration_since(*last_update).as_secs_f32());
+    let moved = smooth_cursor(
+        current,
+        target,
+        now.duration_since(*last_update).as_secs_f32(),
+    );
     *last_update = now;
     moved
 }
@@ -1660,7 +1790,12 @@ fn draw_surface(gpu: &Gpu, surface: &mut EffectSurface, levels: &[f32], elapsed:
                         0.0
                     },
                 ],
-                shape: [surface.bar_half_width, surface.glow, surface.flip, surface.style],
+                shape: [
+                    surface.bar_half_width,
+                    surface.glow,
+                    surface.flip,
+                    surface.style,
+                ],
                 extra: [
                     surface.size.0 as f32 / surface.size.1.max(1) as f32,
                     0.0,
@@ -1862,14 +1997,8 @@ fn pactl_first_monitor_source() -> Option<String> {
 
 fn spawn_cava(
     bars: u32,
-) -> Result<
-    (
-        Option<Receiver<Vec<f32>>>,
-        Option<Child>,
-        Option<PathBuf>,
-    ),
-    Box<dyn std::error::Error>,
-> {
+) -> Result<(Option<Receiver<Vec<f32>>>, Option<Child>, Option<PathBuf>), Box<dyn std::error::Error>>
+{
     let path = std::env::temp_dir().join(format!("aura-cava-{}.conf", std::process::id()));
     let source = default_sink_monitor().unwrap_or_else(|| "auto".to_string());
     let conf = format!(
@@ -1881,11 +2010,7 @@ fn spawn_cava(
 
     let mut log = open_log("cava.log");
     if let Some(log) = log.as_mut() {
-        let _ = writeln!(
-            log,
-            "starting {} with source={source}",
-            binary.display()
-        );
+        let _ = writeln!(log, "starting {} with source={source}", binary.display());
     }
 
     let mut child = Command::new(&binary)
@@ -1906,7 +2031,7 @@ fn spawn_cava(
         })?;
 
     let stdout = child.stdout.take().ok_or("cava stdout unavailable")?;
-    let (tx, rx) = std::sync::mpsc::channel();
+    let (tx, rx) = std::sync::mpsc::sync_channel(2);
     std::thread::spawn(move || {
         let reader = BufReader::new(stdout);
         for line in reader.lines() {
@@ -1920,8 +2045,11 @@ fn spawn_cava(
                 .filter_map(|part| part.trim().parse::<f32>().ok())
                 .map(|value| (value / 1000.0).clamp(0.0, 1.0))
                 .collect();
-            if !values.is_empty() && tx.send(values).is_err() {
-                break;
+            if !values.is_empty() {
+                match tx.try_send(values) {
+                    Ok(()) | Err(std::sync::mpsc::TrySendError::Full(_)) => {}
+                    Err(std::sync::mpsc::TrySendError::Disconnected(_)) => break,
+                }
             }
         }
     });
@@ -1945,7 +2073,17 @@ impl OutputHandler for App {
         &mut self.output_state
     }
     fn new_output(&mut self, _: &Connection, _: &QueueHandle<Self>, _: wl_output::WlOutput) {}
-    fn update_output(&mut self, _: &Connection, _: &QueueHandle<Self>, _: wl_output::WlOutput) {}
+    fn update_output(&mut self, _: &Connection, _: &QueueHandle<Self>, output: wl_output::WlOutput) {
+        let Some(info) = self.output_state.info(&output) else { return };
+        let Some(name) = info.name else { return };
+        let Some((_, height)) = info.logical_size else { return };
+        for surface in self.surfaces.iter_mut().filter(|s| s.output_name == name && s.kind == Kind::Spectrum) {
+            let new_height = ((height as f32 * surface.height_pct as f32 / 100.0)
+                .clamp(40.0, height.max(40) as f32)) as u32;
+            surface.layer.set_size(0, new_height);
+            surface.layer.commit();
+        }
+    }
     fn output_destroyed(&mut self, _: &Connection, _: &QueueHandle<Self>, _: wl_output::WlOutput) {}
 }
 
@@ -2012,9 +2150,15 @@ impl CompositorHandler for App {
         &mut self,
         _: &Connection,
         _: &QueueHandle<Self>,
-        _: &wl_surface::WlSurface,
-        _: i32,
+        wl_surface: &wl_surface::WlSurface,
+        scale: i32,
     ) {
+        let gpu = self.gpu.as_ref();
+        for surface in self.surfaces.iter_mut().filter(|s| s.layer.wl_surface().id() == wl_surface.id()) {
+            surface.scale = scale.max(1) as u32;
+            let _ = surface.layer.set_buffer_scale(surface.scale);
+            if let Some(gpu) = gpu { surface.configure(gpu); }
+        }
     }
     fn transform_changed(
         &mut self,

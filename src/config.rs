@@ -108,7 +108,6 @@ impl AutoPauseMode {
             Self::AnyWindow => Some("ACTIVE"),
         }
     }
-
 }
 
 /// How the spectrum is drawn.
@@ -139,6 +138,7 @@ pub enum SpectrumColorMode {
     #[default]
     Auto,
     Manual,
+    Desktop,
 }
 
 /// Parses `#RRGGBB` or `RRGGBB` into an RGB triple.
@@ -200,7 +200,7 @@ pub struct Config {
     pub theme_mode: ThemeMode,
     pub rotation: bool,
     pub interval: u64, // In minutes
-    pub order: String,  // "random" | "sequential"
+    pub order: String, // "random" | "sequential"
     pub seq_index: usize,
     pub mute: bool,
     #[serde(default)]
@@ -282,6 +282,10 @@ pub struct Config {
     pub spectrum_bar_width_pct: u32,
     #[serde(default = "default_true")]
     pub spectrum_glow: bool,
+    #[serde(default = "default_true")]
+    pub spectrum_auto_pause: bool,
+    #[serde(default)]
+    pub spectrum_idle_animation: bool,
 }
 
 fn default_window_width() -> f32 {
@@ -434,7 +438,10 @@ fn resolve_xdg_user_dir(name: &str) -> Option<PathBuf> {
         }
     }
 
-    if let Ok(output) = std::process::Command::new("xdg-user-dir").arg(name).output() {
+    if let Ok(output) = std::process::Command::new("xdg-user-dir")
+        .arg(name)
+        .output()
+    {
         if output.status.success() {
             let path_str = String::from_utf8_lossy(&output.stdout).trim().to_string();
             if !path_str.is_empty() {
@@ -453,7 +460,9 @@ pub fn default_library_dirs() -> Vec<String> {
     let home = std::env::var("HOME").unwrap_or_else(|_| "/tmp".into());
 
     // 1. Online downloaded wallpapers dir (always first)
-    let online_dir = crate::online::wallpapers_online_dir().to_string_lossy().to_string();
+    let online_dir = crate::online::wallpapers_online_dir()
+        .to_string_lossy()
+        .to_string();
     dirs.push(online_dir);
 
     // 2. Specific wallpaper subdirectories only (never general Downloads or root Videos/Pictures)
@@ -462,7 +471,9 @@ pub fn default_library_dirs() -> Vec<String> {
             let wall_sub = p.join(sub);
             if wall_sub.exists() {
                 let s = wall_sub.to_string_lossy().to_string();
-                if !dirs.contains(&s) { dirs.push(s); }
+                if !dirs.contains(&s) {
+                    dirs.push(s);
+                }
             }
         }
     }
@@ -471,7 +482,9 @@ pub fn default_library_dirs() -> Vec<String> {
             let wall_sub = v.join(sub);
             if wall_sub.exists() {
                 let s = wall_sub.to_string_lossy().to_string();
-                if !dirs.contains(&s) { dirs.push(s); }
+                if !dirs.contains(&s) {
+                    dirs.push(s);
+                }
             }
         }
     }
@@ -562,6 +575,8 @@ impl Default for Config {
             spectrum_style: SpectrumStyle::Bars,
             spectrum_bar_width_pct: default_spectrum_bar_width(),
             spectrum_glow: true,
+            spectrum_auto_pause: true,
+            spectrum_idle_animation: false,
         }
     }
 }
@@ -614,7 +629,11 @@ impl Config {
                 Some((cfg, value))
             }
             Err(e) => {
-                eprintln!("[Aura Config] No se pudo interpretar {}: {}", path.display(), e);
+                eprintln!(
+                    "[Aura Config] No se pudo interpretar {}: {}",
+                    path.display(),
+                    e
+                );
                 None
             }
         }
@@ -671,7 +690,9 @@ impl Config {
             }
         }
 
-        let online_dir = crate::online::wallpapers_online_dir().to_string_lossy().to_string();
+        let online_dir = crate::online::wallpapers_online_dir()
+            .to_string_lossy()
+            .to_string();
         if !cfg.dirs.contains(&online_dir) {
             cfg.dirs.insert(0, online_dir);
             changed = true;
@@ -684,8 +705,7 @@ impl Config {
                 .file_name()
                 .and_then(|n| n.to_str())
                 .map(|name| {
-                    name.eq_ignore_ascii_case("downloads")
-                        || name.eq_ignore_ascii_case("descargas")
+                    name.eq_ignore_ascii_case("downloads") || name.eq_ignore_ascii_case("descargas")
                 })
                 .unwrap_or(false);
             !is_downloads
@@ -896,7 +916,11 @@ mod tests {
         assert_eq!(cfg.gpu_preference, "auto");
         assert_eq!(cfg.output, "*");
         assert!(!cfg.dirs.is_empty());
-        assert!(!cfg.dirs.iter().any(|d| d.to_lowercase().ends_with("downloads") || d.to_lowercase().ends_with("descargas")));
+        assert!(!cfg
+            .dirs
+            .iter()
+            .any(|d| d.to_lowercase().ends_with("downloads")
+                || d.to_lowercase().ends_with("descargas")));
         assert!(!cfg.autostart);
         assert!(!cfg.rotation_only_favorites);
         assert_eq!(cfg.rotation_media_filter, RotationMediaFilter::All);
@@ -981,7 +1005,8 @@ mod tests {
     #[test]
     fn test_config_serialization_roundtrip() {
         let mut cfg = Config::default();
-        cfg.wallpapers.insert("DP-1".into(), "/path/to/vid.mp4".into());
+        cfg.wallpapers
+            .insert("DP-1".into(), "/path/to/vid.mp4".into());
         cfg.scaling.insert("DP-1".into(), "fill".into());
         cfg.current = Some("/path/to/vid.mp4".into());
         cfg.language = "en".into();
@@ -993,11 +1018,17 @@ mod tests {
         let deserialized: Config = serde_json::from_str(&json).expect("deserialize config");
 
         assert_eq!(deserialized.current, Some("/path/to/vid.mp4".into()));
-        assert_eq!(deserialized.wallpapers.get("DP-1").unwrap(), "/path/to/vid.mp4");
+        assert_eq!(
+            deserialized.wallpapers.get("DP-1").unwrap(),
+            "/path/to/vid.mp4"
+        );
         assert_eq!(deserialized.scaling.get("DP-1").unwrap(), "fill");
         assert_eq!(deserialized.language, "en");
         assert!(deserialized.rotation_only_favorites);
-        assert_eq!(deserialized.rotation_media_filter, RotationMediaFilter::Live);
+        assert_eq!(
+            deserialized.rotation_media_filter,
+            RotationMediaFilter::Live
+        );
         assert_eq!(deserialized.backend, BackendPreference::Kde);
     }
 
@@ -1057,7 +1088,12 @@ mod tests {
 
     #[test]
     fn test_theme_mode_serialization() {
-        for mode in [ThemeMode::Auto, ThemeMode::Dark, ThemeMode::Light, ThemeMode::Manual] {
+        for mode in [
+            ThemeMode::Auto,
+            ThemeMode::Dark,
+            ThemeMode::Light,
+            ThemeMode::Manual,
+        ] {
             let mut cfg = Config::default();
             cfg.theme_mode = mode;
             let json = serde_json::to_string(&cfg).expect("serialize");
@@ -1115,8 +1151,12 @@ mod tests {
         cfg.switcher_style = SwitcherStyle::Honeycomb;
         let json_honeycomb = serde_json::to_string(&cfg).expect("serialize honeycomb");
         assert!(json_honeycomb.contains("\"switcher_style\":\"honeycomb\""));
-        let deserialized_honeycomb: Config = serde_json::from_str(&json_honeycomb).expect("deserialize honeycomb");
-        assert_eq!(deserialized_honeycomb.switcher_style, SwitcherStyle::Honeycomb);
+        let deserialized_honeycomb: Config =
+            serde_json::from_str(&json_honeycomb).expect("deserialize honeycomb");
+        assert_eq!(
+            deserialized_honeycomb.switcher_style,
+            SwitcherStyle::Honeycomb
+        );
     }
 
     #[test]
@@ -1241,16 +1281,28 @@ mod tests {
         let path = Path::new("/tmp/aura-issue-30-test.mp4");
 
         cfg.register_custom_video(path);
-        assert!(cfg.custom_videos.iter().any(|entry| entry == "/tmp/aura-issue-30-test.mp4"));
+        assert!(cfg
+            .custom_videos
+            .iter()
+            .any(|entry| entry == "/tmp/aura-issue-30-test.mp4"));
         assert!(cfg.added_at.contains_key("/tmp/aura-issue-30-test.mp4"));
 
         cfg.hide_from_library(path);
-        assert!(cfg.hidden.iter().any(|entry| entry == "/tmp/aura-issue-30-test.mp4"));
-        assert!(!cfg.custom_videos.iter().any(|entry| entry == "/tmp/aura-issue-30-test.mp4"));
+        assert!(cfg
+            .hidden
+            .iter()
+            .any(|entry| entry == "/tmp/aura-issue-30-test.mp4"));
+        assert!(!cfg
+            .custom_videos
+            .iter()
+            .any(|entry| entry == "/tmp/aura-issue-30-test.mp4"));
         assert!(!cfg.added_at.contains_key("/tmp/aura-issue-30-test.mp4"));
 
         cfg.register_custom_video(path);
-        assert!(!cfg.hidden.iter().any(|entry| entry == "/tmp/aura-issue-30-test.mp4"));
+        assert!(!cfg
+            .hidden
+            .iter()
+            .any(|entry| entry == "/tmp/aura-issue-30-test.mp4"));
 
         cfg.forget_media(path);
         assert!(cfg.custom_videos.is_empty());

@@ -24,8 +24,7 @@ fn effects_choice_chip<'a>(
     message: Message,
 ) -> Element<'a, Message> {
     let button = if active {
-        widget::button::suggested(label)
-            .leading_icon(widget::icon::from_name("emblem-ok-symbolic"))
+        widget::button::suggested(label).leading_icon(widget::icon::from_name("emblem-ok-symbolic"))
     } else {
         widget::button::standard(label)
     };
@@ -80,14 +79,7 @@ fn picker_labels(
             "Enregistrer",
             "Annuler",
         ),
-        crate::i18n::Language::En => (
-            "Recent colors",
-            "Copy",
-            "Copied",
-            "Reset",
-            "Save",
-            "Cancel",
-        ),
+        crate::i18n::Language::En => ("Recent colors", "Copy", "Copied", "Reset", "Save", "Cancel"),
     }
 }
 
@@ -197,8 +189,7 @@ impl AuraApp {
 
             if !crate::effects::renderer_supported() {
                 body = body.push(
-                    widget::text::caption(lang.settings_effects_unsupported())
-                        .width(Length::Fill),
+                    widget::text::caption(lang.settings_effects_unsupported()).width(Length::Fill),
                 );
             }
         }
@@ -221,10 +212,7 @@ impl AuraApp {
         let mut body = widget::column::with_capacity(24)
             .spacing(12)
             .width(Length::Fill)
-            .push(
-                widget::text::caption(lang.settings_effects_spectrum_desc())
-                    .width(Length::Fill),
-            );
+            .push(widget::text::caption(lang.settings_effects_spectrum_desc()).width(Length::Fill));
 
         if !self.config.spectrum_enabled {
             return self.effects_card(
@@ -233,8 +221,10 @@ impl AuraApp {
                 widget::toggler(self.config.spectrum_enabled)
                     .on_toggle(Message::ToggleSpectrum)
                     .into(),
-                body.push(widget::text::caption(lang.settings_effects_spectrum_cava_hint()))
-                    .into(),
+                body.push(widget::text::caption(
+                    lang.settings_effects_spectrum_cava_hint(),
+                ))
+                .into(),
             );
         }
 
@@ -260,7 +250,9 @@ impl AuraApp {
         );
         body = body
             .push(widget::divider::horizontal::light())
-            .push(widget::text::body(lang.settings_effects_spectrum_appearance()))
+            .push(widget::text::body(
+                lang.settings_effects_spectrum_appearance(),
+            ))
             .push(widget::text::caption(lang.settings_effects_color_mode()))
             .push(flex_row(
                 vec![
@@ -271,8 +263,17 @@ impl AuraApp {
                     ),
                     effects_choice_chip(
                         lang.settings_effects_color_manual(),
-                        !auto,
+                        self.config.spectrum_color_mode == SpectrumColorMode::Manual,
                         Message::SetSpectrumColorMode(SpectrumColorMode::Manual),
+                    ),
+                    effects_choice_chip(
+                        match lang {
+                            crate::i18n::Language::Es => "Acento del escritorio",
+                            crate::i18n::Language::En => "Desktop accent",
+                            crate::i18n::Language::Fr => "Accent du bureau",
+                        },
+                        self.config.spectrum_color_mode == SpectrumColorMode::Desktop,
+                        Message::SetSpectrumColorMode(SpectrumColorMode::Desktop),
                     ),
                 ],
                 8,
@@ -280,10 +281,9 @@ impl AuraApp {
 
         if auto {
             body = body.push(
-                widget::text::caption(lang.settings_effects_color_auto_desc())
-                    .width(Length::Fill),
+                widget::text::caption(lang.settings_effects_color_auto_desc()).width(Length::Fill),
             );
-        } else {
+        } else if self.config.spectrum_color_mode == SpectrumColorMode::Manual {
             body = body
                 .push(
                     widget::text::caption(lang.settings_effects_color_manual_desc())
@@ -294,6 +294,32 @@ impl AuraApp {
         }
 
         body = body
+            .push(
+                widget::row::with_capacity(2)
+                    .spacing(12)
+                .push(widget::text::body(match lang {
+                    crate::i18n::Language::Es => "Pausar al cubrir el escritorio",
+                    crate::i18n::Language::En => "Pause when desktop is covered",
+                    crate::i18n::Language::Fr => "Pause quand le bureau est couvert",
+                }).width(Length::Fill))
+                    .push(
+                        widget::toggler(self.config.spectrum_auto_pause)
+                            .on_toggle(Message::ToggleSpectrumAutoPause),
+                    ),
+            )
+            .push(
+                widget::row::with_capacity(2)
+                    .spacing(12)
+                .push(widget::text::body(match lang {
+                    crate::i18n::Language::Es => "Animación sin audio",
+                    crate::i18n::Language::En => "Animate without audio",
+                    crate::i18n::Language::Fr => "Animer sans audio",
+                }).width(Length::Fill))
+                    .push(
+                        widget::toggler(self.config.spectrum_idle_animation)
+                            .on_toggle(Message::ToggleSpectrumIdleAnimation),
+                    ),
+            )
             .push(widget::text::caption(format!(
                 "{}: {}%",
                 lang.settings_effects_opacity(),
@@ -324,7 +350,9 @@ impl AuraApp {
                     ),
             )
             .push(widget::divider::horizontal::light())
-            .push(widget::text::body(lang.settings_effects_spectrum_geometry()))
+            .push(widget::text::body(
+                lang.settings_effects_spectrum_geometry(),
+            ))
             .push(widget::text::caption(lang.settings_effects_position()))
             .push(flex_row(
                 vec![
@@ -420,8 +448,7 @@ impl AuraApp {
         }
 
         body = body.push(
-            widget::text::caption(lang.settings_effects_spectrum_cava_hint())
-                .width(Length::Fill),
+            widget::text::caption(lang.settings_effects_spectrum_cava_hint()).width(Length::Fill),
         );
 
         self.effects_card(
@@ -500,10 +527,7 @@ impl AuraApp {
         let mut body = widget::column::with_capacity(12)
             .spacing(12)
             .width(Length::Fill)
-            .push(
-                widget::text::caption(lang.settings_effects_parallax_desc())
-                    .width(Length::Fill),
-            );
+            .push(widget::text::caption(lang.settings_effects_parallax_desc()).width(Length::Fill));
 
         if self.config.parallax_enabled {
             let strength_percent =
@@ -537,12 +561,12 @@ impl AuraApp {
                     lang.settings_effects_strength(),
                     strength_percent
                 )))
-                .push(widget::slider(
-                    10u32..=100u32,
-                    strength_percent,
-                    |value| Message::SetParallaxStrength(value as f32 / 100.0),
+                .push(widget::slider(10u32..=100u32, strength_percent, |value| {
+                    Message::SetParallaxStrength(value as f32 / 100.0)
+                }))
+                .push(widget::text::caption(
+                    lang.settings_effects_parallax_presets(),
                 ))
-                .push(widget::text::caption(lang.settings_effects_parallax_presets()))
                 .push(flex_row(presets, 8))
                 .push(widget::divider::horizontal::light())
                 .push(
@@ -567,8 +591,10 @@ impl AuraApp {
                         .align_y(Alignment::Center)
                         .push(widget::icon::from_name("dialog-warning-symbolic").size(16))
                         .push(
-                            widget::text::caption(lang.settings_effects_parallax_pause_unavailable())
-                                .width(Length::Fill),
+                            widget::text::caption(
+                                lang.settings_effects_parallax_pause_unavailable(),
+                            )
+                            .width(Length::Fill),
                         ),
                 );
             }
@@ -586,7 +612,9 @@ impl AuraApp {
             let mut statuses = widget::column::with_capacity(self.outputs.len() + 1)
                 .spacing(6)
                 .width(Length::Fill)
-                .push(widget::text::body(lang.settings_effects_depth_status_label()));
+                .push(widget::text::body(
+                    lang.settings_effects_depth_status_label(),
+                ));
             for output in &self.outputs {
                 let status = self.parallax_status_for(&output.name);
                 statuses = statuses.push(
@@ -638,8 +666,7 @@ impl AuraApp {
             body = body
                 .push(widget::text::body(lang.settings_effects_model_title()))
                 .push(
-                    widget::text::caption(lang.settings_effects_model_desc())
-                        .width(Length::Fill),
+                    widget::text::caption(lang.settings_effects_model_desc()).width(Length::Fill),
                 );
         }
 
