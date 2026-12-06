@@ -175,6 +175,17 @@ pub fn app_theme_with_accent_mode(accent: RgbColor, dark: Option<bool>) -> cosmi
                 ThemeBuilder::light()
             }
         });
+    // A partial builder can contain a palette from the opposite appearance.
+    // Its palette determines the generated theme's mode, even when the active
+    // theme or the caller explicitly requested light or dark.
+    let requested_dark = dark.unwrap_or(base_theme.is_dark);
+    if builder.palette.is_dark() != requested_dark {
+        builder.palette = if requested_dark {
+            ThemeBuilder::dark().palette
+        } else {
+            ThemeBuilder::light().palette
+        };
+    }
 
     // The builder config can lag behind the active theme (COSMIC keeps the
     // generated theme and its builder in separate config trees). Mirror the
