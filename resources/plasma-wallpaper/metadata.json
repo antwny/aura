@@ -1,0 +1,13 @@
+{
+  "KPackageStructure": "Plasma/Wallpaper",
+  "KPlugin": {
+    "Id": "io.github.antwny.aura.wallpaper",
+    "Name": "Aura Live Wallpaper",
+    "Description": "Video wallpaper controlled by Aura",
+    "Version": "1.0.0",
+    "License": "GPL-3.0-or-later",
+    "Icon": "preferences-desktop-wallpaper"
+  },
+  "X-KDE-ParentApp": "org.kde.plasmashell",
+  "X-Plasma-API-Minimum-Version": "6.0"
+}

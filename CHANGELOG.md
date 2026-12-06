@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.15.0] - 2026-12-05
+
+### Added
+- Componente de fondos animados propio para KDE Plasma 6, instalado desde Aura y reproducido con Qt Multimedia del sistema.
+- Comando `aura uninstall` para quitar la instalación de usuario o sistema; `--purge` elimina también ajustes y caché si se solicita.
+
+### Changed
+- KDE Plasma puede pausar y reanudar los fondos por pantalla cuando una ventana cubre el escritorio o el usuario cambia el estado de reproducción.
+- El estado y los avisos de KDE distinguen el motor de Plasma de `mpvpaper`.
+- La documentación de KDE y desinstalación refleja el nuevo componente integrado.
+
+### Packaging
+- El archivo Linux incluye `mpvpaper` 1.9 precompilado y una suma SHA-256.
+
 ## [1.14.0] - 2026-12-03
 
 ### Added

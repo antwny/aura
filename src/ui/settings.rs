@@ -339,7 +339,11 @@ impl AuraApp {
                     widget::text::body(self.language.settings_kde_plugin_missing())
                         .width(Length::Fill)
                         .into(),
-                    widget::button::suggested(self.language.settings_kde_plugin_install_btn())
+                    widget::button::suggested(if self.kde_plugin_installing {
+                        self.language.settings_kde_plugin_installing()
+                    } else {
+                        self.language.settings_kde_plugin_install_btn()
+                    })
                         .leading_icon(widget::icon::from_name("software-update-available-symbolic"))
                         .on_press(Message::OpenKdePluginPage)
                         .into(),

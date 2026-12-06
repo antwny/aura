@@ -211,9 +211,9 @@ pub fn backend_diagnostic(preference: BackendPreference) -> Option<String> {
             if !crate::engine::kde::dbus_available() {
                 Some("qdbus missing: install Qt D-Bus tools to apply wallpapers".to_string())
             } else if crate::engine::kde::plugin_installed() {
-                Some("Smart Video Wallpaper Reborn detected".to_string())
+                Some("Aura Plasma video component ready".to_string())
             } else {
-                Some("plugin missing: videos fall back to their poster image".to_string())
+                Some("Aura Plasma video component installs when a video is applied".to_string())
             }
         }
         Backend::Gnome => {

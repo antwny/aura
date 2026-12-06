@@ -11,7 +11,7 @@ pub fn is_pure_cli(args: &[String]) -> bool {
     }
     matches!(
         args[1].as_str(),
-        "status" | "help" | "--help" | "-h" | "version" | "--version" | "-v" | "-V" | "check-update" | "update" | "mode" | "theme-mode"
+        "status" | "help" | "--help" | "-h" | "version" | "--version" | "-v" | "-V" | "check-update" | "update" | "mode" | "theme-mode" | "uninstall"
     )
 }
 
@@ -28,13 +28,19 @@ pub fn handle_pure_cli(args: &[String]) {
         "check-update" => cmd_check_update(),
         "update" => cmd_update(),
         "mode" | "theme-mode" => cmd_theme_mode(args),
+        "uninstall" => {
+            let code = crate::uninstall::run(&args[2..], cli_language());
+            if code != 0 {
+                std::process::exit(code);
+            }
+        }
         _ => {}
     }
 }
 
 /// Language used by the terminal, matching the saved GUI language. Kept in one
 /// place so `aura status`, `--help` and errors never disagree with Settings.
-fn cli_language() -> crate::i18n::Language {
+pub(crate) fn cli_language() -> crate::i18n::Language {
     if let Ok(value) = std::env::var("AURA_LANG") {
         if let Some(language) = crate::i18n::parse_language(&value) {
             return language;
@@ -366,6 +372,9 @@ fn cmd_status() {
     }
 
     // Runtime engine health check
+    if backend == crate::engine::Backend::Kde {
+        println!("{}{}", label(l.engine), l.engine_kde);
+    } else {
     let health = crate::engine::mpvpaper::check_engine_health();
     match &health {
         crate::engine::mpvpaper::EngineHealth::Ready => {
@@ -390,8 +399,12 @@ fn cmd_status() {
             );
         }
     }
+    }
 
     // Check actual running processes
+    if backend == crate::engine::Backend::Kde {
+        println!("{}{}", label(l.run_state), l.plasma_managed);
+    } else {
     let pids = crate::engine::mpvpaper::find_mpvpaper_pids();
     if !pids.is_empty() {
         let paused_count = pids
@@ -416,6 +429,7 @@ fn cmd_status() {
         }
     } else {
         println!("{}{}", label(l.run_state), l.stopped);
+    }
     }
 
     if let Some(curr) = &config.current {
@@ -695,6 +709,7 @@ mod tests {
         assert_eq!(is_pure_cli(&["aura".into(), "theme-mode".into()]), true);
         assert_eq!(is_pure_cli(&["aura".into(), "check-update".into()]), true);
         assert_eq!(is_pure_cli(&["aura".into(), "update".into()]), true);
+        assert_eq!(is_pure_cli(&["aura".into(), "uninstall".into()]), true);
     }
 
     #[test]

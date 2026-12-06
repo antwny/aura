@@ -92,7 +92,7 @@ Three switcher layouts, one quick way to find your next wallpaper.
 | GNOME (Wayland) | ✓ | ✓* | Experimental |
 | KDE Plasma | ✓ | ✓* | Experimental |
 
-\* GNOME video playback requires [Hanabi](https://github.com/jeffshee/gnome-ext-hanabi). KDE Plasma video playback requires [Smart Video Wallpaper Reborn](https://github.com/luisbocanegra/plasma-smart-video-wallpaper-reborn); otherwise Aura displays a still poster.
+\* GNOME video playback requires [Hanabi](https://github.com/jeffshee/gnome-ext-hanabi). On KDE Plasma 6, Aura installs its bundled wallpaper component for your user account and plays videos with the system Qt Multimedia backend. Install your distribution's Qt Multimedia and FFmpeg backend packages if video decoding is unavailable.
 
 Aura automatically detects your desktop. Other compatible Wayland layer-shell compositors may use the mpvpaper backend. You can override the backend in Settings or select Static if you do not want video playback. Available controls vary by backend.
 
@@ -129,13 +129,13 @@ Review [install.sh](install.sh) before executing a remote script.
 Download the Linux archive and its `.sha256` file from [Releases](https://github.com/antwny/aura/releases/latest). Compare the archive hash with the expected hash in the `.sha256` file before extracting.
 
 ```bash
-sha256sum aura-v1.14.0-x86_64-linux.tar.gz
-tar -xzf aura-v1.14.0-x86_64-linux.tar.gz
-cd aura-v1.14.0-x86_64-linux
+sha256sum aura-v1.15.0-x86_64-linux.tar.gz
+tar -xzf aura-v1.15.0-x86_64-linux.tar.gz
+cd aura-v1.15.0-x86_64-linux
 ./install.sh --user
 ```
 
-Replace `1.14.0` with your downloaded version. Use `./install.sh --system` for a system-wide installation.
+Replace `1.15.0` with your downloaded version. Use `./install.sh --system` for a system-wide installation.
 
 </details>
 
@@ -171,6 +171,7 @@ Launch Aura with `aura` or from your application menu. Add a folder or file in L
 | `aura stop` | Stop playback |
 | `aura status` | Show current status |
 | `aura check-update` / `aura update` | Check for or install an update |
+| `aura uninstall` | Remove Aura (`--purge` also deletes settings and cache) |
 | `aura --help` | List available commands |
 
 Aura does not create global keyboard shortcuts. Bind commands in your desktop's shortcut settings.

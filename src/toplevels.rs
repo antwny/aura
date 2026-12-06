@@ -73,6 +73,14 @@ impl OcclusionSnapshot {
             && (self.maximized.contains(output) || self.coverage_for(output) >= 0.88)
     }
 
+    /// On Plasma a large floating window can cover more than 88% of a screen
+    /// while leaving a visible strip of wallpaper. Keep parallax active until
+    /// KWin reports maximization or the desktop is effectively fully covered.
+    pub fn should_pause_parallax_kde(&self, output: &str) -> bool {
+        self.available
+            && (self.maximized.contains(output) || self.coverage_for(output) >= 0.995)
+    }
+
     /// Whether this output should pause under `mode`.
     ///
     /// `Maximized` uses the compositor-reported state instead of raw coverage:
@@ -161,12 +169,13 @@ pub fn snapshot() -> Option<OcclusionSnapshot> {
 /// thread publishes `available: false` and exits.
 pub fn start() {
     STARTED.get_or_init(|| {
+        let kde = DesktopEnvironment::detect() == DesktopEnvironment::Kde;
         let niri = DesktopEnvironment::detect() == DesktopEnvironment::Niri
             || std::env::var_os("NIRI_SOCKET").is_some();
         thread::Builder::new()
             .name("aura-toplevels".into())
             .spawn(move || loop {
-                if !(if niri { run_niri_watcher() } else { run_watcher() }) {
+                if !(if kde { run_kde_watcher() } else if niri { run_niri_watcher() } else { run_watcher() }) {
                     break;
                 }
                 // A protocol or compositor error must not leave auto-pause
@@ -179,6 +188,87 @@ pub fn start() {
             })
             .ok();
     });
+}
+
+struct KdeOcclusion;
+
+#[derive(serde::Deserialize)]
+struct KdeWindowState {
+    maximized: HashSet<String>,
+    coverage: HashMap<String, f32>,
+}
+
+#[zbus::interface(name = "io.github.antwny.aura.Occlusion")]
+impl KdeOcclusion {
+    fn publish(&self, state: &str) {
+        if let Ok(state) = serde_json::from_str::<KdeWindowState>(state) {
+            let coverage = state.coverage.into_iter()
+                .filter(|(name, value)| !name.is_empty() && value.is_finite())
+                .map(|(name, value)| (name, value.clamp(0.0, 1.0)))
+                .collect();
+            publish(OcclusionSnapshot {
+                available: true,
+                coverage,
+                maximized: state.maximized,
+                revision: 0,
+            });
+        }
+    }
+}
+
+fn run_kde_watcher() -> bool {
+    let _heartbeat = heartbeat_start();
+    if std::process::Command::new("qdbus6").arg("--version")
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status().is_err()
+    {
+        publish(OcclusionSnapshot::default());
+        return false;
+    }
+    let runtime = match tokio::runtime::Builder::new_current_thread().enable_all().build() {
+        Ok(runtime) => runtime,
+        Err(_) => return true,
+    };
+    runtime.block_on(async {
+        let connection = match zbus::connection::Builder::session()
+            .and_then(|builder| builder.name("io.github.antwny.aura.Occlusion"))
+            .and_then(|builder| builder.serve_at("/Occlusion", KdeOcclusion)) {
+            Ok(builder) => match builder.build().await { Ok(connection) => connection, Err(_) => return true },
+            Err(_) => return true,
+        };
+        let dir = match tempfile::tempdir() { Ok(dir) => dir, Err(_) => return true };
+        let script = dir.path().join("kwin-occlusion.js");
+        if std::fs::write(&script, include_str!("../resources/kwin-occlusion.js")).is_err() {
+            return true;
+        }
+        let plugin = "aura-occlusion";
+        let _ = std::process::Command::new("qdbus6")
+            .args(["org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting.unloadScript", plugin])
+            .output();
+        let loaded = std::process::Command::new("qdbus6")
+            .args(["org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting.loadScript"])
+            .arg(&script).arg(plugin).output();
+        if !loaded.is_ok_and(|output| output.status.success()) { return true; }
+        let started = std::process::Command::new("qdbus6")
+            .args(["org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting.start"])
+            .output();
+        if !started.is_ok_and(|output| output.status.success()) { return true; }
+        // Keep the session bus service and the script's source alive. Reload
+        // after a KWin restart so window coverage never stays stale.
+        let _connection = connection;
+        loop {
+            tokio::time::sleep(Duration::from_secs(5)).await;
+            let loaded = std::process::Command::new("qdbus6")
+                .args(["org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting.isScriptLoaded", plugin])
+                .output();
+            if !loaded.is_ok_and(|output| output.status.success()
+                && String::from_utf8_lossy(&output.stdout).trim() == "true") {
+                publish(OcclusionSnapshot::default());
+                return true;
+            }
+        }
+    })
 }
 
 /// Returns `true` when the connection should be retried.
@@ -1243,6 +1333,21 @@ mod tests {
         assert!(snapshot.should_pause_parallax("eDP-1"));
         snapshot.available = false;
         assert!(!snapshot.should_pause_parallax("eDP-1"));
+    }
+
+    #[test]
+    fn kde_parallax_resumes_when_wallpaper_is_visible() {
+        let mut snapshot = OcclusionSnapshot {
+            available: true,
+            ..OcclusionSnapshot::default()
+        };
+        snapshot.coverage.insert("eDP-1".into(), 0.93);
+        assert!(!snapshot.should_pause_parallax_kde("eDP-1"));
+        snapshot.coverage.insert("eDP-1".into(), 1.0);
+        assert!(snapshot.should_pause_parallax_kde("eDP-1"));
+        snapshot.coverage.insert("eDP-1".into(), 0.93);
+        snapshot.maximized.insert("eDP-1".into());
+        assert!(snapshot.should_pause_parallax_kde("eDP-1"));
     }
 
     #[test]

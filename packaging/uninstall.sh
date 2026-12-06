@@ -65,6 +65,10 @@ remove_from_prefix() {
     fi
 }
 
+if [ -f "${HOME}/.local/share/plasma/wallpapers/io.github.antwny.aura.wallpaper/metadata.json" ]; then
+    rm -rf "${HOME}/.local/share/plasma/wallpapers/io.github.antwny.aura.wallpaper"
+fi
+
 if [ "$MODE" = "system" ]; then
     remove_from_prefix "/usr/local"
 elif [ "$MODE" = "user" ]; then

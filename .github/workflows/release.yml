@@ -4,10 +4,6 @@ on:
   push:
     tags:
       - 'v*'
-    branches:
-      - main
-    paths:
-      - Cargo.toml
 
 permissions:
   contents: write
@@ -58,22 +54,13 @@ jobs:
         id: get_version
         run: |
           CARGO_VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
-          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
-            VERSION=${GITHUB_REF#refs/tags/v}
-            if [ "$VERSION" != "$CARGO_VERSION" ]; then
-              echo "Tag v$VERSION does not match Cargo.toml version $CARGO_VERSION" >&2
-              exit 1
-            fi
-            echo "PUBLISH=true" >> "$GITHUB_OUTPUT"
-          else
-            VERSION=$CARGO_VERSION
-            if git ls-remote --exit-code --tags origin "refs/tags/v${VERSION}" >/dev/null; then
-              echo "PUBLISH=false" >> "$GITHUB_OUTPUT"
-            else
-              echo "PUBLISH=true" >> "$GITHUB_OUTPUT"
-            fi
+          VERSION=${GITHUB_REF#refs/tags/v}
+          if [ "$VERSION" != "$CARGO_VERSION" ]; then
+            echo "Tag v$VERSION does not match Cargo.toml version $CARGO_VERSION" >&2
+            exit 1
           fi
           echo "VERSION=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "PUBLISH=true" >> "$GITHUB_OUTPUT"
 
       - name: Validate Desktop Entry & AppStream Metadata
         if: steps.get_version.outputs.PUBLISH == 'true'
@@ -83,7 +70,7 @@ jobs:
 
       - name: Build Release Binary
         if: steps.get_version.outputs.PUBLISH == 'true'
-        run: cargo build --release
+        run: cargo build --release --locked
 
       - name: Prepare Packaging Tarball
         if: steps.get_version.outputs.PUBLISH == 'true'

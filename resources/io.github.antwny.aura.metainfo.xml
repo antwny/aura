@@ -60,6 +60,11 @@
   <url type="bugtracker">https://github.com/antwny/aura/issues</url>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="1.15.0" date="2026-12-05">
+      <description>
+        <p>Adds Aura's own KDE Plasma 6 video wallpaper component using system Qt Multimedia, per-display pause controls, and the aura uninstall command. The Linux archive includes precompiled mpvpaper 1.9 and a SHA-256 checksum.</p>
+      </description>
+    </release>
     <release version="1.14.0" date="2026-12-03">
       <description>
         <p>Improves wallpaper integration and catalog responsiveness on Niri and Dux. Makes in-app restart wait for the previous Aura instance to exit and launch the exact updated executable across desktop environments. The Linux archive includes precompiled mpvpaper 1.9.</p>
@@ -134,7 +139,7 @@
       <description>
         <p>Aura 1.9.0 adds a native KDE Plasma backend, sharper HUD assets, and rotation filters:</p>
         <ul>
-          <li>KDE Plasma backend using D-Bus and Smart Video Wallpaper Reborn for per-output video, with static image fallback and no mpvpaper layer on Plasma.</li>
+          <li>KDE Plasma backend with Aura's bundled wallpaper component and system Qt Multimedia for per-output video, plus native static image support.</li>
           <li>Manual backend selector (Auto, mpvpaper, GNOME, KDE, Static) with an AURA_BACKEND override and real desktop detection.</li>
           <li>Playlist rotation filters by source (all/favorites) and media type (all/live/static), with persisted settings and matching pool counts.</li>
           <li>High-DPI HUD thumbnails with a 1280px poster cache, scale-specific Lanczos3 assets, atomic writes, and a weighted 192 MiB texture cache.</li>

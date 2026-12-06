@@ -2,9 +2,9 @@
 //!
 //! KWin deliberately keeps Plasma's desktop containment above wlr-layer-shell
 //! surfaces, so mpvpaper cannot be used as a video wallpaper on Plasma. Aura
-//! therefore talks to Plasma's own wallpaper plugin over D-Bus. Videos use the
-//! Smart Video Wallpaper Reborn plugin; static images use the stock image
-//! plugin and keep working even when the video plugin is not installed.
+//! therefore talks to Plasma's wallpaper API over D-Bus. Aura owns a small
+//! Plasma wallpaper package backed by the system Qt Multimedia decoder.
+//! Static images continue to use Plasma's stock image plugin.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -14,8 +14,8 @@ use std::time::{Duration, Instant};
 
 use crate::config::AutoPauseMode;
 
-pub const PLUGIN_ID: &str = "luisbocanegra.smart.video.wallpaper.reborn";
-pub const PLUGIN_URL: &str = "https://github.com/luisbocanegra/plasma-smart-video-wallpaper-reborn";
+pub const PLUGIN_ID: &str = "io.github.antwny.aura.wallpaper";
+const PLUGIN_VERSION: &str = "1.0.0";
 const PLASMA_SERVICE: &str = "org.kde.plasmashell";
 const PLASMA_PATH: &str = "/PlasmaShell";
 const PLASMA_INTERFACE: &str = "org.kde.PlasmaShell";
@@ -47,15 +47,67 @@ fn plugin_dirs() -> Vec<PathBuf> {
 
 pub fn plugin_installed() -> bool {
     plugin_dirs().iter().any(|dir| {
-        dir.join("metadata.json").is_file() || dir.join("contents/ui/main.qml").is_file()
+        dir.join("metadata.json").is_file() && dir.join("contents/ui/main.qml").is_file()
     })
 }
 
 pub fn plugin_install_hint() -> String {
-    format!(
-        "Smart Video Wallpaper Reborn is not installed. Install it from KDE System Settings → Wallpaper → Get New Plugins, or from {}",
-        PLUGIN_URL
-    )
+    "Aura's Plasma wallpaper component is unavailable. Install it from Aura settings.".into()
+}
+
+/// Install Aura's bundled Plasma package for this user. This never downloads
+/// code at runtime or touches a third-party/distro-managed wallpaper package.
+pub async fn install_plugin() -> Result<(), String> {
+    tokio::task::spawn_blocking(install_plugin_sync)
+        .await.map_err(|error| error.to_string())?
+}
+
+fn installed_version() -> Option<String> {
+    plugin_dirs().iter().find_map(|dir| {
+        let metadata = std::fs::read(dir.join("metadata.json")).ok()?;
+        let value: serde_json::Value = serde_json::from_slice(&metadata).ok()?;
+        value["KPlugin"]["Version"].as_str().map(str::to_owned)
+    })
+}
+
+fn bundled_plugin_is_current() -> bool {
+    plugin_dirs().iter().find(|dir| dir.join("metadata.json").is_file()).is_some_and(|dir| {
+        [
+            ("metadata.json", include_bytes!("../../resources/plasma-wallpaper/metadata.json").as_slice()),
+            ("contents/config/main.xml", include_bytes!("../../resources/plasma-wallpaper/contents/config/main.xml").as_slice()),
+            ("contents/ui/main.qml", include_bytes!("../../resources/plasma-wallpaper/contents/ui/main.qml").as_slice()),
+        ].iter().all(|(name, expected)|
+            std::fs::read(dir.join(name)).is_ok_and(|found| found == *expected))
+    })
+}
+
+fn install_plugin_sync() -> Result<(), String> {
+    if installed_version().as_deref() == Some(PLUGIN_VERSION) && bundled_plugin_is_current() {
+        return Ok(());
+    }
+    let dir = tempfile::tempdir().map_err(|error| error.to_string())?;
+    let root = dir.path();
+    let files = [
+        ("metadata.json", include_bytes!("../../resources/plasma-wallpaper/metadata.json").as_slice()),
+        ("contents/config/main.xml", include_bytes!("../../resources/plasma-wallpaper/contents/config/main.xml").as_slice()),
+        ("contents/ui/main.qml", include_bytes!("../../resources/plasma-wallpaper/contents/ui/main.qml").as_slice()),
+    ];
+    for (name, bytes) in files {
+        let path = root.join(name);
+        std::fs::create_dir_all(path.parent().ok_or("Invalid Plasma package path")?)
+            .map_err(|error| error.to_string())?;
+        std::fs::write(path, bytes).map_err(|error| error.to_string())?;
+    }
+    let output = std::process::Command::new("kpackagetool6")
+        .args(["--type", "Plasma/Wallpaper", if installed_version().is_some() { "--upgrade" } else { "--install" }])
+        .arg(root).output().map_err(|error| error.to_string())?;
+    if !output.status.success() {
+        return Err(String::from_utf8_lossy(&output.stderr).trim().to_owned());
+    }
+    if !plugin_installed() {
+        return Err("KPackage finished, but the Plasma plugin was not found".into());
+    }
+    Ok(())
 }
 
 fn file_uri(path: &Path) -> String {
@@ -218,24 +270,6 @@ pub fn evaluate_script(script: &str) -> Result<(), String> {
     Err("Neither qdbus6, qdbus, gdbus, nor busctl is available to communicate with KDE Plasma.".into())
 }
 
-/// Smart Video Wallpaper Reborn expects `VideoUrls` to be a JSON array of
-/// objects (not a plain list of strings). Its parser filters entries where
-/// `enabled` is falsy, so a string-only array produces a black desktop even
-/// though the plugin is installed and selected.
-fn video_urls(path: &Path) -> String {
-    serde_json::json!([{
-        "filename": file_uri(path),
-        "enabled": true,
-        "duration": 0,
-        "customDuration": 0,
-        "playbackRate": 0.0,
-        "alternativePlaybackRate": 0.0,
-        "loop": false,
-        "dayNightCycleAssignment": 0,
-    }])
-    .to_string()
-}
-
 /// Check if /PlasmaShell object is responsive without crawling the whole hierarchy.
 fn is_plasmashell_responsive() -> bool {
     if let Some(command) = plasma_command() {
@@ -356,8 +390,8 @@ fn image_fill_mode(scaling: &str) -> u32 {
 fn video_fill_mode(scaling: &str) -> u32 {
     match scaling {
         "stretch" => 0,
-        "fit" => 1,
-        _ => 2,
+        "fill" => 2,
+        _ => 1,
     }
 }
 
@@ -390,34 +424,45 @@ pub fn set_video_on_output(
     auto_pause: bool,
     auto_pause_mode: AutoPauseMode,
 ) -> Result<(), String> {
-    if !plugin_installed() {
-        return Err(plugin_install_hint());
-    }
+    install_plugin_sync()?;
     wait_for_plasmashell();
-    let urls = js_string(&video_urls(path));
+    let video = js_string(&file_uri(path));
+    // Applying a video must not wait for an FFmpeg poster extraction. The
+    // library normally has one cached already; the player can start directly
+    // when it does not.
+    let poster = [
+        crate::scanner::thumbs::master_poster_path(path),
+        crate::scanner::thumbs::thumb_path_for_video(path),
+    ]
+    .into_iter()
+    .find(|candidate| candidate.is_file())
+    .map(|path| file_uri(&path))
+    .unwrap_or_default();
+    let poster = js_string(&poster);
     let fill_mode = video_fill_mode(scaling);
-    let mute_mode = if mute { 5 } else { 4 };
     let volume = (volume as f32 / 100.0).clamp(0.0, 1.0);
-    let pause_mode = auto_pause_mode.kde_pause_mode(auto_pause);
+    let paused = auto_pause && crate::toplevels::snapshot()
+        .filter(|snapshot| snapshot.available && crate::toplevels::watcher_alive())
+        .is_some_and(|snapshot| snapshot.should_pause(auto_pause_mode, output));
     let body = format!(
-        "  d.wallpaperPlugin = \"{}\";\n  {}\n  d.writeConfig(\"VideoUrls\", {});\n  d.writeConfig(\"FillMode\", {});\n  d.writeConfig(\"MuteMode\", {});\n  d.writeConfig(\"Volume\", {});\n  d.writeConfig(\"PauseMode\", {});\n  d.reloadConfig();",
+        "  d.wallpaperPlugin = \"{}\";\n  {}\n  d.writeConfig(\"VideoSource\", {});\n  d.writeConfig(\"PosterSource\", {});\n  d.writeConfig(\"FillMode\", {});\n  d.writeConfig(\"Muted\", {});\n  d.writeConfig(\"Volume\", {});\n  d.writeConfig(\"Paused\", {});\n  d.reloadConfig();",
         PLUGIN_ID,
         plugin_config_group(),
-        urls,
+        video,
+        poster,
         fill_mode,
-        mute_mode,
+        mute,
         volume,
-        pause_mode
+        paused
     );
     evaluate_script(&desktop_loop(output, &body))
 }
 
 /// Change only the plugin's audio setting, leaving the selected video intact.
 pub fn set_mute(mute: bool) -> bool {
-    let mode = if mute { 5 } else { 4 };
     let body = format!(
-        "  if (d.wallpaperPlugin !== \"{}\") continue;\n  {}\n  d.writeConfig(\"MuteMode\", {});\n  d.reloadConfig();",
-        PLUGIN_ID, plugin_config_group(), mode
+        "  if (d.wallpaperPlugin !== \"{}\") continue;\n  {}\n  d.writeConfig(\"Muted\", {});\n  d.reloadConfig();",
+        PLUGIN_ID, plugin_config_group(), mute
     );
     evaluate_script(&desktop_loop("*", &body)).is_ok()
 }
@@ -430,6 +475,16 @@ pub fn set_volume(volume: u8) -> bool {
     evaluate_script(&desktop_loop("*", &body)).is_ok()
 }
 
+/// Synchronize the pause flag without changing the source or rebuilding the
+/// Plasma containment. The QML player reacts to this property in place.
+pub fn set_paused(output: &str, paused: bool) -> bool {
+    let body = format!(
+        "  if (d.wallpaperPlugin !== \"{}\") continue;\n  {}\n  d.writeConfig(\"Paused\", {});\n  d.reloadConfig();",
+        PLUGIN_ID, plugin_config_group(), paused
+    );
+    evaluate_script(&desktop_loop(output, &body)).is_ok()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -438,21 +493,6 @@ mod tests {
     fn js_string_escapes_quotes_and_slashes() {
         assert_eq!(js_string("a/b"), "\"a/b\"");
         assert_eq!(js_string("a\"b"), "\"a\\\"b\"");
-    }
-
-    #[test]
-    fn video_urls_use_plugin_object_schema() {
-        let encoded = video_urls(Path::new("/a/b c.mkv"));
-        let value: serde_json::Value = serde_json::from_str(&encoded).unwrap();
-        let entry = &value[0];
-        assert_eq!(entry["filename"], "file:///a/b%20c.mkv");
-        assert_eq!(entry["enabled"], true);
-        assert_eq!(entry["duration"], 0);
-        assert_eq!(entry["customDuration"], 0);
-        assert_eq!(entry["playbackRate"], 0.0);
-        assert_eq!(entry["alternativePlaybackRate"], 0.0);
-        assert_eq!(entry["loop"], false);
-        assert_eq!(entry["dayNightCycleAssignment"], 0);
     }
 
     #[test]

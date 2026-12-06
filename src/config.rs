@@ -109,17 +109,6 @@ impl AutoPauseMode {
         }
     }
 
-    /// Smart Video Wallpaper Reborn `PauseMode` (0 max/fullscreen,
-    /// 1 active window, 2 any visible window, 3 never).
-    pub fn kde_pause_mode(self, auto_pause: bool) -> u32 {
-        if !auto_pause {
-            return 3;
-        }
-        match self {
-            Self::Full | Self::Maximized | Self::Partial => 0,
-            Self::AnyWindow => 2,
-        }
-    }
 }
 
 /// How the spectrum is drawn.
@@ -1058,8 +1047,6 @@ mod tests {
         assert!(!AutoPauseMode::AnyWindow.should_pause(0.0));
         assert_eq!(AutoPauseMode::Partial.mpvpaper_auto_mode(), Some("MAX"));
         assert_eq!(AutoPauseMode::Full.mpvpaper_auto_mode(), None);
-        assert_eq!(AutoPauseMode::AnyWindow.kde_pause_mode(true), 2);
-        assert_eq!(AutoPauseMode::Full.kde_pause_mode(false), 3);
         assert_eq!(
             serde_json::to_string(&AutoPauseMode::AnyWindow).unwrap(),
             "\"any_window\""

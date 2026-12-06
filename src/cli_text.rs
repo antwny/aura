@@ -14,6 +14,7 @@ pub struct CliLabels {
     pub backend: &'static str,
     pub engine: &'static str,
     pub engine_ready: &'static str,
+    pub engine_kde: &'static str,
     pub engine_missing_binary: &'static str,
     pub engine_missing_library: &'static str,
     pub engine_error: &'static str,
@@ -22,6 +23,7 @@ pub struct CliLabels {
     pub playing: &'static str,
     pub paused: &'static str,
     pub stopped: &'static str,
+    pub plasma_managed: &'static str,
     pub wallpaper: &'static str,
     pub none: &'static str,
     pub displays: &'static str,
@@ -71,6 +73,7 @@ impl Language {
                 backend: "Backend:",
                 engine: "Motor multimedia:",
                 engine_ready: "Listo (mpvpaper + libmpv funcional)",
+                engine_kde: "Qt Multimedia del sistema (Plasma)",
                 engine_missing_binary: "⚠️  mpvpaper no encontrado",
                 engine_missing_library: "⚠️  Falta librería multimedia (libmpv)",
                 engine_error: "⚠️  Error de verificación",
@@ -79,6 +82,7 @@ impl Language {
                 playing: "▶  En reproducción",
                 paused: "⏸  Pausado (0% CPU/GPU)",
                 stopped: "⏹  Detenido",
+                plasma_managed: "Gestionado por Plasma",
                 wallpaper: "Fondo configurado:",
                 none: "Ninguno",
                 displays: "Pantallas configuradas:",
@@ -100,8 +104,8 @@ impl Language {
                 available: "Disponible",
                 missing: "⚠️  qdbus6/qdbus no encontrado",
                 plugin: "Plugin KDE:",
-                plugin_detected: "Smart Video Wallpaper Reborn detectado",
-                plugin_missing: "⚠️  Smart Video Wallpaper Reborn no instalado (fallback estático)",
+                plugin_detected: "Motor Aura para Plasma instalado",
+                plugin_missing: "Componente Aura para Plasma pendiente de instalar",
                 pool_all: "Toda la biblioteca",
                 pool_favorites: "Solo favoritos",
                 media_all: "Animados + estáticos",
@@ -124,6 +128,7 @@ impl Language {
                 backend: "Backend:",
                 engine: "Media engine:",
                 engine_ready: "Ready (mpvpaper + working libmpv)",
+                engine_kde: "System Qt Multimedia (Plasma)",
                 engine_missing_binary: "⚠️  mpvpaper not found",
                 engine_missing_library: "⚠️  Missing media library (libmpv)",
                 engine_error: "⚠️  Health check error",
@@ -132,6 +137,7 @@ impl Language {
                 playing: "▶  Playing",
                 paused: "⏸  Paused (0% CPU/GPU)",
                 stopped: "⏹  Stopped",
+                plasma_managed: "Managed by Plasma",
                 wallpaper: "Configured wallpaper:",
                 none: "None",
                 displays: "Configured displays:",
@@ -153,8 +159,8 @@ impl Language {
                 available: "Available",
                 missing: "⚠️  qdbus6/qdbus not found",
                 plugin: "KDE plugin:",
-                plugin_detected: "Smart Video Wallpaper Reborn detected",
-                plugin_missing: "⚠️  Smart Video Wallpaper Reborn not installed (static fallback)",
+                plugin_detected: "Aura Plasma engine installed",
+                plugin_missing: "Aura Plasma component pending installation",
                 pool_all: "Whole library",
                 pool_favorites: "Favorites only",
                 media_all: "Animated + static",
@@ -177,6 +183,7 @@ impl Language {
                 backend: "Backend :",
                 engine: "Moteur multimédia :",
                 engine_ready: "Prêt (mpvpaper + libmpv fonctionnel)",
+                engine_kde: "Qt Multimedia du système (Plasma)",
                 engine_missing_binary: "⚠️  mpvpaper introuvable",
                 engine_missing_library: "⚠️  Bibliothèque multimédia manquante (libmpv)",
                 engine_error: "⚠️  Erreur de vérification",
@@ -185,6 +192,7 @@ impl Language {
                 playing: "▶  En lecture",
                 paused: "⏸  En pause (0 % CPU/GPU)",
                 stopped: "⏹  Arrêté",
+                plasma_managed: "Géré par Plasma",
                 wallpaper: "Fond configuré :",
                 none: "Aucun",
                 displays: "Écrans configurés :",
@@ -206,8 +214,8 @@ impl Language {
                 available: "Disponible",
                 missing: "⚠️  qdbus6/qdbus introuvable",
                 plugin: "Plugin KDE :",
-                plugin_detected: "Smart Video Wallpaper Reborn détecté",
-                plugin_missing: "⚠️  Smart Video Wallpaper Reborn non installé (repli statique)",
+                plugin_detected: "Moteur Aura pour Plasma installé",
+                plugin_missing: "Composant Aura pour Plasma à installer",
                 pool_all: "Toute la bibliothèque",
                 pool_favorites: "Favoris uniquement",
                 media_all: "Animés + statiques",
@@ -343,6 +351,164 @@ impl Language {
         }
     }
 
+    pub fn cli_uninstall_usage(self) -> &'static str {
+        match self {
+            Language::Es => r#"Uso: aura uninstall [OPCIONES]
+
+Opciones:
+  --user     Desinstala la copia instalada en ~/.local
+  --system   Desinstala la copia instalada en /usr/local (requiere sudo)
+  --purge    Elimina también los ajustes y la caché de Aura
+  --yes, -y  No pide confirmación
+  --help     Muestra esta ayuda"#,
+            Language::En => r#"Usage: aura uninstall [OPTIONS]
+
+Options:
+  --user     Uninstall the copy installed in ~/.local
+  --system   Uninstall the copy installed in /usr/local (requires sudo)
+  --purge    Also delete Aura settings and cache
+  --yes, -y  Do not ask for confirmation
+  --help     Show this help"#,
+            Language::Fr => r#"Utilisation : aura uninstall [OPTIONS]
+
+Options :
+  --user     Désinstalle la copie installée dans ~/.local
+  --system   Désinstalle la copie installée dans /usr/local (nécessite sudo)
+  --purge    Supprime aussi les réglages et le cache d’Aura
+  --yes, -y  Ne demande pas de confirmation
+  --help     Affiche cette aide"#,
+        }
+    }
+
+    pub fn cli_uninstall_unknown_option(self, option: &str) -> String {
+        match self {
+            Language::Es => format!("Opción desconocida: '{}'.", option),
+            Language::En => format!("Unknown option: '{}'.", option),
+            Language::Fr => format!("Option inconnue : '{}'.", option),
+        }
+    }
+
+    pub fn cli_uninstall_conflicting_scopes(self) -> &'static str {
+        match self {
+            Language::Es => "No puedes usar --user y --system al mismo tiempo.",
+            Language::En => "You cannot use --user and --system at the same time.",
+            Language::Fr => "Vous ne pouvez pas utiliser --user et --system en même temps.",
+        }
+    }
+
+    pub fn cli_uninstall_not_found(self) -> &'static str {
+        match self {
+            Language::Es => "No se encontró una instalación de Aura que desinstalar.",
+            Language::En => "No Aura installation was found to uninstall.",
+            Language::Fr => "Aucune installation d’Aura à désinstaller n’a été trouvée.",
+        }
+    }
+
+    pub fn cli_uninstall_package_managed(self) -> &'static str {
+        match self {
+            Language::Es => "Esta copia de Aura parece estar gestionada por el gestor de paquetes de tu distribución. Desinstálala con él (por ejemplo: sudo pacman -R aura o sudo apt remove aura).",
+            Language::En => "This Aura copy appears to be managed by your distribution package manager. Uninstall it with it (for example: sudo pacman -R aura or sudo apt remove aura).",
+            Language::Fr => "Cette copie d’Aura semble gérée par le gestionnaire de paquets de votre distribution. Désinstallez-la avec lui (par exemple : sudo pacman -R aura ou sudo apt remove aura).",
+        }
+    }
+
+    pub fn cli_uninstall_requires_root(self, prefix: &str) -> String {
+        match self {
+            Language::Es => format!(
+                "Para desinstalar Aura de {} necesitas privilegios de root. Ejecuta:\n  sudo aura uninstall --system",
+                prefix
+            ),
+            Language::En => format!(
+                "Uninstalling Aura from {} requires root privileges. Run:\n  sudo aura uninstall --system",
+                prefix
+            ),
+            Language::Fr => format!(
+                "La désinstallation d’Aura depuis {} nécessite les privilèges root. Exécutez :\n  sudo aura uninstall --system",
+                prefix
+            ),
+        }
+    }
+
+    pub fn cli_uninstall_confirm(self, prefix: &str) -> String {
+        match self {
+            Language::Es => format!("Se eliminará Aura de {}. ¿Continuar? [y/N] ", prefix),
+            Language::En => format!("Aura will be removed from {}. Continue? [y/N] ", prefix),
+            Language::Fr => format!("Aura sera supprimé de {}. Continuer ? [y/N] ", prefix),
+        }
+    }
+
+    pub fn cli_uninstall_cancelled(self) -> &'static str {
+        match self {
+            Language::Es => "Desinstalación cancelada.",
+            Language::En => "Uninstall cancelled.",
+            Language::Fr => "Désinstallation annulée.",
+        }
+    }
+
+    pub fn cli_uninstall_starting(self, prefix: &str) -> String {
+        match self {
+            Language::Es => format!("🌌 Desinstalando Aura de {}...", prefix),
+            Language::En => format!("🌌 Uninstalling Aura from {}...", prefix),
+            Language::Fr => format!("🌌 Désinstallation d’Aura depuis {}...", prefix),
+        }
+    }
+
+    pub fn cli_uninstall_stopping(self) -> &'static str {
+        match self {
+            Language::Es => "⏹ Deteniendo fondos animados y procesos de Aura...",
+            Language::En => "⏹ Stopping animated wallpapers and Aura processes...",
+            Language::Fr => "⏹ Arrêt des fonds animés et des processus d’Aura...",
+        }
+    }
+
+    pub fn cli_uninstall_removed(self, prefix: &str) -> String {
+        match self {
+            Language::Es => format!("✅ Aura desinstalada de {}.", prefix),
+            Language::En => format!("✅ Aura uninstalled from {}.", prefix),
+            Language::Fr => format!("✅ Aura désinstallé de {}.", prefix),
+        }
+    }
+
+    pub fn cli_uninstall_purged(self, path: &str) -> String {
+        match self {
+            Language::Es => format!("🧹 Eliminados ajustes y caché: {}", path),
+            Language::En => format!("🧹 Removed settings and cache: {}", path),
+            Language::Fr => format!("🧹 Réglages et cache supprimés : {}", path),
+        }
+    }
+
+    pub fn cli_uninstall_complete(self) -> &'static str {
+        match self {
+            Language::Es => "✨ Desinstalación completada.",
+            Language::En => "✨ Uninstall complete.",
+            Language::Fr => "✨ Désinstallation terminée.",
+        }
+    }
+
+    pub fn cli_uninstall_kept(self) -> &'static str {
+        match self {
+            Language::Es => "Tus fondos de pantalla y archivos personales no se han modificado.",
+            Language::En => "Your wallpapers and personal files were not modified.",
+            Language::Fr => "Vos fonds d’écran et fichiers personnels n’ont pas été modifiés.",
+        }
+    }
+
+    pub fn cli_uninstall_purge_hint(self) -> &'static str {
+        match self {
+            Language::Es => "Los ajustes y la caché se conservaron. Para eliminarlos manualmente:\n  rm -rf ~/.config/aura ~/.cache/aura",
+            Language::En => "Settings and cache were kept. To remove them manually:\n  rm -rf ~/.config/aura ~/.cache/aura",
+            Language::Fr => "Les réglages et le cache ont été conservés. Pour les supprimer manuellement :\n  rm -rf ~/.config/aura ~/.cache/aura",
+        }
+    }
+
+    pub fn cli_uninstall_failed(self, errors: &str) -> String {
+        match self {
+            Language::Es => format!("No se pudieron eliminar algunos archivos:\n{}", errors),
+            Language::En => format!("Some files could not be removed:\n{}", errors),
+            Language::Fr => format!("Certains fichiers n’ont pas pu être supprimés :\n{}", errors),
+        }
+    }
+
     pub fn cli_help(self) -> &'static str {
         match self {
             Language::Es => r#"🌌 Aura — Gestor Nativo de Fondos Animados para escritorios Wayland
@@ -359,6 +525,7 @@ Uso:
   aura mode <modo>      Cambia el tema: dark, light, auto, manual
   aura check-update     Comprueba si hay una nueva versión
   aura update           Descarga e instala la última actualización
+  aura uninstall        Desinstala Aura (--purge borra ajustes y caché)
   aura --version, -v    Muestra la versión de Aura
   aura help             Muestra esta ayuda
 
@@ -377,6 +544,7 @@ Usage:
   aura mode <mode>      Change the theme: dark, light, auto, manual
   aura check-update     Check for a new release
   aura update           Download and install the latest update
+  aura uninstall        Uninstall Aura (--purge removes settings and cache)
   aura --version, -v    Show the Aura version
   aura help             Show this help
 
@@ -395,6 +563,7 @@ Utilisation :
   aura mode <mode>      Change le thème : dark, light, auto, manual
   aura check-update     Vérifie les nouvelles versions
   aura update           Télécharge et installe la dernière mise à jour
+  aura uninstall        Désinstalle Aura (--purge supprime réglages et cache)
   aura --version, -v    Affiche la version d’Aura
   aura help             Affiche cette aide
 

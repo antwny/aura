@@ -15,6 +15,7 @@ mod tray;
 mod online;
 mod restart;
 mod system;
+mod uninstall;
 mod toplevels;
 mod ui;
 #[cfg(test)]

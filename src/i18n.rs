@@ -1227,9 +1227,9 @@ impl Language {
 
     pub fn settings_kde_plugin_ok(&self) -> &'static str {
         match self {
-            Language::Es => "Smart Video Wallpaper Reborn detectado: los vídeos se reproducen dentro de Plasma.",
-            Language::En => "Smart Video Wallpaper Reborn detected: videos play inside Plasma.",
-            Language::Fr => "Smart Video Wallpaper Reborn détecté : les vidéos sont lues dans Plasma.",
+            Language::Es => "Motor de vídeo Aura listo: reproducción integrada en Plasma con Qt Multimedia.",
+            Language::En => "Aura video engine ready: playback inside Plasma using Qt Multimedia.",
+            Language::Fr => "Moteur vidéo Aura prêt : lecture dans Plasma avec Qt Multimedia.",
         }
     }
 
@@ -1243,17 +1243,25 @@ impl Language {
 
     pub fn settings_kde_plugin_missing(&self) -> &'static str {
         match self {
-            Language::Es => "Falta Smart Video Wallpaper Reborn. Los vídeos se mostrarán como imagen fija hasta instalarlo.",
-            Language::En => "Smart Video Wallpaper Reborn is missing. Videos will show a still poster until it is installed.",
-            Language::Fr => "Smart Video Wallpaper Reborn est absent. Les vidéos s’affichent en image fixe jusqu’à son installation.",
+            Language::Es => "El componente Plasma de Aura se instala automáticamente al aplicar un vídeo. También puedes instalarlo ahora.",
+            Language::En => "Aura's Plasma component installs automatically when you apply a video. You can install it now too.",
+            Language::Fr => "Le composant Plasma d’Aura s’installe automatiquement à la lecture d’une vidéo. Vous pouvez aussi l’installer maintenant.",
         }
     }
 
     pub fn settings_kde_plugin_install_btn(&self) -> &'static str {
         match self {
-            Language::Es => "Instalar plugin",
-            Language::En => "Install plugin",
-            Language::Fr => "Installer l’extension",
+            Language::Es => "Instalar componente Aura",
+            Language::En => "Install Aura component",
+            Language::Fr => "Installer le composant Aura",
+        }
+    }
+
+    pub fn settings_kde_plugin_installing(&self) -> &'static str {
+        match self {
+            Language::Es => "Instalando…",
+            Language::En => "Installing…",
+            Language::Fr => "Installation…",
         }
     }
 
@@ -1430,13 +1438,13 @@ impl Language {
     pub fn settings_auto_pause_platform_kde(&self) -> &'static str {
         match self {
             Language::Es => {
-                "KDE Plasma: Smart Video Wallpaper Reborn controla la pausa. «Pantalla completa», «Maximizada» y «Mosaico» usan el modo maximizada/pantalla completa; «Cualquier ventana» usa ventanas visibles. El plugin no mide cobertura."
+                "KDE Plasma: Aura controla la pausa del vídeo y el efecto de profundidad con el estado de las ventanas de KWin."
             }
             Language::En => {
-                "KDE Plasma: Smart Video Wallpaper Reborn controls pausing. “Fullscreen”, “Maximized” and “Tiled” use its maximized/fullscreen mode; “Any window” uses visible windows. The plugin does not measure coverage."
+                "KDE Plasma: Aura controls video and depth-effect pausing from KWin window state."
             }
             Language::Fr => {
-                "KDE Plasma : Smart Video Wallpaper Reborn gère la pause. « Plein écran », « Maximisée » et « Mosaïque » utilisent son mode maximisé/plein écran ; « Toute fenêtre » utilise les fenêtres visibles. Le plugin ne mesure pas la couverture."
+                "KDE Plasma : Aura contrôle la pause des vidéos et de l’effet de profondeur selon l’état des fenêtres KWin."
             }
         }
     }
@@ -1458,13 +1466,13 @@ impl Language {
     pub fn settings_auto_pause_platform_kde_missing(&self) -> &'static str {
         match self {
             Language::Es => {
-                "KDE Plasma: falta Smart Video Wallpaper Reborn. Instálalo en Ajustes del sistema → Fondo de pantalla → Obtener nuevos complementos."
+                "KDE Plasma: el componente Aura se instalará al aplicar un vídeo."
             }
             Language::En => {
-                "KDE Plasma: Smart Video Wallpaper Reborn is missing. Install it from System Settings → Wallpaper → Get New Plugins."
+                "KDE Plasma: Aura's component installs when you apply a video."
             }
             Language::Fr => {
-                "KDE Plasma : Smart Video Wallpaper Reborn est absent. Installez-le dans Configuration du système → Fond d’écran → Obtenir de nouveaux modules."
+                "KDE Plasma : le composant Aura s’installe à la lecture d’une vidéo."
             }
         }
     }
@@ -3341,17 +3349,17 @@ impl Language {
 
     pub fn kde_plugin_fallback_toast(&self) -> &'static str {
         match self {
-            Language::Es => "Instala Smart Video Wallpaper Reborn para reproducir vídeos en Plasma.",
-            Language::En => "Install Smart Video Wallpaper Reborn to play videos on Plasma.",
-            Language::Fr => "Installez Smart Video Wallpaper Reborn pour lire des vidéos sous Plasma.",
+            Language::Es => "Instala el componente Plasma de Aura para reproducir vídeos.",
+            Language::En => "Install Aura's Plasma component to play videos.",
+            Language::Fr => "Installez le composant Plasma d’Aura pour lire les vidéos.",
         }
     }
 
     pub fn kde_plugin_install_action(&self) -> &'static str {
         match self {
-            Language::Es => "Abrir plugin",
-            Language::En => "Open plugin page",
-            Language::Fr => "Ouvrir l’extension",
+            Language::Es => "Instalar componente",
+            Language::En => "Install component",
+            Language::Fr => "Installer le composant",
         }
     }
 

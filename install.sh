@@ -205,6 +205,7 @@ echo "🌌 Atajos y comandos útiles:"
 echo "  • Ver estado actual:    ${BOLD}aura status${RESET}"
 echo "  • Cambiar fondo:        ${BOLD}aura next${RESET}  (¡Asígnalo a Super + W en los ajustes de tu escritorio!)"
 echo "  • Pausar/Reanudar (0%): ${BOLD}aura toggle-pause${RESET}"
+echo "  • Desinstalar Aura:     ${BOLD}aura uninstall${RESET}  (--purge borra ajustes y caché)"
 
 # Detección de entorno y notas de compatibilidad
 DESKTOP_ENV="${XDG_CURRENT_DESKTOP:-}"

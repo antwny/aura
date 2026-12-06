@@ -1,4 +1,6 @@
 use std::process::Command;
+use std::time::Duration;
+use crate::engine::backend::DesktopEnvironment;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MonitorOutput {
@@ -82,7 +84,8 @@ pub fn detect_outputs() -> Vec<MonitorOutput> {
     }
 
     // 1. Try cosmic-randr (Official COSMIC Wayland display manager, native only)
-    if !is_sandboxed {
+    // Skip on KDE since cosmic-randr hangs waiting for COSMIC compositor
+    if !is_sandboxed && !matches!(DesktopEnvironment::detect(), DesktopEnvironment::Kde) {
         if let Ok(output) = Command::new("cosmic-randr").arg("list").output() {
         if output.status.success() {
             let stdout = String::from_utf8_lossy(&output.stdout);

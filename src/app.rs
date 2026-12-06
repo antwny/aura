@@ -38,6 +38,7 @@ fn parallax_paused_outputs(
     outputs: &[MonitorOutput],
     snapshot: Option<&crate::toplevels::OcclusionSnapshot>,
     global_pause: bool,
+    kde: bool,
 ) -> std::collections::HashSet<String> {
     if !config.parallax_enabled || !config.parallax_auto_pause {
         return std::collections::HashSet::new();
@@ -49,7 +50,13 @@ fn parallax_paused_outputs(
                 .wallpaper_for(&output.name)
                 .is_some_and(|path| is_static_image(Path::new(path)))
                 && (global_pause
-                    || snapshot.is_some_and(|snapshot| snapshot.should_pause_parallax(&output.name)))
+                    || snapshot.is_some_and(|snapshot| {
+                        if kde {
+                            snapshot.should_pause_parallax_kde(&output.name)
+                        } else {
+                            snapshot.should_pause_parallax(&output.name)
+                        }
+                    }))
         })
         .map(|output| output.name.clone())
         .collect()
@@ -364,9 +371,10 @@ pub enum Message {
         output: String,
         token: u64,
         result: Result<(), String>,
-        static_fallback: bool,
     },
     OpenKdePluginPage,
+    KdePluginInstalled(Result<(), String>),
+    KdePauseApplied { output: String, paused: bool, success: bool },
     HudAssetsTick,
     StopWallpaper(Option<String>),
     TogglePause,
@@ -661,6 +669,7 @@ pub struct AuraApp {
     pub(crate) external_media_playing: bool,
     pub(crate) gnome_apply_token: u64,
     pub(crate) kde_apply_token: u64,
+    pub(crate) kde_plugin_installing: bool,
     notice: Option<Notice>,
     notice_token: u64,
     pub(crate) is_paused: bool,
@@ -903,6 +912,7 @@ impl AuraApp {
             self.desktop_environment(),
             crate::engine::DesktopEnvironment::Cosmic
                 | crate::engine::DesktopEnvironment::Niri
+                | crate::engine::DesktopEnvironment::Kde
         )
     }
 
@@ -1168,7 +1178,7 @@ impl AuraApp {
 
     fn needs_occlusion_watcher(&self) -> bool {
         self.occlusion_watcher_supported()
-            && ((self.config.auto_pause && self.uses_mpvpaper())
+            && ((self.config.auto_pause && (self.uses_mpvpaper() || self.backend() == Backend::Kde))
                 || (self.config.parallax_enabled && self.config.parallax_auto_pause))
             && !self.config.wallpapers.is_empty()
     }
@@ -1218,6 +1228,8 @@ impl AuraApp {
             &self.outputs,
             snapshot.as_ref(),
             self.auto_pause_global_reason(),
+            crate::engine::DesktopEnvironment::detect()
+                == crate::engine::DesktopEnvironment::Kde,
         );
         if let Err(error) = self.effects_manager.sync(
             &self.config,
@@ -1362,11 +1374,17 @@ impl AuraApp {
             self.is_manual_pause = false;
             self.manual_paused_outputs.clear();
             for monitor in &self.outputs {
-                self.output_pause_states.insert(monitor.name.clone(), Some(false));
+                self.output_pause_states.insert(
+                    monitor.name.clone(),
+                    if self.backend() == Backend::Kde { None } else { Some(false) },
+                );
             }
         } else {
             self.manual_paused_outputs.remove(output);
-            self.output_pause_states.insert(output.to_string(), Some(false));
+            self.output_pause_states.insert(
+                output.to_string(),
+                if self.backend() == Backend::Kde { None } else { Some(false) },
+            );
             self.is_manual_pause = !self.outputs.is_empty()
                 && self
                     .outputs
@@ -1550,7 +1568,34 @@ impl AuraApp {
     fn apply_occlusion_state(&mut self) -> Task<cosmic::Action<Message>> {
         if !self.uses_mpvpaper() {
             self.sync_effects_renderer();
-            return Task::none();
+            if self.backend() != Backend::Kde {
+                return Task::none();
+            }
+            let global_reason = self.auto_pause_global_reason();
+            let occluded = self.effective_occluded_outputs();
+            let mut tasks = Vec::new();
+            let mut any_paused = false;
+            for output in self.pause_targets() {
+                let paused = self.desired_pause_for(&output, global_reason, &occluded);
+                any_paused |= paused;
+                if self.output_pause_states.get(&output).copied().flatten() == Some(paused) {
+                    continue;
+                }
+                self.output_pause_states.insert(output.clone(), Some(paused));
+                tasks.push(Task::perform(
+                    async move {
+                        let target = output.clone();
+                        let success = tokio::task::spawn_blocking(move ||
+                            crate::engine::kde::set_paused(&target, paused)
+                        ).await.unwrap_or(false);
+                        Message::KdePauseApplied { output, paused, success }
+                    },
+                    cosmic::Action::App,
+                ));
+            }
+            self.is_paused = any_paused;
+            self.sync_tray_playback_state();
+            return Task::batch(tasks);
         }
         let global_reason = self.auto_pause_global_reason();
         let occluded = self.effective_occluded_outputs();
@@ -2402,6 +2447,7 @@ impl cosmic::Application for AuraApp {
             external_media_playing: false,
             gnome_apply_token: 0,
             kde_apply_token: 0,
+            kde_plugin_installing: false,
             notice: None,
             notice_token: 0,
             is_paused: false,
@@ -4785,8 +4831,7 @@ impl cosmic::Application for AuraApp {
                     let auto_pause = self.config.auto_pause;
                     let auto_pause_mode = self.config.auto_pause_mode;
                     let force_static = backend == Backend::Static;
-                    let plugin_missing = is_video && !crate::engine::kde::plugin_installed();
-                    let static_fallback = is_video && (force_static || plugin_missing);
+                    let static_fallback = is_video && force_static;
                     let plugin_hint = crate::engine::kde::plugin_install_hint();
                     return Task::perform(
                         async move {
@@ -4827,7 +4872,6 @@ impl cosmic::Application for AuraApp {
                                 output: message_output,
                                 token,
                                 result,
-                                static_fallback,
                             }
                         },
                         move |msg| cosmic::Action::App(msg),
@@ -4963,7 +5007,7 @@ impl cosmic::Application for AuraApp {
                 }
             }
 
-            Message::KdeApplyFinished { video_path, output, token, result, static_fallback } => {
+            Message::KdeApplyFinished { video_path, output, token, result } => {
                 if token != self.kde_apply_token {
                     return Task::none();
                 }
@@ -4971,20 +5015,12 @@ impl cosmic::Application for AuraApp {
                     Ok(()) => {
                         let path_str = video_path.to_string_lossy().to_string();
                         let task = self.finish_wallpaper_applied(&video_path, &output, &path_str);
-                        if static_fallback {
-                            let toast = self.notify_with_action(
-                                self.language.kde_plugin_fallback_toast(),
-                                self.language.kde_plugin_install_action(),
-                                Message::OpenKdePluginPage,
-                            );
-                            return Task::batch([task, toast]);
-                        }
                         return task;
                     }
                     Err(err_text) => {
                         eprintln!("[Aura] Fallo al aplicar fondo en KDE Plasma: {}", err_text);
                         let display_msg = format!("KDE Plasma: {}", err_text);
-                        if err_text.contains("Smart Video Wallpaper Reborn is not installed") {
+                        if err_text.contains("Plasma wallpaper component") {
                             return self.notify_with_action(
                                 display_msg,
                                 self.language.kde_plugin_install_action(),
@@ -4997,14 +5033,48 @@ impl cosmic::Application for AuraApp {
             }
 
             Message::OpenKdePluginPage => {
-                let url = crate::engine::kde::PLUGIN_URL;
-                let _ = std::process::Command::new("xdg-open")
-                    .arg(url)
-                    .stdin(std::process::Stdio::null())
-                    .stdout(std::process::Stdio::null())
-                    .stderr(std::process::Stdio::null())
-                    .spawn();
-                return Task::none();
+                if self.kde_plugin_installing { return Task::none(); }
+                self.kde_plugin_installing = true;
+                return Task::perform(crate::engine::kde::install_plugin(),
+                    |result| cosmic::Action::App(Message::KdePluginInstalled(result)));
+            }
+
+            Message::KdePluginInstalled(result) => {
+                self.kde_plugin_installing = false;
+                return match result {
+                    Ok(()) => {
+                        let mut tasks = vec![self.notify(self.language.settings_kde_plugin_ok())];
+                        for (output, path) in &self.config.wallpapers {
+                            if !is_static_image(Path::new(path)) {
+                                tasks.push(Task::done(cosmic::Action::App(Message::ApplyWallpaper {
+                                    video_path: PathBuf::from(path), output: output.clone(),
+                                })));
+                            }
+                        }
+                        Task::batch(tasks)
+                    }
+                    Err(error) => self.notify_error(format!("KDE Plasma: {error}")),
+                };
+            }
+
+            Message::KdePauseApplied { output, paused, success } => {
+                if self.backend() != Backend::Kde {
+                    return Task::none();
+                }
+                let desired = self.desired_pause_for(
+                    &output,
+                    self.auto_pause_global_reason(),
+                    &self.effective_occluded_outputs(),
+                );
+                if success && paused != desired {
+                    // An older asynchronous D-Bus write can finish after a
+                    // newer resume. Reassert the current state in that case.
+                    self.output_pause_states.insert(output, None);
+                    return self.apply_occlusion_state();
+                }
+                if !success && self.output_pause_states.get(&output).copied().flatten() == Some(paused) {
+                    self.output_pause_states.insert(output, None);
+                }
             }
 
             Message::EngineApplyFinished {
@@ -5146,6 +5216,16 @@ impl cosmic::Application for AuraApp {
             }
 
             Message::TogglePause => {
+                if self.backend() == Backend::Kde {
+                    self.is_manual_pause = !self.is_manual_pause;
+                    if self.is_manual_pause {
+                        self.manual_paused_outputs.extend(self.outputs.iter().map(|output| output.name.clone()));
+                    } else {
+                        self.manual_paused_outputs.clear();
+                        self.auto_pause_overrides.extend(self.is_paused_by_occlusion.iter().cloned());
+                    }
+                    return self.apply_occlusion_state();
+                }
                 if !self.uses_mpvpaper() {
                     return self.set_status(self.language.status_pause_desktop_managed());
                 }
@@ -5169,6 +5249,12 @@ impl cosmic::Application for AuraApp {
             }
 
             Message::TogglePauseTarget(target) => {
+                if self.backend() == Backend::Kde {
+                    if !self.manual_paused_outputs.remove(&target) {
+                        self.manual_paused_outputs.insert(target);
+                    }
+                    return self.apply_occlusion_state();
+                }
                 if !self.uses_mpvpaper() {
                     return self.set_status(self.language.status_pause_desktop_managed());
                 }
@@ -5934,7 +6020,7 @@ impl cosmic::Application for AuraApp {
                     return Task::none();
                 }
                 self.sync_effects_renderer();
-                if !self.config.auto_pause || !self.uses_mpvpaper() {
+                if !self.config.auto_pause || (!self.uses_mpvpaper() && self.backend() != Backend::Kde) {
                     return Task::none();
                 }
                 let Some(snapshot) = crate::toplevels::snapshot() else {
@@ -7736,15 +7822,17 @@ mod tests {
         snapshot.maximized.insert("eDP-1".into());
         snapshot.coverage.insert("HDMI-A-1".into(), 0.70);
         assert_eq!(
-            parallax_paused_outputs(&config, &outputs, Some(&snapshot), false),
+            parallax_paused_outputs(&config, &outputs, Some(&snapshot), false, true),
             std::collections::HashSet::from(["eDP-1".into()]),
         );
         snapshot.coverage.insert("HDMI-A-1".into(), 0.95);
-        assert_eq!(parallax_paused_outputs(&config, &outputs, Some(&snapshot), false).len(), 2);
+        assert_eq!(parallax_paused_outputs(&config, &outputs, Some(&snapshot), false, true).len(), 1);
+        snapshot.coverage.insert("HDMI-A-1".into(), 1.0);
+        assert_eq!(parallax_paused_outputs(&config, &outputs, Some(&snapshot), false, true).len(), 2);
         config.wallpapers.insert("HDMI-A-1".into(), "/wallpaper.mp4".into());
-        assert_eq!(parallax_paused_outputs(&config, &outputs, Some(&snapshot), false).len(), 1);
+        assert_eq!(parallax_paused_outputs(&config, &outputs, Some(&snapshot), false, true).len(), 1);
         config.parallax_auto_pause = false;
-        assert!(parallax_paused_outputs(&config, &outputs, Some(&snapshot), true).is_empty());
+        assert!(parallax_paused_outputs(&config, &outputs, Some(&snapshot), true, true).is_empty());
     }
 
     #[test]
@@ -7755,14 +7843,14 @@ mod tests {
         let outputs = vec![MonitorOutput { name: "eDP-1".into(), ..MonitorOutput::default() }];
         let mut stale = crate::toplevels::OcclusionSnapshot::default();
         stale.maximized.insert("eDP-1".into());
-        assert!(parallax_paused_outputs(&config, &outputs, Some(&stale), false).is_empty());
-        assert!(parallax_paused_outputs(&config, &outputs, None, false).is_empty());
+        assert!(parallax_paused_outputs(&config, &outputs, Some(&stale), false, true).is_empty());
+        assert!(parallax_paused_outputs(&config, &outputs, None, false, true).is_empty());
         assert_eq!(
-            parallax_paused_outputs(&config, &outputs, None, true),
+            parallax_paused_outputs(&config, &outputs, None, true, true),
             std::collections::HashSet::from(["eDP-1".into()]),
         );
         config.parallax_enabled = false;
-        assert!(parallax_paused_outputs(&config, &outputs, None, true).is_empty());
+        assert!(parallax_paused_outputs(&config, &outputs, None, true, true).is_empty());
     }
 
     #[test]
