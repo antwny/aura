@@ -199,6 +199,18 @@ impl SettingsCategory {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum EffectsTab {
+    #[default]
+    Parallax,
+    Spectrum,
+    Diagnostics,
+}
+
+impl EffectsTab {
+    pub const ALL: [Self; 3] = [Self::Parallax, Self::Spectrum, Self::Diagnostics];
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum EffectsDepthStatus {
     #[default]
     Idle,
@@ -268,6 +280,7 @@ pub enum Message {
     Noop,
     SelectPage(nav_bar::Id),
     SelectSettingsCategory(SettingsCategory),
+    SelectEffectsTab(EffectsTab),
     SelectLibraryFilter(LibraryFilter),
     LoadMoreLibraryWallpapers,
     ToggleFavorite(PathBuf),
@@ -720,6 +733,8 @@ pub struct AuraApp {
     sidebar_hovered_page: Option<Page>,
     pub(crate) selected_settings_category: SettingsCategory,
     pub(crate) settings_scroll_id: cosmic::widget::Id,
+    pub(crate) selected_effects_tab: EffectsTab,
+    pub(crate) effects_scroll_id: cosmic::widget::Id,
     pub(crate) library_scroll_id: cosmic::widget::Id,
     pub(crate) explore_scroll_id: cosmic::widget::Id,
     pub(crate) config: Config,
@@ -2765,6 +2780,8 @@ impl cosmic::Application for AuraApp {
             sidebar_hovered_page: None,
             selected_settings_category: SettingsCategory::default(),
             settings_scroll_id: cosmic::widget::Id::new("settings-category-content"),
+            selected_effects_tab: EffectsTab::default(),
+            effects_scroll_id: cosmic::widget::Id::new("effects-tab-content"),
             library_scroll_id: cosmic::widget::Id::new("library-wallpaper-grid"),
             explore_scroll_id: cosmic::widget::Id::new("explore-wallpaper-grid"),
             config,
@@ -3963,6 +3980,12 @@ impl cosmic::Application for AuraApp {
                 if self.selected_settings_category != category {
                     self.selected_settings_category = category;
                     return self.scroll_to_top(self.settings_scroll_id.clone());
+                }
+            }
+            Message::SelectEffectsTab(tab) => {
+                if self.selected_effects_tab != tab {
+                    self.selected_effects_tab = tab;
+                    return self.scroll_to_top(self.effects_scroll_id.clone());
                 }
             }
 

@@ -101,7 +101,7 @@ fn status_chip<'a>(icon: &'static str, text: String) -> Element<'a, Message> {
     .into()
 }
 
-fn inactive_category_button_class() -> cosmic::theme::Button {
+pub(super) fn inactive_category_button_class() -> cosmic::theme::Button {
     cosmic::theme::Button::Custom {
         active: Box::new(|_, theme| {
             let mut style = widget::button::Style::new();

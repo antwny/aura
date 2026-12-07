@@ -1,4 +1,4 @@
-use crate::app::{AuraApp, EffectsModelStatus, EffectsParallaxStatus, Message};
+use crate::app::{AuraApp, EffectsModelStatus, EffectsParallaxStatus, EffectsTab, Message};
 use crate::config::{SpectrumColorMode, SpectrumPosition, SpectrumStyle};
 use cosmic::iced::{Alignment, Length};
 use cosmic::widget;
@@ -157,23 +157,60 @@ impl AuraApp {
         let compact = self.window_width < 620.0;
         let spacing = if compact { 12 } else { 18 };
         let lang = self.language;
+        let content = match self.selected_effects_tab {
+            EffectsTab::Parallax => self.view_parallax_card(),
+            EffectsTab::Spectrum => self.view_spectrum_card(),
+            EffectsTab::Diagnostics => self.view_effects_renderer_card(),
+        };
 
-        let content = widget::column::with_capacity(5)
+        widget::column::with_capacity(3)
             .spacing(spacing)
             .width(Length::Fill)
+            .height(Length::Fill)
             .push(
                 widget::column::with_capacity(2)
                     .spacing(4)
                     .push(widget::text::title2(lang.settings_section_effects()))
                     .push(widget::text::caption(lang.settings_effects_desc())),
             )
-            .push(self.view_parallax_card())
-            .push(self.view_spectrum_card())
-            .push(self.view_effects_renderer_card());
+            .push(self.view_effects_tab_bar())
+            .push(
+                widget::scrollable(content)
+                    .id(self.effects_scroll_id.clone())
+                    .width(Length::Fill)
+                    .height(Length::Fill),
+            )
+            .into()
+    }
 
-        widget::scrollable(content)
+    fn view_effects_tab_bar(&self) -> Element<'_, Message> {
+        let lang = self.language;
+        let mut tabs = Vec::with_capacity(EffectsTab::ALL.len());
+        for tab in EffectsTab::ALL {
+            let (label, icon) = match tab {
+                EffectsTab::Parallax => (lang.settings_effects_parallax(), "image-x-generic-symbolic"),
+                EffectsTab::Spectrum => (lang.settings_effects_spectrum(), "audio-x-generic-symbolic"),
+                EffectsTab::Diagnostics => (lang.settings_effects_diagnostics(), "utilities-system-monitor-symbolic"),
+            };
+            let button = if tab == self.selected_effects_tab {
+                widget::button::suggested(label)
+            } else {
+                widget::button::text(label)
+                    .class(super::settings::inactive_category_button_class())
+            }
+            .leading_icon(widget::icon::from_name(icon))
+            .on_press(Message::SelectEffectsTab(tab));
+            tabs.push(button.into());
+        }
+
+        widget::container(
+            widget::flex_row(tabs)
+                .spacing(8)
+                .align_items(Alignment::Center),
+        )
+            .class(cosmic::theme::Container::Card)
+            .padding(8)
             .width(Length::Fill)
-            .height(Length::Fill)
             .into()
     }
 
