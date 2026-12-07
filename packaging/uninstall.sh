@@ -70,6 +70,12 @@ if [ -f "${HOME}/.local/share/plasma/wallpapers/io.github.antwny.aura.wallpaper/
     rm -rf "${HOME}/.local/share/plasma/wallpapers/io.github.antwny.aura.wallpaper"
 fi
 
+GNOME_PLUGIN="${HOME}/.local/share/gnome-shell/extensions/aura-wallpaper@antwny.github.io"
+if [ -f "${GNOME_PLUGIN}/metadata.json" ]; then
+    command -v gnome-extensions >/dev/null 2>&1 && gnome-extensions disable aura-wallpaper@antwny.github.io 2>/dev/null || true
+    rm -rf "${GNOME_PLUGIN}"
+fi
+
 if [ "$MODE" = "system" ]; then
     remove_from_prefix "/usr/local"
 elif [ "$MODE" = "user" ]; then

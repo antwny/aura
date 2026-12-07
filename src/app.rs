@@ -395,6 +395,10 @@ pub enum Message {
     HudAssetsTick,
     StopWallpaper(Option<String>),
     TogglePause,
+    SetPlaybackPaused { paused: bool, output: String },
+    GnomeManualPauseApplied { paused: bool, output: String, success: bool },
+    GnomeRuntimeTick,
+    GnomeRuntimeUpdated(Result<(), String>),
     TogglePauseTarget(String),
     SelectScaling {
         output: String,
@@ -605,8 +609,8 @@ pub enum Message {
     SelectSwitcherPosition(String),
     SelectSwitcherStyle(crate::config::SwitcherStyle),
     CopySwitcherCommand,
-    /// Opens the Hanabi GNOME extension page in the default browser.
-    OpenHanabiPage,
+    InstallGnomePlugin,
+    GnomePluginInstalled(Result<(), String>),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -746,7 +750,8 @@ pub struct AuraApp {
     pub(crate) pending_volume: Option<u8>,
     pending_volume_updated_at: Option<Instant>,
     pub(crate) external_media_playing: bool,
-    pub(crate) gnome_apply_token: u64,
+    pub(crate) gnome_sync_in_flight: bool,
+    pub(crate) gnome_apply_tokens: std::collections::HashMap<String, u64>,
     pub(crate) kde_apply_token: u64,
     pub(crate) kde_plugin_installing: bool,
     notice: Option<Notice>,
@@ -1481,6 +1486,9 @@ impl AuraApp {
     }
 
     fn sync_effects_renderer(&mut self) {
+        if self.desktop_environment() == DesktopEnvironment::Gnome {
+            crate::engine::gnome::sync_policy(&self.config);
+        }
         if self.needs_occlusion_watcher() {
             crate::toplevels::start();
         }
@@ -1847,9 +1855,14 @@ impl AuraApp {
     /// Applies the watcher result per monitor. Manual pauses and global reasons
     /// (game mode, battery, locked session) always win.
     fn apply_occlusion_state(&mut self) -> Task<cosmic::Action<Message>> {
+        if self.backend() == Backend::Gnome {
+            self.sync_effects_renderer();
+            self.sync_tray_playback_state();
+            return Task::none();
+        }
         if !self.uses_mpvpaper() {
             self.sync_effects_renderer();
-            if self.backend() != Backend::Kde {
+            if !matches!(self.backend(), Backend::Kde | Backend::Gnome) {
                 return Task::none();
             }
             let global_reason = self.auto_pause_global_reason();
@@ -1868,7 +1881,10 @@ impl AuraApp {
                     async move {
                         let target = output.clone();
                         let success = tokio::task::spawn_blocking(move || {
-                            crate::engine::kde::set_paused(&target, paused)
+                            match crate::engine::Backend::detect(crate::config::Config::load().backend) {
+                                Backend::Gnome => crate::engine::gnome::set_paused(&target, paused),
+                                _ => crate::engine::kde::set_paused(&target, paused),
+                            }
                         })
                         .await
                         .unwrap_or(false);
@@ -2018,23 +2034,7 @@ impl AuraApp {
     }
 
     fn wallpaper_error_text(&self, err_text: &str) -> String {
-        if crate::engine::gnome::is_active() {
-            if err_text.contains("Hanabi extension is required") {
-                self.language.gnome_hanabi_missing_error().to_string()
-            } else if err_text.contains("has not loaded it")
-                || err_text.contains("Log out and back in")
-            {
-                self.language.gnome_hanabi_not_loaded().to_string()
-            } else if err_text.contains("Could not disable Hanabi") {
-                self.language.gnome_hanabi_disable_failed().to_string()
-            } else if err_text.contains("Hanabi did not start the wallpaper") {
-                self.language.gnome_hanabi_playback_failed().to_string()
-            } else {
-                err_text.to_string()
-            }
-        } else {
-            err_text.to_string()
-        }
+        err_text.to_string()
     }
 
     pub(crate) fn handle_topology_change(
@@ -2600,16 +2600,49 @@ impl cosmic::Application for AuraApp {
         };
         tray_controller.update_state(current_title, false, !config.wallpapers.is_empty());
         tray_controller.update_mute(config.mute);
-        tray_controller.spawn_service(tray);
+        if DesktopEnvironment::detect() != DesktopEnvironment::Gnome {
+            tray_controller.spawn_service(tray);
+        }
 
         let mut engine = WallpaperEngine::new();
         let startup_backend = Backend::detect(config.backend);
         let startup_desktop = DesktopEnvironment::detect();
         let has_initial_action = flags.action.is_some();
+        if startup_backend == Backend::Gnome && !has_initial_action {
+            // A new login starts playback. Avoid replacing the same video a
+            // second time after Shell has already restored its background.
+            for (output, path) in &config.wallpapers {
+                if crate::engine::gnome::wallpaper_path(output).as_deref() == Some(path.as_str()) {
+                    let _ = crate::engine::gnome::reset_startup_pause(output);
+                }
+            }
+        }
+        // A panel command may be the first Aura process in a session. Read the
+        // Shell's actual playback state before handling its toggle action.
+        let initial_gnome_pauses: std::collections::HashMap<String, bool> =
+            if startup_backend == Backend::Gnome {
+                config.wallpapers.keys().filter_map(|output| {
+                    crate::engine::gnome::pause_state(output)
+                        .map(|paused| (output.clone(), paused))
+                }).collect()
+            } else {
+                std::collections::HashMap::new()
+            };
+        let initial_manual_paused_outputs: std::collections::HashSet<String> =
+            initial_gnome_pauses.iter().filter_map(|(output, paused)|
+                (*paused).then_some(output.clone())).collect();
+        let initial_is_paused = initial_gnome_pauses.values().any(|paused| *paused);
+        let initial_is_manual_pause = !initial_gnome_pauses.is_empty()
+            && initial_gnome_pauses.values().all(|paused| *paused);
         if !has_initial_action {
             if startup_backend.uses_desktop_shell_on(startup_desktop) {
                 for (out, path) in &config.wallpapers {
                     if std::path::Path::new(path).exists() {
+                        if startup_backend == Backend::Gnome
+                            && crate::engine::gnome::wallpaper_path(out).as_deref() == Some(path.as_str())
+                        {
+                            continue;
+                        }
                         tasks.push(Task::done(cosmic::Action::App(Message::ApplyWallpaper {
                             video_path: PathBuf::from(path),
                             output: out.clone(),
@@ -2693,8 +2726,16 @@ impl cosmic::Application for AuraApp {
                     let _ = config.save();
                     std::process::exit(0);
                 }
+                "playback-pause" | "playback-resume" => {
+                    tasks.push(Task::done(cosmic::Action::App(Message::SetPlaybackPaused {
+                        paused: action == "playback-pause", output: flags.args.first().cloned().unwrap_or_else(|| "*".into()),
+                    })));
+                }
                 "toggle-pause" | "pause" => {
                     tasks.push(Task::done(cosmic::Action::App(Message::TogglePause)));
+                }
+                "toggle-mute" => {
+                    tasks.push(Task::done(cosmic::Action::App(Message::ToggleMute(!config.mute))));
                 }
                 _ => {}
             }
@@ -2759,7 +2800,7 @@ impl cosmic::Application for AuraApp {
             bar_popover: None,
             is_paused_by_overview: false,
             is_paused_by_locked: false,
-            is_manual_pause: false,
+            is_manual_pause: initial_is_manual_pause,
             pending_applies: 0,
             apply_token: 0,
             videos,
@@ -2768,14 +2809,16 @@ impl cosmic::Application for AuraApp {
             pending_volume: None,
             pending_volume_updated_at: None,
             external_media_playing: false,
-            gnome_apply_token: 0,
+            gnome_sync_in_flight: false,
+            gnome_apply_tokens: std::collections::HashMap::new(),
             kde_apply_token: 0,
             kde_plugin_installing: false,
             notice: None,
             notice_token: 0,
-            is_paused: false,
-            output_pause_states: std::collections::HashMap::new(),
-            manual_paused_outputs: std::collections::HashSet::new(),
+            is_paused: initial_is_paused,
+            output_pause_states: initial_gnome_pauses.into_iter()
+                .map(|(output, paused)| (output, Some(paused))).collect(),
+            manual_paused_outputs: initial_manual_paused_outputs,
             is_paused_by_smart: false,
             is_paused_by_occlusion: std::collections::HashSet::new(),
             auto_pause_overrides: std::collections::HashSet::new(),
@@ -2876,6 +2919,10 @@ impl cosmic::Application for AuraApp {
         app.sort_videos();
         app.update_category_counts();
 
+        if startup_desktop == DesktopEnvironment::Gnome {
+            crate::engine::gnome::sync_policy(&app.config);
+            tasks.push(Task::done(cosmic::Action::App(Message::GnomeRuntimeTick)));
+        }
         tasks.push(app.sync_effects());
 
         // Restore Aura's own wallpaper accent on every desktop, without
@@ -2957,8 +3004,14 @@ impl cosmic::Application for AuraApp {
                     "prev" => Task::done(cosmic::Action::App(Message::PrevWallpaper)),
                     "switcher" => Task::done(cosmic::Action::App(Message::ToggleQuickSwitcher)),
                     "stop" => Task::done(cosmic::Action::App(Message::StopWallpaper(None))),
+                    "playback-pause" | "playback-resume" => Task::done(cosmic::Action::App(Message::SetPlaybackPaused {
+                        paused: action == "playback-pause", output: args.first().cloned().unwrap_or_else(|| "*".into()),
+                    })),
                     "toggle-pause" | "pause" => {
                         Task::done(cosmic::Action::App(Message::TogglePause))
+                    }
+                    "toggle-mute" => {
+                        Task::done(cosmic::Action::App(Message::ToggleMute(!self.config.mute)))
                     }
                     _ => Task::none(),
                 }
@@ -3237,7 +3290,10 @@ impl cosmic::Application for AuraApp {
                 .map(|_| Message::HotplugTick),
         );
 
-        if self.config.smart_pause && !self.config.wallpapers.is_empty() {
+        if self.desktop_environment() == DesktopEnvironment::Gnome {
+            subs.push(cosmic::iced::time::every(Duration::from_secs(3)).map(|_| Message::GnomeRuntimeTick));
+        }
+        if self.desktop_environment() != DesktopEnvironment::Gnome && self.config.smart_pause && !self.config.wallpapers.is_empty() {
             subs.push(
                 cosmic::iced::time::every(Duration::from_secs(3)).map(|_| Message::SmartPauseTick),
             );
@@ -3944,6 +4000,10 @@ impl cosmic::Application for AuraApp {
                 self.config.pause_on_battery = active;
                 self.is_paused_by_battery = false;
                 let _ = self.config.save();
+                if self.desktop_environment() == DesktopEnvironment::Gnome {
+                    crate::engine::gnome::sync_policy(&self.config);
+                    return Task::none();
+                }
                 if !active {
                     self.try_resume_after_auto_reason(self.language.status_battery_resumed());
                 }
@@ -5278,9 +5338,20 @@ impl cosmic::Application for AuraApp {
                 let _ = open::that_detached("https://www.paypal.com/donate/?business=antwnyab@gmail.com&no_recurring=0&currency_code=USD");
             }
 
-            Message::OpenHanabiPage => {
-                let _ = open::that_detached("https://github.com/jeffshee/gnome-ext-hanabi");
+            Message::InstallGnomePlugin => {
+                return Task::perform(async move {
+                    tokio::task::spawn_blocking(crate::engine::gnome::install_plugin)
+                        .await.unwrap_or_else(|error| Err(error.to_string()))
+                }, |result| cosmic::Action::App(Message::GnomePluginInstalled(result)));
             }
+            Message::GnomePluginInstalled(result) => match result {
+                Ok(()) => return self.notify(if crate::engine::gnome::plugin_enabled() {
+                    "Aura GNOME component installed"
+                } else {
+                    "Aura GNOME component installed. Log out and back in to activate it."
+                }),
+                Err(error) => return self.notify_error(error),
+            },
 
             Message::CheckForUpdates { user_initiated } => {
                 if matches!(self.update_status, UpdateStatus::Downloading { .. }) {
@@ -5452,7 +5523,7 @@ impl cosmic::Application for AuraApp {
                     return self
                         .notify_error("No updated Aura executable is available for restart.");
                 };
-                match crate::restart::schedule(target) {
+                match crate::restart::schedule(target, !self.is_window_open) {
                     Ok(guard) => {
                         // Keep the pipe open until this process exits. The helper then
                         // starts Aura after D-Bus releases the single-instance name.
@@ -5494,8 +5565,7 @@ impl cosmic::Application for AuraApp {
                 let volume = self.config.volume;
                 let hwdec = self.config.hwdec.clone();
 
-                // On GNOME, video wallpapers require the Hanabi extension. Detect this proactively
-                // so we can show a helpful toast with an install action instead of a raw engine error.
+                // Select the GNOME backend before dispatching the wallpaper worker.
                 let is_video = video_path
                     .extension()
                     .and_then(|e| e.to_str())
@@ -5508,13 +5578,6 @@ impl cosmic::Application for AuraApp {
                 let kde_desktop = desktop == DesktopEnvironment::Kde;
                 let gnome_backend = backend == Backend::Gnome
                     || (backend == Backend::Static && desktop == DesktopEnvironment::Gnome);
-                if gnome_backend && is_video && !crate::engine::gnome::hanabi_installed() {
-                    return self.notify_with_action(
-                        self.language.gnome_hanabi_required_toast(),
-                        self.language.gnome_hanabi_install_action(),
-                        Message::OpenHanabiPage,
-                    );
-                }
 
                 if backend == Backend::Kde || (backend == Backend::Static && kde_desktop) {
                     self.kde_apply_token = self.kde_apply_token.wrapping_add(1);
@@ -5576,8 +5639,10 @@ impl cosmic::Application for AuraApp {
                 }
 
                 if gnome_backend {
-                    self.gnome_apply_token = self.gnome_apply_token.wrapping_add(1);
-                    let token = self.gnome_apply_token;
+                    let request = crate::engine::gnome::begin_request(&output);
+                    let token = self.gnome_apply_tokens.entry(output.clone()).or_default();
+                    *token = token.wrapping_add(1);
+                    let token = *token;
                     let task_path = video_path.clone();
                     let message_path = video_path.clone();
                     let task_output = output.clone();
@@ -5585,6 +5650,7 @@ impl cosmic::Application for AuraApp {
                     let force_static = self.backend() == Backend::Static;
                     return Task::perform(
                         async move {
+                            let engine_output = task_output.clone();
                             let result = tokio::task::spawn_blocking(move || {
                                 let is_image = task_path
                                     .extension()
@@ -5595,7 +5661,7 @@ impl cosmic::Application for AuraApp {
                                     })
                                     .unwrap_or(false);
                                 if is_image {
-                                    crate::engine::gnome::set_image(&task_path, &task_scaling)
+                                    crate::engine::gnome::apply(&engine_output, &task_path, &task_scaling, false, true, 0, request)
                                 } else if force_static {
                                     let poster =
                                         crate::scanner::thumbs::poster_for_media(&task_path)
@@ -5603,20 +5669,22 @@ impl cosmic::Application for AuraApp {
                                                 "Could not generate a still poster for this video."
                                                     .to_string()
                                             })?;
-                                    crate::engine::gnome::set_image(&poster, &task_scaling)
+                                    crate::engine::gnome::apply(&engine_output, &poster, &task_scaling, false, true, 0, request)?;
+                                    return crate::engine::gnome::wait_ready(&engine_output, &poster, request);
                                 } else {
-                                    crate::engine::gnome::set_video(
+                                    crate::engine::gnome::apply(
+                                        &engine_output,
                                         &task_path,
                                         &task_scaling,
-                                        mute,
-                                        volume,
+                                        true, mute, volume, request,
                                     )
-                                }
+                                 }?;
+                                crate::engine::gnome::wait_ready(&engine_output, &task_path, request)
                             })
                             .await;
                             let result = match result {
                                 Ok(result) => result,
-                                Err(e) => Err(format!("Hanabi apply task failed: {}", e)),
+                                Err(e) => Err(format!("GNOME apply task failed: {}", e)),
                             };
                             Message::GnomeApplyFinished {
                                 video_path: message_path,
@@ -5696,7 +5764,7 @@ impl cosmic::Application for AuraApp {
                 token,
                 result,
             } => {
-                if token != self.gnome_apply_token {
+                if self.gnome_apply_tokens.get(&output) != Some(&token) {
                     return Task::none();
                 }
                 match result {
@@ -5886,6 +5954,9 @@ impl cosmic::Application for AuraApp {
             }
 
             Message::PlaybackRefreshTick => {
+                if self.desktop_environment() == DesktopEnvironment::Gnome {
+                    return self.update(Message::GnomeRuntimeTick);
+                }
                 let engine = Arc::clone(&self.engine);
                 let engine_op_lock = Arc::clone(&self.engine_op_lock);
                 let mut outputs: Vec<String> =
@@ -5945,8 +6016,68 @@ impl cosmic::Application for AuraApp {
                 }
             }
 
+            Message::SetPlaybackPaused { paused, output } => {
+                if self.backend() != Backend::Gnome {
+                    if paused != self.is_paused { return Task::done(cosmic::Action::App(Message::TogglePause)); }
+                    return Task::none();
+                }
+                return Task::perform(async move {
+                    let target = output.clone();
+                    let success = tokio::task::spawn_blocking(move || crate::engine::gnome::set_paused(&target, paused)).await.unwrap_or(false);
+                    Message::GnomeManualPauseApplied { paused, output, success }
+                }, cosmic::Action::App);
+            }
+            Message::GnomeManualPauseApplied { paused, output, success } => {
+                if !success { return self.notify_error("GNOME no pudo cambiar la reproducción."); }
+                let targets = if output == "*" { self.pause_targets() } else { vec![output] };
+                for target in targets {
+                    if paused { self.manual_paused_outputs.insert(target.clone()); }
+                    else { self.manual_paused_outputs.remove(&target); }
+                    self.output_pause_states.insert(target, Some(paused));
+                }
+                self.is_manual_pause = !self.manual_paused_outputs.is_empty();
+                self.is_paused = paused;
+                self.sync_tray_playback_state();
+                return Task::done(cosmic::Action::App(Message::GnomeRuntimeTick));
+            }
+            Message::GnomeRuntimeTick => {
+                if self.gnome_sync_in_flight { return Task::none(); }
+                self.gnome_sync_in_flight = true;
+                let config = self.config.clone();
+                return Task::perform(async move {
+                    let pids = if config.smart_pause { crate::system::game_processes().await } else { Vec::new() };
+                    let battery = crate::system::check_on_battery().await.unwrap_or(false);
+                    tokio::task::spawn_blocking(move || {
+                        crate::engine::gnome::install_plugin()?;
+                        crate::engine::gnome::sync_policy(&config);
+                        crate::engine::gnome::set_game_pids(pids);
+                        crate::engine::gnome::set_on_battery(battery);
+                        crate::engine::gnome::refresh_runtime()
+                    }).await.unwrap_or_else(|e| Err(e.to_string()))
+                }, |result| cosmic::Action::App(Message::GnomeRuntimeUpdated(result)));
+            }
+            Message::GnomeRuntimeUpdated(result) => {
+                self.gnome_sync_in_flight = false;
+                if let Err(error) = result { eprintln!("[Aura GNOME] {error}"); }
+                let runtime = crate::engine::gnome::runtime();
+                if let Some(outputs) = runtime["outputs"].as_object() {
+                    self.is_paused = outputs.values().any(|v| v["reasons"].as_array().is_some_and(|r| !r.is_empty()));
+                    for (name, value) in outputs {
+                        self.output_pause_states.insert(name.clone(), Some(value["reasons"].as_array().is_some_and(|r| !r.is_empty())));
+                    }
+                    self.sync_tray_playback_state();
+                }
+                self.effects_renderer_status = self.effects_manager.status();
+            }
+
             Message::TogglePause => {
-                if self.backend() == Backend::Kde {
+                if self.backend() == Backend::Gnome {
+                    let runtime = crate::engine::gnome::runtime();
+                    let paused = runtime["outputs"].as_object().is_some_and(|outputs|
+                        outputs.values().any(|value| value["reasons"].as_array().is_some_and(|r| !r.is_empty())));
+                    return Task::done(cosmic::Action::App(Message::SetPlaybackPaused { paused: !paused, output: "*".into() }));
+                }
+                if matches!(self.backend(), Backend::Kde | Backend::Gnome) {
                     self.is_manual_pause = !self.is_manual_pause;
                     if self.is_manual_pause {
                         self.manual_paused_outputs
@@ -5981,7 +6112,12 @@ impl cosmic::Application for AuraApp {
             }
 
             Message::TogglePauseTarget(target) => {
-                if self.backend() == Backend::Kde {
+                if self.backend() == Backend::Gnome {
+                    let runtime = crate::engine::gnome::runtime();
+                    let paused = runtime["outputs"][&target]["reasons"].as_array().is_some_and(|r| !r.is_empty());
+                    return Task::done(cosmic::Action::App(Message::SetPlaybackPaused { paused: !paused, output: target }));
+                }
+                if matches!(self.backend(), Backend::Kde | Backend::Gnome) {
                     if !self.manual_paused_outputs.remove(&target) {
                         self.manual_paused_outputs.insert(target);
                     }
@@ -6203,8 +6339,18 @@ impl cosmic::Application for AuraApp {
             }
 
             Message::StopWallpaper(output) => {
+                if self.desktop_environment() == DesktopEnvironment::Gnome {
+                    crate::engine::gnome::begin_request(output.as_deref().unwrap_or("*"));
+                }
                 self.bar_popover = None;
-                self.gnome_apply_token = self.gnome_apply_token.wrapping_add(1);
+                if output.as_deref().is_none_or(|name| name == "*") {
+                    for token in self.gnome_apply_tokens.values_mut() {
+                        *token = token.wrapping_add(1);
+                    }
+                } else if let Some(name) = output.as_ref() {
+                    let token = self.gnome_apply_tokens.entry(name.clone()).or_default();
+                    *token = token.wrapping_add(1);
+                }
                 self.kde_apply_token = self.kde_apply_token.wrapping_add(1);
                 let previous_path = self.config.current.clone();
                 let stop_all = output.is_none() || output.as_deref() == Some("*");
@@ -6213,17 +6359,12 @@ impl cosmic::Application for AuraApp {
                     self.config.current = None;
                 } else if let Some(out) = output.as_ref() {
                     self.config.wallpapers.remove(out);
-                    if self.backend() == Backend::Gnome {
-                        self.config.wallpapers.clear();
-                        self.config.current = None;
-                    } else {
-                        self.config.current = self
-                            .config
-                            .wallpapers
-                            .get("*")
-                            .cloned()
-                            .or_else(|| self.config.wallpapers.values().next().cloned());
-                    }
+                    self.config.current = self
+                        .config
+                        .wallpapers
+                        .get("*")
+                        .cloned()
+                        .or_else(|| self.config.wallpapers.values().next().cloned());
                 }
                 self.is_paused = false;
                 self.is_manual_pause = false;
@@ -6269,7 +6410,7 @@ impl cosmic::Application for AuraApp {
                         .cloned()
                         .unwrap_or_else(|| "fit".into());
                     let _ = tokio::task::spawn_blocking(move || match backend {
-                        Backend::Gnome => crate::engine::gnome::stop(),
+                        Backend::Gnome => crate::engine::gnome::stop(Some(&target_output)),
                         Backend::Kde => {
                             if let Some(path) = previous_path {
                                 if let Some(poster) = crate::scanner::thumbs::poster_for_media(
@@ -6436,6 +6577,11 @@ impl cosmic::Application for AuraApp {
 
             Message::ToggleSmartPause(active) => {
                 self.config.smart_pause = active;
+                if self.desktop_environment() == DesktopEnvironment::Gnome {
+                    let _ = self.config.save();
+                    crate::engine::gnome::sync_policy(&self.config);
+                    return Task::none();
+                }
                 if !active {
                     // Disabling smart pause must also release pauses that were
                     // triggered by game, overview or lock detection. Otherwise
@@ -6455,6 +6601,10 @@ impl cosmic::Application for AuraApp {
                 self.auto_pause_overrides.clear();
                 self.last_occlusion_revision = 0;
                 let _ = self.config.save();
+                if self.desktop_environment() == DesktopEnvironment::Gnome {
+                    crate::engine::gnome::sync_policy(&self.config);
+                    return Task::none();
+                }
                 if active && self.uses_mpvpaper() && self.occlusion_watcher_supported() {
                     crate::toplevels::start();
                 } else {
@@ -6740,6 +6890,10 @@ impl cosmic::Application for AuraApp {
             }
 
             Message::HotplugTick => {
+                if self.desktop_environment() == DesktopEnvironment::Gnome {
+                    return Task::perform(async { tokio::task::spawn_blocking(detect_outputs).await.unwrap_or_default() },
+                        |outputs| cosmic::Action::App(Message::OutputsUpdated(outputs)));
+                }
                 // Never wait on the engine from the UI thread: a wallpaper
                 // apply holds it for the whole transactional spawn. Skip this
                 // tick and try again on the next one instead of freezing.
@@ -6828,6 +6982,7 @@ impl cosmic::Application for AuraApp {
             }
 
             Message::SmartPauseTick => {
+                if self.desktop_environment() == DesktopEnvironment::Gnome { return Task::none(); }
                 if self.config.smart_pause && !self.config.wallpapers.is_empty() {
                     return Task::perform(
                         async {
@@ -6932,6 +7087,10 @@ impl cosmic::Application for AuraApp {
             Message::SelectAutoPauseMode(mode) => {
                 self.config.auto_pause_mode = mode;
                 let _ = self.config.save();
+                if self.desktop_environment() == DesktopEnvironment::Gnome {
+                    crate::engine::gnome::sync_policy(&self.config);
+                    return Task::none();
+                }
                 self.is_paused_by_occlusion.clear();
                 self.auto_pause_overrides.clear();
                 self.last_occlusion_revision = 0;
@@ -6957,6 +7116,7 @@ impl cosmic::Application for AuraApp {
             }
 
             Message::GameModeChanged(in_game) => {
+                if self.desktop_environment() == DesktopEnvironment::Gnome { return Task::none(); }
                 self.is_paused_by_smart = in_game;
                 if in_game {
                     self.pause_for_auto_reason(self.language.status_game_paused());
@@ -6974,6 +7134,10 @@ impl cosmic::Application for AuraApp {
             }
 
             Message::BatteryStateChanged(Some(on_battery)) => {
+                if self.desktop_environment() == DesktopEnvironment::Gnome {
+                    crate::engine::gnome::set_on_battery(on_battery);
+                    return Task::none();
+                }
                 self.is_paused_by_battery = on_battery && self.config.pause_on_battery;
                 if self.is_paused_by_battery {
                     self.pause_for_auto_reason(self.language.status_battery_paused());

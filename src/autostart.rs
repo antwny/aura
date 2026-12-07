@@ -205,8 +205,6 @@ fn xdg_contents(exec_cmd: &str, try_exec: &str) -> String {
         NoDisplay=true\n\
         Hidden=false\n\
         X-GNOME-Autostart-enabled=true\n\
-        X-GNOME-Autostart-Phase=Applications\n\
-        X-GNOME-Autostart-Delay=2\n\
         X-Cosmic-Autostart-enabled=true\n\
         X-KDE-autostart-after=panel\n\
         X-KDE-autostart-phase=2\n\
@@ -492,6 +490,7 @@ mod tests {
         assert!(content.contains("TryExec=/opt/aura"));
         assert!(content.contains("X-Cosmic-Autostart-enabled=true"));
         assert!(content.contains("X-GNOME-Autostart-enabled=true"));
+        assert!(!content.contains("X-GNOME-Autostart-Phase"));
         assert!(content.contains("X-KDE-autostart-after=panel"));
     }
 

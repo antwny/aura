@@ -869,10 +869,10 @@ impl WallpaperEngine {
         preserve_overrides: bool,
     ) -> Result<u32, std::io::Error> {
         if crate::engine::gnome::is_active() {
-            let result = self.set_wallpaper_gnome(video_path, scaling, mute, volume);
+            let result = self.set_wallpaper_gnome(output, video_path, scaling, mute, volume);
             if result.is_ok() {
-                self.current_paths.clear();
-                self.current_paths.insert("*".to_string(), video_path.to_string());
+                if output == "*" { self.current_paths.clear(); }
+                self.current_paths.insert(output.to_string(), video_path.to_string());
             }
             return result;
         }
@@ -1293,8 +1293,7 @@ impl WallpaperEngine {
         Ok(pid)
     }
 
-    // GNOME has a single desktop background, so every output maps to "*".
-    fn set_wallpaper_gnome(&mut self, video_path: &str, scaling: &str, mute: bool, volume: u8) -> Result<u32, std::io::Error> {
+    fn set_wallpaper_gnome(&mut self, output: &str, video_path: &str, scaling: &str, mute: bool, volume: u8) -> Result<u32, std::io::Error> {
         let path = std::path::Path::new(video_path);
         let is_image = path
             .extension()
@@ -1302,16 +1301,16 @@ impl WallpaperEngine {
             .map(|ext| crate::scanner::IMAGE_EXTENSIONS.contains(&ext.to_lowercase().as_str()))
             .unwrap_or(false);
         let result = if is_image {
-            crate::engine::gnome::set_image(path, scaling)
+            crate::engine::gnome::set_image(output, path, scaling)
         } else {
-            crate::engine::gnome::set_video(path, scaling, mute, volume)
+            crate::engine::gnome::set_video(output, path, scaling, mute, volume)
         };
         result.map_err(|e| {
             eprintln!("[Aura Engine] {}", e);
             std::io::Error::new(std::io::ErrorKind::Other, e)
         })?;
-        self.output_is_image.clear();
-        self.output_is_image.insert("*".to_string(), is_image);
+        if output == "*" { self.output_is_image.clear(); }
+        self.output_is_image.insert(output.to_string(), is_image);
         self.is_paused = false;
         Ok(0)
     }
@@ -1363,7 +1362,7 @@ impl WallpaperEngine {
 
     pub fn set_scaling(&mut self, output: &str, scaling: &str) -> bool {
         if crate::engine::gnome::is_active() {
-            return crate::engine::gnome::set_scaling(scaling);
+            return crate::engine::gnome::set_scaling(output, scaling);
         }
         self.ensure_sockets_discovered();
         if let Some(sock) = self.sockets.get(output) {
@@ -1407,7 +1406,7 @@ impl WallpaperEngine {
     /// precedence over the shared wildcard player.
     pub fn output_pause_state(&mut self, output: &str) -> Option<bool> {
         if crate::engine::gnome::is_active() {
-            return Some(self.is_paused);
+            return crate::engine::gnome::pause_state(output);
         }
         self.ensure_sockets_discovered();
         let sock = self.sockets.get(output).or_else(|| self.sockets.get("*"))?;
@@ -1420,7 +1419,7 @@ impl WallpaperEngine {
         let mut states = HashMap::new();
         for output in outputs {
             let state = if crate::engine::gnome::is_active() {
-                Some(self.is_paused)
+                crate::engine::gnome::pause_state(output)
             } else if let Some(sock) = self.sockets.get(output).or_else(|| self.sockets.get("*")) {
                 *queried.entry(sock.clone()).or_insert_with(|| ipc_get_pause(sock))
             } else {
@@ -1439,11 +1438,7 @@ impl WallpaperEngine {
     /// If the output has no dedicated player, its wildcard player is used.
     pub fn set_output_paused(&mut self, output: &str, paused: bool) -> bool {
         if crate::engine::gnome::is_active() {
-            if paused {
-                crate::engine::gnome::pause();
-            } else {
-                crate::engine::gnome::play();
-            }
+            if !crate::engine::gnome::set_paused(output, paused) { return false; }
             self.is_paused = paused;
             return true;
         }
@@ -1569,7 +1564,7 @@ impl WallpaperEngine {
 
     pub fn stop_output(&mut self, output: &str) {
         if crate::engine::gnome::is_active() {
-            crate::engine::gnome::stop();
+            crate::engine::gnome::stop(Some(output));
             self.sockets.clear();
             self.output_is_image.clear();
             self.current_paths.clear();
@@ -1628,7 +1623,7 @@ impl WallpaperEngine {
 
     pub fn stop_all(&mut self) {
         if crate::engine::gnome::is_active() {
-            crate::engine::gnome::stop();
+            crate::engine::gnome::stop(None);
             self.processes.clear();
             self.sockets.clear();
             self.output_is_image.clear();

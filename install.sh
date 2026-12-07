@@ -17,7 +17,7 @@ RED="$(tput setaf 1 2>/dev/null || printf '')"
 RESET="$(tput sgr0 2>/dev/null || printf '')"
 
 echo "${BLUE}${BOLD}🌌 Aura — The definitive live wallpaper engine for COSMIC Desktop${RESET}"
-echo "${BLUE}   │ (Experimental GNOME & KDE Plasma support)${RESET}"
+echo "${BLUE}   │ (GNOME 51 and KDE Plasma support)${RESET}"
 echo "────────────────────────────────────────────────────────────"
 
 # 1. Check OS and Architecture
@@ -185,7 +185,7 @@ INSTALLED_MPV="${HOME}/.local/bin/mpvpaper"
 if [ ! -x "$INSTALLED_MPV" ]; then
     INSTALLED_MPV="/usr/local/bin/mpvpaper"
 fi
-if [ -x "$INSTALLED_MPV" ]; then
+if [[ ! "${XDG_CURRENT_DESKTOP:-}" =~ [Gg][Nn][Oo][Mm][Ee] ]] && [ -x "$INSTALLED_MPV" ]; then
     if ! "$INSTALLED_MPV" -h >/dev/null 2>&1; then
         DEPS_MISSING_FLAG=1
     fi
@@ -221,15 +221,25 @@ elif [[ "$DESKTOP_ENV" =~ [Nn][Ii][Rr][Ii] ]] || [ -n "${NIRI_SOCKET:-}" ]; then
     echo "  • Quick Switcher HUD con transparencia y respuesta instantánea."
 elif [[ "$DESKTOP_ENV" =~ [Gg][Nn][Oo][Mm][Ee] ]]; then
     echo ""
-    echo "${YELLOW}⚠️  Entorno detectado: GNOME Wayland (Soporte Experimental)${RESET}"
-    echo "  • Fondos estáticos: Funcionan de forma nativa mediante GSettings."
-    echo "  • Fondos animados (Live): Requieren la extensión externa Hanabi (gnome-ext-hanabi)."
-    echo "  • Quick Switcher HUD: Debido a que Mutter no implementa layer-shell, el fondo puede lucir oscuro."
+    echo "${GREEN}🌟 Entorno detectado: GNOME Wayland${RESET}"
+    echo "  • GNOME 51: Aura instala su propio componente de Shell al aplicar un fondo."
+    echo "  • Requiere GJS, GTK 4, GStreamer y códecs de vídeo del sistema."
+    echo "  • Tras instalar el componente por primera vez, puede ser necesario cerrar sesión."
+    if ! command -v gjs >/dev/null 2>&1 || ! command -v cava >/dev/null 2>&1; then
+        echo "  • Faltan GJS o CAVA. Instálalos junto con GTK 4 y los plugins GStreamer de vídeo."
+        if command -v apt >/dev/null 2>&1; then
+            echo "    sudo apt install gjs gir1.2-gtk-4.0 gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav cava"
+        elif command -v dnf >/dev/null 2>&1; then
+            echo "    sudo dnf install gjs gtk4 gstreamer1-plugins-good gstreamer1-plugins-bad-free gstreamer1-libav cava"
+        elif command -v pacman >/dev/null 2>&1; then
+            echo "    sudo pacman -S --needed gjs gtk4 gst-plugins-good gst-plugins-bad gst-libav cava"
+        fi
+    fi
 elif [[ "$DESKTOP_ENV" =~ [Kk][Dd][Ee] ]] || [[ "$DESKTOP_ENV" =~ [Pp][Ll][Aa][Ss][Mm][Aa] ]]; then
     echo ""
-    echo "${YELLOW}⚠️  Entorno detectado: KDE Plasma (Soporte Experimental)${RESET}"
+    echo "${GREEN}🌟 Entorno detectado: KDE Plasma${RESET}"
     echo "  • Fondos estáticos: Se aplican mediante la API nativa de Plasma."
-    echo "  • Fondos animados (Live): Requieren Smart Video Wallpaper Reborn."
+    echo "  • Fondos animados (Live): usan el componente Plasma incluido en Aura."
 fi
 
 # If dependencies are missing, the VERY LAST output in the terminal must be this impossible-to-miss alert:

@@ -91,17 +91,14 @@ fn process_is_zombie(stat: &str) -> bool {
         .unwrap_or(false)
 }
 
+pub async fn game_processes() -> Vec<u32> {
+    let mut pids = tokio::task::spawn_blocking(scan_game_processes).await.unwrap_or_default();
+    if let Some(games) = check_gamemode().await { pids.extend(games); }
+    pids.sort_unstable(); pids.dedup(); pids
+}
+
 pub async fn check_if_fullscreen_game_active() -> bool {
-    let game_pids = tokio::task::spawn_blocking(scan_game_processes)
-        .await
-        .unwrap_or_default();
-    let mut game_pids = game_pids;
-    // GameMode's ListGames response includes each registered game PID.
-    if let Some(pids) = check_gamemode().await {
-        game_pids.extend(pids);
-    }
-    game_pids.sort_unstable();
-    game_pids.dedup();
+    let game_pids = game_processes().await;
     if game_pids.is_empty() {
         return false;
     }
@@ -125,7 +122,9 @@ fn scan_game_processes() -> Vec<u32> {
         let exe = std::fs::read_link(path.join("exe")).ok();
         let text = String::from_utf8_lossy(&cmdline);
         let exe_name = exe.as_ref().and_then(|p| p.file_name()).map(|s| s.to_string_lossy());
-        if is_heavy_process_cmdline(&text) || exe_name.as_deref().is_some_and(is_heavy_process_name) {
+        let argv0 = text.split('\0').next().unwrap_or_default();
+        let command_name = std::path::Path::new(argv0).file_name().and_then(|s| s.to_str()).unwrap_or_default();
+        if exe_name.as_deref().is_some_and(is_heavy_process_name) || is_heavy_process_name(command_name) {
             pids.push(pid);
         }
     }

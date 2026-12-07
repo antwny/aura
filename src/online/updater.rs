@@ -164,30 +164,34 @@ where
 
     let target_dir = install_dir()?;
     let target_bin = target_dir.join("aura");
-    install_binary(&new_bin, &target_bin)?;
-
-    if let Some(new_mpvpaper) = find_archive_member(&extract_dir, "mpvpaper") {
-        validate_linux_binary(&new_mpvpaper)?;
-        let target_mpvpaper = target_dir.join("mpvpaper");
-        if let Err(e) = install_binary(&new_mpvpaper, &target_mpvpaper) {
-            eprintln!("[Aura Updater] Aura was updated, but mpvpaper could not be replaced: {}", e);
+    let mut members = vec![(new_bin, target_bin.clone())];
+    for name in ["mpvpaper", "aura-effects", "aura-depth"] {
+        if let Some(source) = find_archive_member(&extract_dir, name) {
+            validate_linux_binary(&source)?;
+            members.push((source, target_dir.join(name)));
         }
     }
-
-    if let Some(new_effects) = find_archive_member(&extract_dir, "aura-effects") {
-        validate_linux_binary(&new_effects)?;
-        let target_effects = target_dir.join("aura-effects");
-        if let Err(e) = install_binary(&new_effects, &target_effects) {
-            eprintln!("[Aura Updater] Aura was updated, but aura-effects could not be replaced: {}", e);
-        }
+    // Validate and stage the whole release before replacing any installed file.
+    let staging = tempfile::tempdir_in(&target_dir)
+        .map_err(|e| format!("Could not stage update: {e}"))?;
+    for (source, target) in &members {
+        let staged = staging.path().join(target.file_name().unwrap());
+        std::fs::copy(source, &staged)
+            .map_err(|e| format!("Could not stage {}: {e}", target.display()))?;
+        validate_linux_binary(&staged)?;
     }
-
-    if let Some(new_depth) = find_archive_member(&extract_dir, "aura-depth") {
-        validate_linux_binary(&new_depth)?;
-        let target_depth = target_dir.join("aura-depth");
-        if let Err(e) = install_binary(&new_depth, &target_depth) {
-            eprintln!("[Aura Updater] Aura was updated, but aura-depth could not be installed: {}", e);
+    let mut installed: Vec<PathBuf> = Vec::new();
+    for (_, target) in &members {
+        let staged = staging.path().join(target.file_name().unwrap());
+        if let Err(error) = install_binary(&staged, target) {
+            for previous in installed.into_iter().rev() {
+                let backup = previous.with_extension("bak");
+                if backup.exists() { let _ = std::fs::copy(backup, &previous); }
+                else { let _ = std::fs::remove_file(previous); }
+            }
+            return Err(format!("Update rolled back: {error}"));
         }
+        installed.push(target.clone());
     }
 
     Ok(target_bin.to_string_lossy().to_string())

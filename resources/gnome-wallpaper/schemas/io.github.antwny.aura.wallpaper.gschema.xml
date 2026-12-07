@@ -1,0 +1,22 @@
+<schemalist>
+  <schema id="io.github.antwny.aura.wallpaper" path="/io/github/antwny/aura/wallpaper/">
+    <key name="state" type="s">
+      <default>'{}'</default>
+      <summary>Wallpaper state managed by Aura</summary>
+    </key>
+    <key name="auto-pause" type="b">
+      <default>true</default>
+    </key>
+    <key name="paused-monitors" type="s">
+      <default>'[]'</default>
+    </key>
+    <key name="policy" type="s"><default>'{}'</default></key>
+    <key name="pause-reasons" type="s"><default>'{}'</default></key>
+    <key name="runtime" type="s"><default>'{}'</default></key>
+    <key name="game-pids" type="s"><default>'[]'</default></key>
+    <key name="on-battery" type="b"><default>false</default></key>
+    <key name="effects" type="s">
+      <default>'{"outputs":[]}'</default>
+    </key>
+  </schema>
+</schemalist>

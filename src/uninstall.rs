@@ -300,6 +300,20 @@ fn remove_user_hooks(failures: &mut Vec<String>) {
                 failures.push(format!("{}: {}", wallpaper.display(), error));
             }
         }
+
+        let gnome = data.join("gnome-shell/extensions/aura-wallpaper@antwny.github.io");
+        let aura_gnome = std::fs::read(gnome.join("metadata.json"))
+            .ok()
+            .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok())
+            .is_some_and(|metadata| metadata["uuid"] == "aura-wallpaper@antwny.github.io");
+        if aura_gnome {
+            let _ = Command::new("gnome-extensions")
+                .args(["disable", "aura-wallpaper@antwny.github.io"])
+                .stdout(Stdio::null()).stderr(Stdio::null()).status();
+            if let Err(error) = std::fs::remove_dir_all(&gnome) {
+                failures.push(format!("{}: {}", gnome.display(), error));
+            }
+        }
     }
 }
 

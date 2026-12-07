@@ -32,11 +32,13 @@ use serde::Deserialize;
 use smithay_client_toolkit::{
     compositor::{CompositorHandler, CompositorState},
     delegate_compositor, delegate_layer, delegate_output, delegate_registry, delegate_seat,
+    delegate_xdg_shell, delegate_xdg_window,
     output::{OutputHandler, OutputState},
     registry::{ProvidesRegistryState, RegistryState},
     registry_handlers,
     seat::{Capability, SeatHandler, SeatState},
     shell::{
+        xdg::{XdgShell, window::{Window, WindowConfigure, WindowDecorations, WindowHandler}},
         wlr_layer::{
             Anchor, KeyboardInteractivity, Layer, LayerShell, LayerShellHandler, LayerSurface,
             LayerSurfaceConfigure,
@@ -169,11 +171,17 @@ const CONTROL_MAX_MESSAGE_BYTES: usize = 4096;
 #[serde(deny_unknown_fields)]
 struct ControlSnapshot {
     paused_outputs: Vec<String>,
+    #[serde(default)]
+    cursor: Option<[f32; 2]>,
+    #[serde(default)]
+    strength: Option<f32>,
 }
 
 #[derive(Default)]
 struct ControlParser {
     buffer: Vec<u8>,
+    cursor: Option<[f32; 2]>,
+    strength: Option<f32>,
 }
 
 impl ControlParser {
@@ -191,6 +199,12 @@ impl ControlParser {
                 {
                     return Err("Control snapshot exceeds output/name limits".into());
                 }
+                if snapshot.cursor.is_some_and(|xy| xy.iter().any(|v| !v.is_finite() || v.abs() > 1.0))
+                    || snapshot.strength.is_some_and(|v| !v.is_finite() || !(0.1..=1.0).contains(&v)) {
+                    return Err("Invalid cursor/strength control value".into());
+                }
+                self.cursor = snapshot.cursor;
+                self.strength = snapshot.strength;
                 latest = Some(snapshot.paused_outputs.into_iter().collect());
                 self.buffer.clear();
             } else {
@@ -590,6 +604,23 @@ enum Kind {
     Spectrum,
 }
 
+enum RenderSurface {
+    Layer(LayerSurface),
+    Window(Window),
+}
+
+impl RenderSurface {
+    fn wl_surface(&self) -> &wl_surface::WlSurface {
+        match self { Self::Layer(layer) => layer.wl_surface(), Self::Window(window) => window.wl_surface() }
+    }
+    fn set_buffer_scale(&self, scale: u32) { self.wl_surface().set_buffer_scale(scale.max(1) as i32); }
+    fn commit(&self) { self.wl_surface().commit(); }
+    fn set_size(&self, width: u32, height: u32) {
+        if let Self::Layer(layer) = self { layer.set_size(width, height); }
+    }
+    fn set_input_region(&self, region: Option<&wl_region::WlRegion>) { self.wl_surface().set_input_region(region); }
+}
+
 struct EffectSurface {
     kind: Kind,
     output_name: String,
@@ -597,7 +628,7 @@ struct EffectSurface {
     last_cursor_update: Instant,
     paused: bool,
     needs_redraw: bool,
-    layer: LayerSurface,
+    layer: RenderSurface,
     wsurf: wgpu::Surface<'static>,
     pipeline: wgpu::RenderPipeline,
     bind_group: wgpu::BindGroup,
@@ -629,7 +660,11 @@ struct App {
     seat_state: SeatState,
     output_state: OutputState,
     compositor_state: CompositorState,
-    layer_shell: LayerShell,
+    layer_shell: Option<LayerShell>,
+    xdg_shell: Option<XdgShell>,
+    gnome: bool,
+    external_cursor: [f32; 2],
+    frames: u64,
     raw_compositor: wl_compositor::WlCompositor,
     gpu: Option<Gpu>,
     surfaces: Vec<EffectSurface>,
@@ -652,12 +687,14 @@ fn main() {
     let mut config_path: Option<PathBuf> = None;
     let mut parent_pid: Option<u32> = None;
     let mut control_stdin = false;
+    let mut gnome = false;
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--config" => config_path = args.next().map(PathBuf::from),
             "--parent-pid" => parent_pid = args.next().and_then(|v| v.parse().ok()),
             "--control-stdin" => control_stdin = true,
+            "--gnome" => gnome = true,
             other => eprintln!("aura-effects: ignoring unknown argument {other}"),
         }
     }
@@ -681,7 +718,7 @@ fn main() {
         std::process::exit(0);
     }
 
-    if let Err(error) = run(config, parent_pid, control_stdin) {
+    if let Err(error) = run(config, parent_pid, control_stdin, gnome) {
         eprintln!("aura-effects: {error}");
         std::process::exit(1);
     }
@@ -691,6 +728,7 @@ fn run(
     config: EffectsConfig,
     parent_pid: Option<u32>,
     control_stdin: bool,
+    gnome: bool,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let mut control = control_stdin.then(ControlInput::stdin).transpose()?;
     // Leave through the render loop so cursor sessions close before the process exits.
@@ -704,7 +742,8 @@ fn run(
     let qh: QueueHandle<App> = event_queue.handle();
 
     let compositor_state = CompositorState::bind(&globals, &qh)?;
-    let layer_shell = LayerShell::bind(&globals, &qh)?;
+    let layer_shell = if gnome { None } else { Some(LayerShell::bind(&globals, &qh)?) };
+    let xdg_shell = if gnome { Some(XdgShell::bind(&globals, &qh)?) } else { None };
     let raw_compositor = globals.bind::<wl_compositor::WlCompositor, App, ()>(&qh, 1..=6, ())?;
     let output_state = OutputState::new(&globals, &qh);
     let seat_state = SeatState::new(&globals, &qh);
@@ -716,6 +755,10 @@ fn run(
         output_state,
         compositor_state,
         layer_shell,
+        xdg_shell,
+        gnome,
+        external_cursor: [0.0; 2],
+        frames: 0,
         raw_compositor,
         gpu: None,
         surfaces: Vec::new(),
@@ -773,17 +816,23 @@ fn run(
 
         if let Some(parallax) = &output_cfg.parallax {
             let surface = app.compositor_state.create_surface(&qh);
-            let layer = app.layer_shell.create_layer_surface(
-                &qh,
-                surface,
-                Layer::Bottom,
-                Some("aura-parallax"),
-                Some(&output),
-            );
-            layer.set_anchor(Anchor::TOP | Anchor::BOTTOM | Anchor::LEFT | Anchor::RIGHT);
-            layer.set_keyboard_interactivity(KeyboardInteractivity::None);
-            layer.set_exclusive_zone(-1);
-            layer.set_size(0, 0);
+            let layer = if let Some(xdg) = app.xdg_shell.as_ref() {
+                let window = xdg.create_window(surface, WindowDecorations::ClientOnly, &qh);
+                window.set_title(format!("aura-wallpaper:{}", output_cfg.name));
+                window.set_app_id("io.github.antwny.aura.wallpaper.renderer");
+                let size = (logical_size.0.max(1) as u32, logical_size.1.max(1) as u32);
+                window.set_min_size(Some(size));
+                window.set_max_size(Some(size));
+                RenderSurface::Window(window)
+            } else {
+                let layer = app.layer_shell.as_ref().unwrap().create_layer_surface(
+                    &qh, surface, Layer::Bottom, Some("aura-parallax"), Some(&output));
+                layer.set_anchor(Anchor::TOP | Anchor::BOTTOM | Anchor::LEFT | Anchor::RIGHT);
+                layer.set_keyboard_interactivity(KeyboardInteractivity::None);
+                layer.set_exclusive_zone(-1);
+                layer.set_size(0, 0);
+                RenderSurface::Layer(layer)
+            };
             let _ = layer.set_buffer_scale(scale);
 
             // Fully click-through: the wallpaper must never steal desktop input.
@@ -803,6 +852,7 @@ fn run(
                 output_name: output_cfg.name.clone(),
                 layer,
                 scale,
+                initial_size: if gnome { (logical_size.0.max(1) as u32, logical_size.1.max(1) as u32) } else { (1, 1) },
                 image: Some(image),
                 depth,
                 image_size: (image_width as f32, image_height as f32),
@@ -822,10 +872,11 @@ fn run(
         }
 
         if let Some(spectrum) = &output_cfg.spectrum {
+            if gnome { continue; }
             let height = ((logical_size.1 as f32) * (spectrum.height_pct as f32 / 100.0))
                 .clamp(40.0, logical_size.1 as f32) as u32;
             let surface = app.compositor_state.create_surface(&qh);
-            let layer = app.layer_shell.create_layer_surface(
+            let layer = app.layer_shell.as_ref().unwrap().create_layer_surface(
                 &qh,
                 surface,
                 Layer::Bottom,
@@ -851,8 +902,9 @@ fn run(
             pending.push(PendingSurface {
                 kind: Kind::Spectrum,
                 output_name: output_cfg.name.clone(),
-                layer,
+                layer: RenderSurface::Layer(layer),
                 scale,
+                initial_size: if gnome { (logical_size.0.max(1) as u32, logical_size.1.max(1) as u32) } else { (1, 1) },
                 image: None,
                 depth: None,
                 image_size: (1.0, 1.0),
@@ -991,7 +1043,7 @@ fn run(
 
     let has_spectrum = app.surfaces.iter().any(|s| s.kind == Kind::Spectrum);
     let has_parallax = app.surfaces.iter().any(|s| s.kind == Kind::Parallax);
-    let cursor = has_parallax.then(|| {
+    let cursor = (has_parallax && !gnome).then(|| {
         CursorTracker::start(
             app.surfaces
                 .iter()
@@ -1002,6 +1054,7 @@ fn run(
     });
     let started = Instant::now();
     let mut last_draw = Instant::now();
+    let mut last_report = Instant::now() - Duration::from_secs(1);
 
     loop {
         if SHUTDOWN_REQUESTED.load(Ordering::Relaxed) {
@@ -1060,12 +1113,26 @@ fn run(
                     Ok((snapshot, false)) => {
                         if let Some(snapshot) = snapshot {
                             app.set_paused_outputs(&snapshot);
+                            if gnome {
+                                if let Some(input) = control.as_ref() {
+                                    if let Some(cursor) = input.parser.cursor { app.external_cursor = cursor; }
+                                    if let Some(strength) = input.parser.strength {
+                                        for surface in &mut app.surfaces {
+                                            if surface.strength != strength {
+                                                surface.strength = strength;
+                                                surface.needs_redraw = true;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                     closed => {
                         if let Err(error) = closed {
                             eprintln!("aura-effects: {error}");
                         }
+                        if gnome { app.shutdown(); return Ok(()); }
                         control = None;
                         app.set_paused_outputs(&HashSet::new());
                     }
@@ -1084,6 +1151,13 @@ fn run(
             }
         }
 
+        if gnome && last_report.elapsed() >= Duration::from_secs(1) {
+            last_report = Instant::now();
+            println!("{}", serde_json::json!({"protocol": 2, "ready": app.frames > 0,
+                "video": false, "playing": false, "frames": app.frames,
+                "cursor": app.external_cursor, "error": ""}));
+            let _ = std::io::stdout().flush();
+        }
         app.poll_levels();
         if has_spectrum
             && app.surfaces.iter().any(|s| s.kind == Kind::Spectrum && !s.paused)
@@ -1127,9 +1201,10 @@ fn run(
 // ---------------------------------------------------------------------------
 
 struct PendingSurface {
+    initial_size: (u32, u32),
     kind: Kind,
     output_name: String,
-    layer: LayerSurface,
+    layer: RenderSurface,
     scale: u32,
     image: Option<(u32, u32, Vec<u8>)>,
     depth: Option<(u32, u32, Vec<u8>)>,
@@ -1348,7 +1423,7 @@ fn create_effect_surface(
         format,
         alpha_mode,
         configured: false,
-        size: (1, 1),
+        size: pending.initial_size,
         scale: pending.scale,
         last_drawn: Instant::now(),
         image_size: pending.image_size,
@@ -1471,7 +1546,7 @@ impl App {
     fn set_paused_outputs(&mut self, outputs: &HashSet<String>) {
         let now = Instant::now();
         for surface in &mut self.surfaces {
-            let paused = surface.auto_pause && outputs.contains(&surface.output_name);
+            let paused = (self.gnome || surface.auto_pause) && outputs.contains(&surface.output_name);
             if !set_cursor_paused(
                 &mut surface.paused,
                 paused,
@@ -1628,9 +1703,9 @@ impl App {
                 let target = if surface.paused {
                     surface.cursor
                 } else {
-                    cursor
+                    if self.gnome { self.external_cursor } else { cursor
                         .map(|tracker| tracker.position(&surface.output_name))
-                        .unwrap_or([0.0; 2])
+                        .unwrap_or([0.0; 2]) }
                 };
                 let moved = smooth_active_cursor(
                     &mut surface.cursor,
@@ -1650,6 +1725,7 @@ impl App {
                 levels
             };
             if draw_surface(gpu, surface, visible_levels, elapsed) {
+                self.frames += 1;
                 surface.needs_redraw = false;
                 surface.last_drawn = Instant::now();
             } else {
@@ -2111,6 +2187,21 @@ impl SeatHandler for App {
     fn remove_seat(&mut self, _: &Connection, _: &QueueHandle<Self>, _: wl_seat::WlSeat) {}
 }
 
+impl WindowHandler for App {
+    fn request_close(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &Window) {
+        SHUTDOWN_REQUESTED.store(true, Ordering::Relaxed);
+    }
+    fn configure(&mut self, _: &Connection, _: &QueueHandle<Self>, window: &Window,
+        configure: WindowConfigure, _: u32) {
+        for surface in self.surfaces.iter_mut().filter(|s| s.layer.wl_surface() == window.wl_surface()) {
+            let width = configure.new_size.0.map(|v| v.get()).unwrap_or(surface.size.0);
+            let height = configure.new_size.1.map(|v| v.get()).unwrap_or(surface.size.1);
+            surface.size = (width.max(1), height.max(1));
+            if let Some(gpu) = self.gpu.as_ref() { surface.configure(gpu); }
+        }
+    }
+}
+
 impl LayerShellHandler for App {
     fn closed(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &LayerSurface) {
         SHUTDOWN_REQUESTED.store(true, Ordering::Relaxed);
@@ -2217,6 +2308,8 @@ delegate_compositor!(App);
 delegate_output!(App);
 delegate_seat!(App);
 delegate_layer!(App);
+delegate_xdg_shell!(App);
+delegate_xdg_window!(App);
 delegate_registry!(App);
 
 #[cfg(test)]

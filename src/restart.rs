@@ -3,7 +3,7 @@ use std::io::Read;
 use std::path::Path;
 use std::process::{ChildStdin, Command, Stdio};
 
-pub fn schedule(target: &Path) -> Result<ChildStdin, String> {
+pub fn schedule(target: &Path, hidden: bool) -> Result<ChildStdin, String> {
     if !target.is_file() {
         return Err(format!(
             "Updated executable is missing: {}",
@@ -12,6 +12,7 @@ pub fn schedule(target: &Path) -> Result<ChildStdin, String> {
     }
     let mut child = Command::new(target)
         .arg("--restart-helper")
+        .arg(if hidden { "hidden" } else { "visible" })
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
         .stderr(Stdio::inherit())
@@ -39,11 +40,23 @@ pub fn run_helper() {
     let mut input = std::io::stdin();
     let mut byte = [0u8; 1];
     while let Ok(1) = input.read(&mut byte) {}
-    std::thread::sleep(std::time::Duration::from_millis(100));
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while std::time::Instant::now() < deadline {
+        let owner = Command::new("gdbus").args(["call", "--session", "--dest",
+            "org.freedesktop.DBus", "--object-path", "/org/freedesktop/DBus", "--method",
+            "org.freedesktop.DBus.NameHasOwner", "io.github.antwny.aura"])
+            .output().ok().map(|out| String::from_utf8_lossy(&out.stdout).contains("true"))
+            .unwrap_or(false);
+        if !owner { break; }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
     let Ok(executable) = std::env::current_exe() else {
         return;
     };
-    if let Err(error) = Command::new(executable)
+    let hidden = std::env::args().nth(2).as_deref() == Some("hidden");
+    let mut command = Command::new(executable);
+    command.arg(if hidden { "--restart-session-hidden" } else { "--restart-session" });
+    if let Err(error) = command
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .spawn()
@@ -72,7 +85,7 @@ mod tests {
         )
         .unwrap();
         std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
-        let guard = schedule(&script).unwrap();
+        let guard = schedule(&script, false).unwrap();
         std::thread::sleep(Duration::from_millis(100));
         assert!(!marker.exists());
         drop(guard);
@@ -86,6 +99,6 @@ mod tests {
     #[test]
     fn missing_target_does_not_close_current_app() {
         let dir = tempfile::tempdir().unwrap();
-        assert!(schedule(&dir.path().join("missing aura")).is_err());
+        assert!(schedule(&dir.path().join("missing aura"), false).is_err());
     }
 }

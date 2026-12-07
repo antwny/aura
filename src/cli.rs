@@ -62,6 +62,10 @@ pub fn parse_flags(args: &[String]) -> (bool, Option<String>, Vec<String>) {
         "prev" => (true, Some("prev".into()), Vec::new()),
         "stop" => (true, Some("stop".into()), Vec::new()),
         "toggle-pause" | "pause" => (true, Some("toggle-pause".into()), Vec::new()),
+        "toggle-mute" => (true, Some("toggle-mute".into()), Vec::new()),
+        "playback-pause" | "playback-resume" => (true, Some(args[1].clone()), args[2..].to_vec()),
+        "--restart-session" => (false, Some("restore".into()), Vec::new()),
+        "--restart-session-hidden" => (true, Some("restore".into()), Vec::new()),
         "apply" => {
             if args.len() >= 3 {
                 let lang = cli_language();
@@ -350,7 +354,9 @@ fn cmd_status() {
         crate::engine::DesktopEnvironment::detect().pretty_name()
     );
     println!("{}{}", label(l.backend), backend.label());
-    if backend == crate::engine::Backend::Kde {
+    if backend == crate::engine::Backend::Gnome {
+        println!("{}{}", label("Componente GNOME:"), if crate::engine::gnome::plugin_installed() { "Instalado" } else { "No instalado" });
+    } else if backend == crate::engine::Backend::Kde {
         println!(
             "{}{}",
             label(l.dbus),
@@ -372,7 +378,13 @@ fn cmd_status() {
     }
 
     // Runtime engine health check
-    if backend == crate::engine::Backend::Kde {
+    if backend == crate::engine::Backend::Gnome {
+        println!("{}{}", label("Motor GNOME:"), match crate::engine::gnome::plugin_state().as_deref() {
+            Some("ACTIVE") => "Activo",
+            Some("ERROR") => "Error al cargar la extensión",
+            _ => "Pendiente de activar",
+        });
+    } else if backend == crate::engine::Backend::Kde {
         println!("{}{}", label(l.engine), l.engine_kde);
     } else {
     let health = crate::engine::mpvpaper::check_engine_health();
@@ -402,7 +414,19 @@ fn cmd_status() {
     }
 
     // Check actual running processes
-    if backend == crate::engine::Backend::Kde {
+    if backend == crate::engine::Backend::Gnome {
+        let output = config.output.as_str();
+        let paused = crate::engine::gnome::pause_state(output);
+        println!("{}{}", label(l.run_state), if crate::engine::gnome::plugin_state().as_deref() == Some("ERROR") {
+            "Extensión GNOME con error"
+        } else if !crate::engine::gnome::plugin_enabled() && crate::engine::gnome::plugin_installed() {
+            "Pendiente de reiniciar sesión GNOME"
+        } else { match paused {
+            Some(true) => l.paused,
+            Some(false) => l.playing,
+            None => l.stopped,
+        }});
+    } else if backend == crate::engine::Backend::Kde {
         println!("{}{}", label(l.run_state), l.plasma_managed);
     } else {
     let pids = crate::engine::mpvpaper::find_mpvpaper_pids();

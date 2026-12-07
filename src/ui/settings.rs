@@ -358,21 +358,28 @@ impl AuraApp {
         }
 
         if is_gnome {
-            let hanabi_ok = crate::engine::gnome::hanabi_installed();
-            let diagnostic_row: Element<'_, Message> = if hanabi_ok {
+            let plugin_ok = crate::engine::gnome::plugin_installed();
+            let diagnostic_row: Element<'_, Message> = if plugin_ok && crate::engine::gnome::plugin_enabled() {
                 widget::row::with_capacity(2)
                     .spacing(10)
                     .align_y(Alignment::Center)
                     .push(widget::icon::from_name("emblem-ok-symbolic"))
-                    .push(widget::text::body(self.language.settings_engine_hanabi_status_ok()))
+                    .push(widget::text::body(self.language.settings_engine_gnome_status_ok()))
+                    .into()
+            } else if plugin_ok {
+                widget::row::with_capacity(2)
+                    .spacing(10)
+                    .align_y(Alignment::Center)
+                    .push(widget::icon::from_name("dialog-information-symbolic"))
+                    .push(widget::text::body(self.language.settings_engine_gnome_status_wait()))
                     .into()
             } else {
                 self.settings_flex_row(vec![
                     widget::icon::from_name("dialog-warning-symbolic").into(),
-                    widget::text::body(self.language.settings_engine_hanabi_status_missing()).width(Length::Fill).into(),
-                    widget::button::suggested(self.language.settings_engine_hanabi_install_btn())
+                    widget::text::body(self.language.settings_engine_gnome_status_missing()).width(Length::Fill).into(),
+                    widget::button::suggested(self.language.settings_engine_gnome_install_btn())
                         .leading_icon(widget::icon::from_name("software-update-available-symbolic"))
-                        .on_press(Message::OpenHanabiPage)
+                        .on_press(Message::InstallGnomePlugin)
                         .into(),
                 ], 12)
             };
@@ -466,14 +473,15 @@ impl AuraApp {
         let engine_supports_pause = match backend {
             crate::engine::Backend::Mpvpaper => true,
             crate::engine::Backend::Kde => kde_ready,
-            crate::engine::Backend::Gnome | crate::engine::Backend::Static => false,
+            crate::engine::Backend::Gnome => true,
+            crate::engine::Backend::Static => false,
         };
 
         let (platform_icon, platform_text, platform_warning) = match backend {
             crate::engine::Backend::Gnome => (
-                "dialog-warning-symbolic",
+                "emblem-ok-symbolic",
                 self.language.settings_auto_pause_platform_gnome(),
-                true,
+                false,
             ),
             crate::engine::Backend::Static => (
                 "dialog-information-symbolic",

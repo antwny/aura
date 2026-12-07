@@ -1,0 +1,8 @@
+{
+  "uuid": "aura-wallpaper@antwny.github.io",
+  "name": "Aura Wallpaper",
+  "description": "GNOME Shell wallpaper integration for Aura",
+  "settings-schema": "io.github.antwny.aura.wallpaper",
+  "shell-version": ["51"],
+  "version": 2
+}

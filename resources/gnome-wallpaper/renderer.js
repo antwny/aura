@@ -1,0 +1,201 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Video decoding is isolated from Shell. Stdout carries confirmed telemetry.
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
+import Gtk from 'gi://Gtk?version=4.0';
+import Gdk from 'gi://Gdk?version=4.0';
+import {PROTOCOL} from './policy.js';
+
+const connector = ARGV[0];
+const source = Gio.SettingsSchemaSource.new_from_directory(
+    ARGV[1], Gio.SettingsSchemaSource.get_default(), false);
+const settings = new Gio.Settings({settings_schema: source.lookup('io.github.antwny.aura.wallpaper', true)});
+const app = new Gtk.Application({application_id: 'io.github.antwny.aura.wallpaper.renderer',
+    flags: Gio.ApplicationFlags.NON_UNIQUE});
+let picture, media, pending, pendingTimer = 0, watch = 0;
+let currentPath = '', currentVideo = false, lastTimestamp = -1, lastProgress = 0;
+let activePath = '', activeVideo = false;
+let recoveries = 0, lastRecovery = 0, failure = '', sequence = 0;
+
+function read(key, fallback) {
+    try { return JSON.parse(settings.get_string(key)); } catch { return fallback; }
+}
+function choice() {
+    const outputs = read('state', {}).outputs ?? {};
+    return outputs[connector] ?? outputs['*'];
+}
+function reasons() {
+    return read('pause-reasons', {})[connector] ?? (choice()?.paused ? ['manual'] : []);
+}
+function shouldPlay() { return Boolean(choice()?.path) && reasons().length === 0; }
+function report() {
+    print(JSON.stringify({protocol: PROTOCOL, path: activePath, video: activeVideo,
+        playing: Boolean(media?.get_playing()) && shouldPlay() && !pending,
+        timestamp: media?.get_timestamp() ?? 0, duration: media?.get_duration() ?? 0,
+        ready: Boolean(picture?.get_paintable()) && !pending && activePath === currentPath,
+        loading: Boolean(pending),
+        error: failure, recoveries}));
+}
+function dispose(stream) {
+    if (!stream) return;
+    for (const id of stream._auraSignals ?? []) stream.disconnect(id);
+    stream._auraSignals = [];
+    stream.pause();
+    stream.clear();
+}
+function cancelPending() {
+    if (pendingTimer) GLib.Source.remove(pendingTimer);
+    pendingTimer = 0;
+    const old = pending;
+    pending = null;
+    dispose(old);
+}
+function playback(stream) {
+    if (!stream) return;
+    const state = choice();
+    stream.set_volume(Math.max(0, Math.min(1, (state?.volume ?? 100) / 100)));
+    stream.set_muted(Boolean(state?.mute));
+    if (shouldPlay()) stream.play(); else stream.pause();
+}
+function rewind(stream) {
+    if (!shouldPlay() || !stream?.is_seekable() || stream.is_seeking()) return;
+    stream.pause();
+    stream.seek(0);
+    if (!stream.is_seeking()) playback(stream);
+    lastProgress = GLib.get_monotonic_time();
+    lastTimestamp = -1;
+}
+function prepareVideo(path) {
+    cancelPending();
+    const token = ++sequence;
+    const next = Gtk.MediaFile.new_for_filename(path);
+    pending = next;
+    next.set_loop(false);
+    next._auraSignals = [
+        next.connect('notify::error', () => {
+            if (next !== pending && next !== media) return;
+            failure = next.get_error()?.message ?? '';
+            if (failure) console.error(`Aura media error on ${connector}: ${failure}`);
+            report();
+        }),
+        next.connect('notify::ended', () => {
+            if (next === media && next.get_ended()) rewind(next);
+        }),
+        next.connect('notify::seeking', () => {
+            if (next === media && !next.is_seeking()) playback(next);
+        }),
+        next.connect('notify::prepared', () => {
+            if (pending !== next || !next.is_prepared()) return;
+            next.set_muted(true);
+            next.play();
+        }),
+    ];
+    const started = GLib.get_monotonic_time();
+    pendingTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 33, () => {
+        if (token !== sequence || pending !== next) { pendingTimer = 0; return GLib.SOURCE_REMOVE; }
+        if (next.get_timestamp() > 0 && next.is_prepared()) {
+            const previous = media;
+            picture.set_paintable(next);
+            media = next;
+            activePath = path;
+            activeVideo = true;
+            pending = null;
+            pendingTimer = 0;
+            dispose(previous);
+            lastTimestamp = next.get_timestamp();
+            lastProgress = GLib.get_monotonic_time();
+            failure = '';
+            playback(next);
+            report();
+            return GLib.SOURCE_REMOVE;
+        }
+        if (next.get_error() || GLib.get_monotonic_time() - started > 10000000) {
+            pendingTimer = 0;
+            pending = null;
+            failure = next.get_error()?.message ?? 'Timed out waiting for the first video frame';
+            dispose(next);
+            report();
+            return GLib.SOURCE_REMOVE;
+        }
+        return GLib.SOURCE_CONTINUE;
+    });
+}
+function update() {
+    if (!picture) return;
+    const state = choice();
+    if (!state?.path) { cancelPending(); media?.pause(); return; }
+    if (currentPath !== state.path || currentVideo !== Boolean(state.video)) {
+        currentPath = state.path;
+        currentVideo = Boolean(state.video);
+        recoveries = 0;
+        failure = '';
+        if (currentVideo) prepareVideo(currentPath);
+        else {
+            cancelPending();
+            const previous = media;
+            media = null;
+            picture.set_file(Gio.File.new_for_path(currentPath));
+            activePath = currentPath;
+            activeVideo = false;
+            dispose(previous);
+        }
+    }
+    picture.set_content_fit(({fill: Gtk.ContentFit.COVER, fit: Gtk.ContentFit.CONTAIN,
+        stretch: Gtk.ContentFit.FILL})[state.scaling] ?? Gtk.ContentFit.CONTAIN);
+    playback(media);
+    lastProgress = GLib.get_monotonic_time();
+    report();
+}
+
+app.connect('activate', () => {
+    const monitors = Gdk.Display.get_default()?.get_monitors();
+    let monitor;
+    for (let i = 0; i < (monitors?.get_n_items() ?? 0); i++) {
+        const item = monitors.get_item(i);
+        if (item.get_connector() === connector) { monitor = item; break; }
+    }
+    const geometry = monitor?.get_geometry();
+    picture = new Gtk.Picture({hexpand: true, vexpand: true, can_target: false});
+    const window = new Gtk.ApplicationWindow({application: app,
+        title: `aura-wallpaper:${connector}`, decorated: false, resizable: false,
+        default_width: geometry?.width ?? 1920, default_height: geometry?.height ?? 1080});
+    window.set_child(picture);
+    window.present();
+    settings.connect('changed::state', update);
+    settings.connect('changed::pause-reasons', update);
+    update();
+    let ticks = 0;
+    watch = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 250, () => {
+        const now = GLib.get_monotonic_time();
+        if (media && shouldPlay() && !pending) {
+            const timestamp = media.get_timestamp();
+            if (timestamp !== lastTimestamp) {
+                lastTimestamp = timestamp;
+                lastProgress = now;
+            }
+            if (media.get_ended()) rewind(media);
+            else if (!media.get_playing() && !media.get_error()) playback(media);
+            if (now - lastProgress > 5000000 && now - lastRecovery > 5000000) {
+                lastRecovery = now;
+                recoveries++;
+                console.warn(`Aura stalled stream on ${connector} at ${timestamp}; recovery ${recoveries}`);
+                if (recoveries % 2 === 1 && !media.get_error()) rewind(media);
+                else prepareVideo(currentPath);
+            }
+        } else if (currentVideo && failure && !pending && shouldPlay() &&
+            now - lastRecovery > Math.min(60000000, 5000000 * 2 ** Math.min(recoveries, 4))) {
+            lastRecovery = now;
+            recoveries++;
+            prepareVideo(currentPath);
+        }
+        if (++ticks % 4 === 0) report();
+        return GLib.SOURCE_CONTINUE;
+    });
+});
+app.connect('shutdown', () => {
+    if (watch) GLib.Source.remove(watch);
+    cancelPending();
+    picture?.set_paintable(null);
+    dispose(media);
+});
+app.run([]);

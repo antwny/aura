@@ -55,7 +55,7 @@ ACTION_ICONS_DIR="${DATA_DIR}/icons/hicolor/scalable/actions"
 META_DIR="${DATA_DIR}/metainfo"
 
 echo "🌌 Aura — The definitive live wallpaper engine for COSMIC Desktop"
-echo "   │ (KDE Plasma 6 supported; GNOME experimental)"
+echo "   │ (KDE Plasma 6 and GNOME 51 supported)"
 echo "Installing Aura (${INSTALL_TYPE}) to ${PREFIX}..."
 
 # Create target directories
@@ -229,7 +229,9 @@ if [ ! -x "$MPV_TARGET" ]; then
     MPV_TARGET="$(command -v mpvpaper 2>/dev/null || printf '')"
 fi
 
-if [ -n "$MPV_TARGET" ] && [ -x "$MPV_TARGET" ]; then
+if [[ "${XDG_CURRENT_DESKTOP:-}" =~ [Gg][Nn][Oo][Mm][Ee] ]]; then
+    echo "  [OK] GNOME usa el motor de vídeo GTK/GStreamer incluido"
+elif [ -n "$MPV_TARGET" ] && [ -x "$MPV_TARGET" ]; then
     if "$MPV_TARGET" -h >/dev/null 2>&1; then
         echo "  [OK] mpvpaper & libmpv (reproducción de fondos animados lista)"
     else
@@ -246,6 +248,17 @@ if command -v ffmpeg >/dev/null 2>&1; then
 else
     echo "  [FALTA] ffmpeg (requerido para miniaturas en la biblioteca)"
     DEPS_MISSING=1
+fi
+
+if [[ "${XDG_CURRENT_DESKTOP:-}" =~ [Gg][Nn][Oo][Mm][Ee] ]]; then
+    for component in gjs cava gst-inspect-1.0; do
+        if command -v "$component" >/dev/null 2>&1; then
+            echo "  [OK] $component (integración GNOME)"
+        else
+            echo "  [FALTA] $component (integración GNOME)"
+            DEPS_MISSING=1
+        fi
+    done
 fi
 
 # If interactive and dependencies are missing, offer to install them now

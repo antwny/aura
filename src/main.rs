@@ -22,23 +22,31 @@ mod ui;
 mod test_support;
 
 fn ensure_wayland_display() {
-    if std::env::var_os("WAYLAND_DISPLAY").is_none() {
-        if let Ok(runtime_dir) = std::env::var("XDG_RUNTIME_DIR") {
-            for name in &["wayland-1", "wayland-0", "wayland-2"] {
-                let p = std::path::Path::new(&runtime_dir).join(name);
-                if p.exists() {
-                    std::env::set_var("WAYLAND_DISPLAY", name);
-                    return;
-                }
+    let runtime_dir = std::env::var_os("XDG_RUNTIME_DIR").map(std::path::PathBuf::from);
+    if let Some(current) = std::env::var_os("WAYLAND_DISPLAY") {
+        let current = std::path::PathBuf::from(current);
+        let socket = if current.is_absolute() {
+            current
+        } else {
+            runtime_dir.as_ref().map(|runtime| runtime.join(current)).unwrap_or_default()
+        };
+        if socket.exists() { return; }
+    }
+
+    if let Some(runtime_dir) = runtime_dir {
+        for name in &["wayland-1", "wayland-0", "wayland-2"] {
+            if runtime_dir.join(name).exists() {
+                std::env::set_var("WAYLAND_DISPLAY", name);
+                return;
             }
-            if let Ok(entries) = std::fs::read_dir(&runtime_dir) {
-                for entry in entries.filter_map(|e| e.ok()) {
-                    let fname = entry.file_name();
-                    let s = fname.to_string_lossy();
-                    if s.starts_with("wayland-") && !s.ends_with(".lock") {
-                        std::env::set_var("WAYLAND_DISPLAY", s.as_ref());
-                        return;
-                    }
+        }
+        if let Ok(entries) = std::fs::read_dir(&runtime_dir) {
+            for entry in entries.filter_map(|entry| entry.ok()) {
+                let name = entry.file_name();
+                let name = name.to_string_lossy();
+                if name.starts_with("wayland-") && !name.ends_with(".lock") && entry.path().exists() {
+                    std::env::set_var("WAYLAND_DISPLAY", name.as_ref());
+                    return;
                 }
             }
         }

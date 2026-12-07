@@ -1265,31 +1265,39 @@ impl Language {
         }
     }
 
-    pub fn settings_engine_hanabi_status_ok(&self) -> &'static str {
+    pub fn settings_engine_gnome_status_ok(&self) -> &'static str {
         match self {
-            Language::Es => "Extensión Hanabi detectada y operativa para fondos animados.",
-            Language::En => "Hanabi extension detected and ready for animated wallpapers.",
+            Language::Es => "Componente GNOME de Aura instalado para fondos animados.",
+            Language::En => "Aura GNOME component installed for animated wallpapers.",
             Language::Fr => {
-                "L’extension Hanabi est détectée et prête pour les fonds d’écran animés."
+                "Le composant GNOME d’Aura est installé pour les fonds d’écran animés."
             }
         }
     }
 
-    pub fn settings_engine_hanabi_status_missing(&self) -> &'static str {
+    pub fn settings_engine_gnome_status_missing(&self) -> &'static str {
         match self {
-            Language::Es => "Se requiere la extensión Hanabi para reproducir vídeos en GNOME.",
-            Language::En => "Hanabi extension is required to play video wallpapers on GNOME.",
+            Language::Es => "Instala el componente GNOME de Aura para usar fondos animados.",
+            Language::En => "Install Aura's GNOME component for animated wallpapers.",
             Language::Fr => {
-                "L’extension Hanabi est nécessaire pour lire des fonds d’écran vidéo sous GNOME."
+                "Installez le composant GNOME d’Aura pour les fonds d’écran animés."
             }
         }
     }
 
-    pub fn settings_engine_hanabi_install_btn(&self) -> &'static str {
+    pub fn settings_engine_gnome_status_wait(&self) -> &'static str {
         match self {
-            Language::Es => "Instalar Hanabi",
-            Language::En => "Install Hanabi",
-            Language::Fr => "Installer Hanabi",
+            Language::Es => "Componente instalado. Cierra sesión y vuelve a entrar para que GNOME lo cargue.",
+            Language::En => "Component installed. Log out and back in so GNOME can load it.",
+            Language::Fr => "Composant installé. Déconnectez-vous et reconnectez-vous pour que GNOME le charge.",
+        }
+    }
+
+    pub fn settings_engine_gnome_install_btn(&self) -> &'static str {
+        match self {
+            Language::Es => "Instalar componente",
+            Language::En => "Install component",
+            Language::Fr => "Installer le composant",
         }
     }
 
@@ -1480,13 +1488,13 @@ impl Language {
     pub fn settings_auto_pause_platform_gnome(&self) -> &'static str {
         match self {
             Language::Es => {
-                "GNOME: Hanabi no permite pausar por ventana desde Aura. Usa el botón de pausa del panel; esta opción no tiene efecto aquí."
+                "GNOME: Aura pausa los fondos cuando una ventana ocupa toda la pantalla."
             }
             Language::En => {
-                "GNOME: Hanabi does not expose window-based pausing to Aura. Use the panel pause button; this option has no effect here."
+                "GNOME: Aura pauses wallpapers when a window is fullscreen."
             }
             Language::Fr => {
-                "GNOME : Hanabi n’expose pas la pause selon les fenêtres à Aura. Utilisez le bouton pause du panneau ; cette option est sans effet ici."
+                "GNOME : Aura met les fonds en pause lorsqu’une fenêtre est en plein écran."
             }
         }
     }
@@ -2480,62 +2488,6 @@ impl Language {
             Language::Es => "No se pudo abrir la carpeta en el Gestor de Archivos",
             Language::En => "Could not open folder in File Manager",
             Language::Fr => "Impossible d’ouvrir le dossier dans le gestionnaire de fichiers",
-        }
-    }
-
-    // --- GNOME backend ---
-
-    /// Shown as a toast when the user picks a video on GNOME but Hanabi is not installed.
-    pub fn gnome_hanabi_required_toast(&self) -> &'static str {
-        match self {
-            Language::Es => "Los vídeos en GNOME requieren la extensión Hanabi",
-            Language::En => "Videos on GNOME require the Hanabi extension",
-            Language::Fr => "Les vidéos sous GNOME nécessitent l’extension Hanabi",
-        }
-    }
-
-    /// Action label on the Hanabi toast that opens the extension page.
-    pub fn gnome_hanabi_install_action(&self) -> &'static str {
-        match self {
-            Language::Es => "Instalar Hanabi",
-            Language::En => "Install Hanabi",
-            Language::Fr => "Installer Hanabi",
-        }
-    }
-
-    /// Full error message when Hanabi is missing (used in engine error path).
-    pub fn gnome_hanabi_missing_error(&self) -> &'static str {
-        match self {
-            Language::Es => "GNOME no permite fondos de vídeo sin la extensión Hanabi. Instala gnome-ext-hanabi para usar vídeos.",
-            Language::En => "GNOME does not support video wallpapers without the Hanabi extension. Install gnome-ext-hanabi to use videos.",
-            Language::Fr => "GNOME ne prend pas en charge les fonds d’écran vidéo sans l’extension Hanabi. Installez gnome-ext-hanabi pour utiliser des vidéos.",
-        }
-    }
-
-    /// Shown when Hanabi is installed but GNOME has not loaded it yet.
-    pub fn gnome_hanabi_not_loaded(&self) -> &'static str {
-        match self {
-            Language::Es => "Hanabi está instalado pero GNOME no lo ha cargado. Cierra sesión y vuelve a entrar.",
-            Language::En => "Hanabi is installed but GNOME has not loaded it yet. Log out and back in.",
-            Language::Fr => "Hanabi est installé, mais GNOME ne l’a pas encore chargé. Déconnectez-vous puis reconnectez-vous.",
-        }
-    }
-
-    /// Shown when Hanabi cannot be disabled while switching to an image wallpaper.
-    pub fn gnome_hanabi_disable_failed(&self) -> &'static str {
-        match self {
-            Language::Es => "No se pudo desactivar Hanabi.",
-            Language::En => "Could not disable Hanabi.",
-            Language::Fr => "Impossible de désactiver Hanabi.",
-        }
-    }
-
-    /// Shown when Hanabi accepts settings but its renderer does not start playback.
-    pub fn gnome_hanabi_playback_failed(&self) -> &'static str {
-        match self {
-            Language::Es => "Hanabi no inició el fondo animado. Comprueba que el vídeo se pueda reproducir y que Hanabi esté activo.",
-            Language::En => "Hanabi did not start the animated wallpaper. Check that the video is playable and Hanabi is enabled.",
-            Language::Fr => "Hanabi n’a pas lancé le fond d’écran animé. Vérifiez que la vidéo est lisible et que Hanabi est activé.",
         }
     }
 

@@ -99,6 +99,7 @@ install-system: build
 
 # Uninstall user installation
 uninstall:
+    @if [ -f "${HOME}/.local/share/gnome-shell/extensions/aura-wallpaper@antwny.github.io/metadata.json" ]; then gnome-extensions disable aura-wallpaper@antwny.github.io 2>/dev/null || true; rm -rf "${HOME}/.local/share/gnome-shell/extensions/aura-wallpaper@antwny.github.io"; fi
     rm -f "${HOME}/.local/bin/aura"
     rm -f "${HOME}/.local/bin/aura-effects"
     rm -f "${HOME}/.local/bin/aura-depth"

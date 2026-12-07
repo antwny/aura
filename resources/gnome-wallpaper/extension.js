@@ -1,0 +1,565 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Per-workspace background injection and renderer filtering follow the GNOME
+// Shell approach used by Hanabi (Jeff Shee and contributors, GPL-3.0-or-later).
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
+import Meta from 'gi://Meta';
+import Clutter from 'gi://Clutter';
+import Shell from 'gi://Shell';
+import St from 'gi://St';
+import {Extension, InjectionManager} from 'resource:///org/gnome/shell/extensions/extension.js';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as Background from 'resource:///org/gnome/shell/ui/background.js';
+import * as Workspace from 'resource:///org/gnome/shell/ui/workspace.js';
+import * as WorkspaceThumbnail from 'resource:///org/gnome/shell/ui/workspaceThumbnail.js';
+import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
+import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
+import {Spectrum} from './spectrum.js';
+import {PROTOCOL, pauseReasons, effectiveReasons} from './policy.js';
+
+export default class AuraWallpaper extends Extension {
+    enable() {
+        this.active = true;
+        this.signals = [];
+        this.overrides = new Map();
+        this.resumeSerials = new Map();
+        this.reasons = {};
+        this.scene = '';
+        this.settings = this.getSettings('io.github.antwny.aura.wallpaper');
+        this.renderers = new Map();
+        this.restartTimers = new Map();
+        this.restartAttempts = new Map();
+        this.pendingMaps = new Map();
+        this.windowSignals = new Map();
+        this.backgroundLayers = new Map();
+        this.backgroundRefreshId = 0;
+        this.injectionManager = new InjectionManager();
+        this.getAllWindowActors = () => global.get_window_actors();
+        this.spectrum = new Spectrum();
+        this.indicator = new PanelMenu.Button(0.0, 'Aura');
+        this.indicator.add_child(new St.Icon({icon_name: 'io.github.antwny.aura',
+            style_class: 'system-status-icon'}));
+        this.statusItem = new PopupMenu.PopupMenuItem('Aura');
+        this.statusItem.setSensitive(false);
+        this.indicator.menu.addMenuItem(this.statusItem);
+        this.openItem = this.addMenuAction('Abrir Aura', []);
+        this.chooseItem = this.addMenuAction('Cambiar fondo', ['switcher']);
+        this.indicator.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+        this.nextItem = this.addMenuAction('Siguiente fondo', ['next']);
+        this.pauseItem = this.addMenuAction('Pausar', () =>
+            [Object.values(this.reasons).some(r => r.length) ? 'playback-resume' : 'playback-pause']);
+        this.muteItem = this.addMenuAction('Silenciar', ['toggle-mute']);
+        this.stopItem = this.addMenuAction('Detener fondo', ['stop']);
+        Main.panel.addToStatusArea(this.uuid, this.indicator, 0, 'right');
+        this.installShellOverrides();
+        this.mapId = global.window_manager.connect_after('map', (_manager, actor) => this.onMap(actor));
+        this.workspaceId = global.window_manager.connect('switch-workspace', () => {
+            // Each workspace owns its background actor; re-raise its CAVA layer
+            // and recompute fullscreen pausing for the newly active workspace.
+            this.spectrum?.raise();
+            this.updatePause();
+        });
+        this.monitorsId = Main.layoutManager.connect('monitors-changed', () => this.sync());
+        this.settingsId = this.settings.connect('changed::state', () => this.sync());
+        this.effectsId = this.settings.connect('changed::effects', () => this.sync());
+        this.autoPauseId = this.settings.connect('changed::auto-pause', () => this.updatePause());
+        this.fullscreenId = global.display.connect('in-fullscreen-changed', () => this.updatePause());
+        this.sessionId = Main.sessionMode.connect('updated', () => this.updatePause());
+        this.connectSignal(this.settings, 'changed::policy', () => {
+            this.overrides.clear(); this.sync();
+        });
+        this.connectSignal(this.settings, 'changed::game-pids', () => this.updatePause());
+        this.connectSignal(this.settings, 'changed::on-battery', () => this.updatePause());
+        this.connectSignal(global.display, 'window-created', (_display, window) => this.trackWindow(window));
+        this.connectSignal(Main.overview, 'showing', () => this.updatePause());
+        this.connectSignal(Main.overview, 'hidden', () => this.updatePause());
+        for (const actor of this.getAllWindowActors()) this.trackWindow(actor.meta_window);
+        for (const [name, output] of Object.entries(this.state().outputs ?? {}))
+            this.resumeSerials.set(name, output.resume_serial ?? 0);
+        this.heartbeat = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 1, () => {
+            if (!this.active) return GLib.SOURCE_REMOVE;
+            this.updatePause(); this.publishRuntime();
+            return GLib.SOURCE_CONTINUE;
+        });
+        this.pointerTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 50, () => {
+            if (!this.active) return GLib.SOURCE_REMOVE;
+            this.updateDepth();
+            return GLib.SOURCE_CONTINUE;
+        });
+        this.sync();
+        this.updatePause();
+    }
+
+    disable() {
+        this.active = false;
+        for (const [object, id] of this.signals) object.disconnect(id);
+        this.signals = [];
+        for (const key of ['heartbeat', 'pointerTimer', 'backgroundRefreshId']) {
+            if (this[key]) GLib.Source.remove(this[key]);
+            this[key] = 0;
+        }
+        this.settings.disconnect(this.settingsId);
+        this.settings.disconnect(this.effectsId);
+        this.settings.disconnect(this.autoPauseId);
+        global.display.disconnect(this.fullscreenId);
+        Main.sessionMode.disconnect(this.sessionId);
+        Main.layoutManager.disconnect(this.monitorsId);
+        global.window_manager.disconnect(this.mapId);
+        global.window_manager.disconnect(this.workspaceId);
+        for (const entry of this.renderers.values())
+            this.stop(entry);
+        this.renderers.clear();
+        for (const [window, signals] of this.windowSignals) {
+            for (const id of signals) {
+                try { window.disconnect(id); } catch { /* Window already unmanaged. */ }
+            }
+        }
+        this.windowSignals.clear();
+        for (const id of this.pendingMaps.values()) GLib.Source.remove(id);
+        this.pendingMaps.clear();
+        for (const timer of this.restartTimers.values()) GLib.Source.remove(timer);
+        this.restartTimers.clear();
+        this.spectrum.destroy();
+        this.spectrum = null;
+        this.injectionManager.clear();
+        for (const layer of this.backgroundLayers.values())
+            layer.container.destroy();
+        this.backgroundLayers.clear();
+        Main.layoutManager._updateBackgrounds();
+        this.settings.set_string('runtime', JSON.stringify({protocol: PROTOCOL, active: false}));
+        this.indicator.destroy();
+        this.indicator = null;
+        this.settings = null;
+    }
+
+    addMenuAction(label, args) {
+        const item = new PopupMenu.PopupMenuItem(label);
+        item.connect('activate', () => {
+            const binary = GLib.find_program_in_path('aura') ??
+                GLib.build_filenamev([GLib.get_home_dir(), '.local/bin/aura']);
+            try {
+                const command = typeof args === 'function' ? args() : args;
+                const process = Gio.Subprocess.new([binary, ...command], Gio.SubprocessFlags.NONE);
+                process.wait_check_async(null, (child, result) => {
+                    try { child.wait_check_finish(result); }
+                    catch (error) { Main.notifyError('Aura', String(error)); }
+                });
+            } catch (error) {
+                logError(error, `Aura menu action failed: ${label}`);
+            }
+        });
+        this.indicator.menu.addMenuItem(item);
+        return item;
+    }
+
+    state() {
+        try { return JSON.parse(this.settings.get_string('state')); }
+        catch { return {}; }
+    }
+
+    isRendererWindow(window) {
+        if (!window) return false;
+        for (const entry of this.renderers.values()) {
+            if (entry.client?.owns_window(window) || entry.previous?.client?.owns_window(window)) return true;
+        }
+        return window.get_wm_class?.() === 'io.github.antwny.aura.wallpaper.renderer';
+    }
+
+    installShellOverrides() {
+        const extension = this;
+        this.injectionManager.overrideMethod(
+            Background.BackgroundManager.prototype,
+            '_createBackgroundActor',
+            original => function (...args) {
+                const actor = original.apply(this, args);
+                extension.attachWorkspaceBackground(actor);
+                return actor;
+            }
+        );
+        this.injectionManager.overrideMethod(Shell.Global.prototype, 'get_window_actors', original => {
+            extension.getAllWindowActors = () => original.call(global);
+            return function (...args) {
+                return original.apply(this, args).filter(actor =>
+                    !extension.isRendererWindow(actor.get_meta_window?.()));
+            };
+        });
+        this.injectionManager.overrideMethod(Workspace.Workspace.prototype, '_isOverviewWindow', original =>
+            function (window, ...args) {
+                return extension.isRendererWindow(window) ? false : original.call(this, window, ...args);
+            }
+        );
+        this.injectionManager.overrideMethod(WorkspaceThumbnail.WorkspaceThumbnail.prototype,
+            '_isOverviewWindow', original => function (window, ...args) {
+                return extension.isRendererWindow(window) ? false : original.call(this, window, ...args);
+            }
+        );
+        this.injectionManager.overrideMethod(Meta.Display.prototype, 'get_tab_list', original =>
+            function (...args) {
+                return original.apply(this, args).filter(window => !extension.isRendererWindow(window));
+            }
+        );
+        this.injectionManager.overrideMethod(Shell.WindowTracker.prototype, 'get_window_app', original =>
+            function (window, ...args) {
+                return extension.isRendererWindow(window) ? null : original.call(this, window, ...args);
+            }
+        );
+        this.injectionManager.overrideMethod(Shell.App.prototype, 'get_windows', original =>
+            function (...args) {
+                return original.apply(this, args).filter(window => !extension.isRendererWindow(window));
+            }
+        );
+        this.injectionManager.overrideMethod(Shell.App.prototype, 'get_n_windows', () =>
+            function () { return this.get_windows().length; }
+        );
+        this.injectionManager.overrideMethod(Shell.AppSystem.prototype, 'get_running', original =>
+            function (...args) {
+                return original.apply(this, args).filter(app => app.get_n_windows() > 0);
+            }
+        );
+    }
+
+    attachWorkspaceBackground(backgroundActor) {
+        const monitorIndex = backgroundActor.monitor;
+        const physical = global.backend.get_monitor_manager().get_monitors()[monitorIndex];
+        const monitor = Main.layoutManager.monitors[monitorIndex];
+        const name = physical?.get_connector();
+        const output = this.state().outputs?.[name] ?? this.state().outputs?.['*'];
+        const candidate = this.renderers.get(name);
+        const entry = candidate?.actor ? candidate : candidate?.previous;
+        if (!name || !output?.path || !monitor || !entry?.actor)
+            return;
+        const existing = this.backgroundLayers.get(backgroundActor);
+        if (existing?.entry === entry)
+            return;
+        existing?.container.destroy();
+
+        backgroundActor.layout_manager = new Clutter.BinLayout();
+        const container = new St.Widget({
+            layout_manager: new Clutter.BinLayout(),
+            width: backgroundActor.width,
+            height: backgroundActor.height,
+            reactive: false,
+        });
+        backgroundActor.add_child(container);
+        const clone = new Clutter.Clone({source: entry.actor, reactive: false});
+        clone.set_size(backgroundActor.width, backgroundActor.height);
+        container.add_child(clone);
+        this.spectrum.attachBackground(name, monitor, container);
+        const layer = {entry, container, clone, name};
+        this.backgroundLayers.set(backgroundActor, layer);
+        backgroundActor.connect('destroy', () => {
+            this.spectrum?.detachBackground(container);
+            this.backgroundLayers.delete(backgroundActor);
+        });
+    }
+
+    refreshShellBackgrounds() {
+        if (!this.active || this.backgroundRefreshId)
+            return;
+        this.backgroundRefreshId = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+            this.backgroundRefreshId = 0;
+            if (!this.active) return GLib.SOURCE_REMOVE;
+            try {
+                Main.layoutManager._updateBackgrounds();
+                Main.overview._overview._controls._workspacesDisplay._updateWorkspacesViews();
+            } catch (error) {
+                logError(error, 'Aura could not refresh GNOME workspace backgrounds');
+            }
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    read(key, fallback = {}) {
+        try { return JSON.parse(this.settings.get_string(key)); } catch { return fallback; }
+    }
+
+    connectSignal(object, signal, callback) {
+        this.signals.push([object, object.connect(signal, callback)]);
+    }
+
+    trackWindow(window) {
+        if (!window || this.windowSignals.has(window)) return;
+        const ids = [];
+        const update = () => this.updatePause();
+        for (const signal of ['position-changed', 'size-changed', 'workspace-changed',
+            'notify::minimized', 'notify::fullscreen', 'notify::title'])
+            ids.push(window.connect(signal, update));
+        ids.push(window.connect('unmanaged', () => {
+            for (const id of ids) { try { window.disconnect(id); } catch { /* unmanaged */ } }
+            this.windowSignals.delete(window);
+            this.updatePause();
+        }));
+        this.windowSignals.set(window, ids);
+    }
+
+    updatePause() {
+        if (!this.active) return;
+        const policy = this.read('policy');
+        const state = this.state().outputs ?? {};
+        const workspace = global.workspace_manager.get_active_workspace();
+        const windows = workspace.list_windows().map(window => ({
+            pid: window.get_pid(), monitor: window.get_monitor(),
+            own: this.isRendererWindow(window) || (window.get_wm_class() === 'io.github.antwny.aura' && window.is_fullscreen()),
+            minimized: window.minimized, visible: window.showing_on_its_workspace() && !window.skip_taskbar,
+            fullscreen: window.is_fullscreen(),
+            maximized: window.get_maximize_flags() === Meta.MaximizeFlags.BOTH,
+            rect: window.get_frame_rect(),
+        }));
+        const scene = JSON.stringify([workspace.index(), Main.overview.visible,
+            windows.filter(window => !window.own)]);
+        if (scene !== this.scene) { this.scene = scene; this.overrides.clear(); }
+        const manager = global.backend.get_monitor_manager();
+        const reasons = {}, effectPaused = new Set(), forced = new Set();
+        for (const physical of manager.get_monitors()) {
+            const name = physical.get_connector();
+            const index = manager.get_monitor_for_connector(name);
+            const monitor = Main.layoutManager.monitors[index];
+            if (!monitor) continue;
+            const output = state[name] ?? state['*'];
+            if (!output) continue;
+            const serial = output.resume_serial ?? 0;
+            const previous = this.resumeSerials.get(name) ?? this.resumeSerials.get('*') ?? serial;
+            if (serial !== previous) this.overrides.set(name, true);
+            this.resumeSerials.set(name, serial);
+            const context = {locked: Main.sessionMode.isLocked || Main.sessionMode.currentMode === 'unlock-dialog',
+                overview: Main.overview.visible, gamePids: this.read('game-pids', []),
+                onBattery: this.settings.get_boolean('on-battery')};
+            const automatic = pauseReasons(policy, {...monitor, index}, windows, context);
+            reasons[name] = effectiveReasons(automatic, Boolean(output.paused), this.overrides.has(name));
+            const effects = pauseReasons({...policy, auto_pause: true}, {...monitor, index}, windows, context);
+            if (effects.length) effectPaused.add(name);
+            if (context.locked || (policy.pause_on_battery && context.onBattery)) forced.add(name);
+        }
+        const encoded = JSON.stringify(reasons);
+        if (this.settings.get_string('pause-reasons') !== encoded) {
+            console.log(`Aura playback reasons: ${encoded}`);
+            this.settings.set_string('pause-reasons', encoded);
+        }
+        this.reasons = reasons;
+        this.effectPaused = effectPaused;
+        this.forcedPaused = forced;
+        const paused = JSON.stringify(Object.keys(reasons).filter(name => reasons[name].length));
+        if (this.settings.get_string('paused-monitors') !== paused)
+            this.settings.set_string('paused-monitors', paused);
+        this.spectrum?.setShellPaused(effectPaused, forced);
+        this.updateMenu();
+    }
+
+    updateMenu() {
+        const lang = this.read('policy').language ?? 'en';
+        const es = lang === 'es', fr = lang === 'fr';
+        const labels = es ? ['Abrir Aura', 'Cambiar fondo', 'Siguiente fondo', 'Detener fondo'] :
+            fr ? ['Ouvrir Aura', 'Choisir un fond', 'Fond suivant', 'Arrêter le fond'] :
+                ['Open Aura', 'Choose wallpaper', 'Next wallpaper', 'Stop wallpaper'];
+        [this.openItem, this.chooseItem, this.nextItem, this.stopItem].forEach((item, i) => item.label.text = labels[i]);
+        const outputs = Object.values(this.state().outputs ?? {});
+        const paused = Object.values(this.reasons).some(value => value.length);
+        this.pauseItem.label.text = paused ? (es ? 'Reanudar' : fr ? 'Reprendre' : 'Resume') :
+            (es ? 'Pausar' : fr ? 'Mettre en pause' : 'Pause');
+        const muted = outputs.every(output => output.mute);
+        this.muteItem.label.text = muted ? (es ? 'Activar sonido' : fr ? 'Activer le son' : 'Unmute') :
+            (es ? 'Silenciar' : fr ? 'Couper le son' : 'Mute');
+        this.pauseItem.setSensitive(outputs.some(output => output.video));
+        this.muteItem.setSensitive(outputs.some(output => output.video));
+        this.stopItem.setSensitive(outputs.length > 0);
+        this.nextItem.setSensitive(outputs.length > 0);
+        const names = {manual: es ? 'manual' : 'manual', locked: es ? 'sesión bloqueada' : 'locked session',
+            battery: es ? 'batería' : 'battery', game: es ? 'juego visible' : 'visible game',
+            occluded: es ? 'ventana superpuesta' : 'covering window'};
+        const why = [...new Set(Object.values(this.reasons).flat())].map(r => names[r] ?? r).join(', ');
+        const error = [...this.renderers.values()].find(entry => entry.status?.error)?.status.error;
+        this.statusItem.label.text = error ? `Aura: ${error}` : paused ? `${es ? 'Pausado' : 'Paused'}: ${why}` :
+            outputs.length ? (es ? 'Reproduciendo' : 'Playing') : (es ? 'Sin fondo activo' : 'No active wallpaper');
+    }
+
+    publishRuntime() {
+        if (!this.active) return;
+        const outputs = {};
+        for (const [name, entry] of this.renderers)
+            outputs[name] = {...entry.status, ready: Boolean(entry.actor) && Boolean(entry.status?.ready),
+                reasons: this.reasons[name] ?? [], received: entry.received ?? 0, kind: entry.kind};
+        this.settings.set_string('runtime', JSON.stringify({protocol: PROTOCOL, active: true,
+            version: this.metadata.version, outputs, cava: this.spectrum?.status ?? 'disabled'}));
+    }
+
+    updateDepth() {
+        const [x, y] = global.get_pointer();
+        for (const entry of this.renderers.values()) {
+            if (entry.kind !== 'depth' || !entry.input || entry.writing) continue;
+            const config = this.read('effects').outputs?.find(output => output.name === entry.name)?.parallax;
+            if (!config) continue;
+            const m = entry.monitor;
+            const cursor = x >= m.x && x < m.x + m.width && y >= m.y && y < m.y + m.height
+                ? [2 * (x - m.x) / m.width - 1, 2 * (y - m.y) / m.height - 1] : [0, 0];
+            const paused = this.forcedPaused?.has(entry.name) ||
+                (config.auto_pause && this.effectPaused?.has(entry.name));
+            const control = JSON.stringify({paused_outputs: paused ? [entry.name] : [], cursor,
+                strength: config.strength}) + '\n';
+            if (control === entry.lastControl) continue;
+            entry.writing = true;
+            entry.input.write_all_async(new TextEncoder().encode(control), GLib.PRIORITY_DEFAULT,
+                entry.cancel, (stream, result) => {
+                    entry.writing = false;
+                    try { stream.write_all_finish(result); entry.lastControl = control; }
+                    catch (error) { if (!entry.stopping) console.warn(`Aura depth control: ${error}`); }
+                });
+        }
+    }
+
+    sync() {
+        if (!this.active) return;
+        const outputs = this.state().outputs ?? {};
+        const effects = this.read('effects').outputs ?? [];
+        const wanted = new Set(), monitors = new Map();
+        const manager = global.backend.get_monitor_manager();
+        const policy = this.read('policy');
+        for (const physical of manager.get_monitors()) {
+            const name = physical.get_connector();
+            const index = manager.get_monitor_for_connector(name);
+            const monitor = Main.layoutManager.monitors[index];
+            if (!monitor) continue;
+            monitors.set(name, monitor);
+            const choice = outputs[name] ?? outputs['*'];
+            if (!choice?.path) continue;
+            wanted.add(name);
+            const parallax = effects.find(output => output.name === name)?.parallax;
+            const depth = !choice.video && parallax?.image === choice.path ? parallax : null;
+            const signature = JSON.stringify([monitor.x, monitor.y, monitor.width, monitor.height,
+                physical.get_scale?.() ?? 1, depth?.image, depth?.depth, policy.hwdec, policy.gpu_preference]);
+            const old = this.renderers.get(name);
+            if (old?.signature === signature) continue;
+            if (this.restartTimers.has(name)) continue;
+            try {
+                const entry = this.start(name, monitor, depth, signature);
+                entry.previous = old?.actor ? old : old?.previous;
+                if (old && old !== entry.previous) this.stop(old);
+                this.renderers.set(name, entry);
+            } catch (error) {
+                console.error(`Aura could not start ${name}: ${error}`);
+                this.retry(name);
+            }
+        }
+        for (const [name, entry] of this.renderers) {
+            if (!wanted.has(name)) {
+                this.renderers.delete(name);
+                this.stop(entry);
+            }
+        }
+        for (const [name, timer] of this.restartTimers) {
+            if (!wanted.has(name)) { GLib.Source.remove(timer); this.restartTimers.delete(name); }
+        }
+        this.spectrum.sync(this.read('effects'), monitors);
+        this.updatePause();
+    }
+
+    retry(name) {
+        if (!this.active || this.restartTimers.has(name)) return;
+        const attempts = (this.restartAttempts.get(name) ?? 0) + 1;
+        this.restartAttempts.set(name, attempts);
+        const delay = Math.min(30000, 1000 * 2 ** Math.min(attempts - 1, 5));
+        this.restartTimers.set(name, GLib.timeout_add(GLib.PRIORITY_DEFAULT, delay, () => {
+            this.restartTimers.delete(name);
+            if (this.active) this.sync();
+            return GLib.SOURCE_REMOVE;
+        }));
+    }
+
+    start(name, monitor, depth, signature) {
+        const policy = this.read('policy');
+        const launcher = new Gio.SubprocessLauncher({flags: Gio.SubprocessFlags.STDOUT_PIPE |
+            (depth ? Gio.SubprocessFlags.STDIN_PIPE : Gio.SubprocessFlags.NONE)});
+        if (policy.gpu_preference === 'discrete') launcher.setenv('DRI_PRIME', '1', true);
+        else if (policy.gpu_preference === 'integrated') launcher.setenv('DRI_PRIME', '0', true);
+        const va = ['vah264dec', 'vahevcdec', 'vavp9dec', 'vaav1dec', 'vaapih264dec', 'vaapih265dec'];
+        const nv = ['nvh264dec', 'nvh265dec', 'nvvp9dec', 'nvav1dec'];
+        if (policy.hwdec === 'no') launcher.setenv('GST_PLUGIN_FEATURE_RANK',
+            [...va, ...nv].map(n => `${n}:0`).join(','), true);
+        else if (policy.hwdec === 'vaapi' || policy.hwdec === 'nvdec') launcher.setenv('GST_PLUGIN_FEATURE_RANK',
+            (policy.hwdec === 'vaapi' ? va : nv).map(n => `${n}:300`).join(','), true);
+        let configPath = null;
+        let args = ['gjs', '-m', `${this.path}/renderer.js`, name, `${this.path}/schemas`];
+        if (depth) {
+            configPath = `${GLib.get_user_runtime_dir()}/aura-depth-gnome-${GLib.uuid_string_random()}.json`;
+            GLib.file_set_contents(configPath, JSON.stringify({outputs: [{name, parallax: depth}]}));
+            const binary = policy.effects_binary ?? GLib.find_program_in_path('aura-effects') ??
+                `${GLib.get_home_dir()}/.local/bin/aura-effects`;
+            args = [binary, '--gnome', '--config', configPath, '--control-stdin'];
+        }
+        let client;
+        try { client = Meta.WaylandClient.new_subprocess(global.context, launcher, args); }
+        catch (error) { if (configPath) GLib.unlink(configPath); throw error; }
+        const process = client.get_subprocess();
+        const entry = {name, monitor, signature, kind: depth ? 'depth' : 'media', client, process,
+            actor: null, window: null, configPath, cancel: new Gio.Cancellable(),
+            input: depth ? process.get_stdin_pipe() : null, born: GLib.get_monotonic_time(), status: {ready: false}};
+        entry.stream = new Gio.DataInputStream({base_stream: process.get_stdout_pipe()});
+        this.readStatus(entry);
+        process.wait_async(null, (object, result) => {
+            try { object.wait_finish(result); } catch (error) { if (!entry.stopping) console.warn(String(error)); }
+            if (entry.configPath) { GLib.unlink(entry.configPath); entry.configPath = null; }
+            if (!this.active || entry.stopping || this.renderers.get(name) !== entry) return;
+            entry.cancel.cancel();
+            if (entry.previous?.actor) this.renderers.set(name, entry.previous);
+            else this.renderers.delete(name);
+            if (GLib.get_monotonic_time() - entry.born > 30000000) this.restartAttempts.delete(name);
+            this.refreshShellBackgrounds();
+            this.retry(name);
+        });
+        return entry;
+    }
+
+    readStatus(entry) {
+        entry.stream.read_line_async(GLib.PRIORITY_DEFAULT, entry.cancel, (stream, result) => {
+            if (!this.active || entry.stopping) return;
+            try {
+                const [line] = stream.read_line_finish_utf8(result);
+                if (line === null) return;
+                try {
+                    const status = JSON.parse(line);
+                    if (status.protocol === PROTOCOL) {
+                        entry.status = status;
+                        entry.received = GLib.get_monotonic_time() / 1000000;
+                    }
+                } catch { /* Renderer diagnostics belong on stderr. */ }
+                this.readStatus(entry);
+            } catch (error) { if (!entry.cancel.is_cancelled()) console.warn(String(error)); }
+        });
+    }
+
+    stop(entry) {
+        if (!entry || entry.stopping) return;
+        entry.stopping = true;
+        entry.cancel?.cancel();
+        if (entry.previous) { this.stop(entry.previous); entry.previous = null; }
+        const pending = this.pendingMaps.get(entry);
+        if (pending) { GLib.Source.remove(pending); this.pendingMaps.delete(entry); }
+        entry.actor = null;
+        entry.process?.force_exit();
+        if (entry.configPath) { GLib.unlink(entry.configPath); entry.configPath = null; }
+        if (this.active) this.refreshShellBackgrounds();
+    }
+
+    onMap(actor) {
+        if (!this.active) return;
+        const window = actor.get_meta_window();
+        if (!window) return;
+        for (const entry of this.renderers.values()) {
+            if (!entry.client.owns_window(window)) continue;
+            entry.window = window;
+            entry.actor = actor;
+            window.move_frame(true, entry.monitor.x, entry.monitor.y);
+            const source = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+                this.pendingMaps.delete(entry);
+                if (!this.active || entry.stopping || this.renderers.get(entry.name) !== entry) return GLib.SOURCE_REMOVE;
+                window.minimize();
+                if (entry.previous) { const previous = entry.previous; entry.previous = null; this.stop(previous); }
+                this.refreshShellBackgrounds();
+                return GLib.SOURCE_REMOVE;
+            });
+            this.pendingMaps.set(entry, source);
+            this.trackWindow(window);
+            this.updatePause();
+            return;
+        }
+    }
+}

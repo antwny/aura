@@ -179,7 +179,7 @@ impl Backend {
     pub fn label(self) -> &'static str {
         match self {
             Self::Mpvpaper => "mpvpaper (Wayland Layer Shell)",
-            Self::Gnome => "GNOME Native (GSettings + Hanabi)",
+            Self::Gnome => "GNOME Native (Aura Shell component)",
             Self::Kde => "KDE Plasma Native (D-Bus)",
             Self::Static => "Static desktop wallpaper",
         }
@@ -217,10 +217,10 @@ pub fn backend_diagnostic(preference: BackendPreference) -> Option<String> {
             }
         }
         Backend::Gnome => {
-            if crate::engine::gnome::hanabi_installed() {
-                Some("Hanabi detected".to_string())
+            if crate::engine::gnome::plugin_installed() {
+                Some("Aura GNOME component installed".to_string())
             } else {
-                Some("Hanabi missing: videos unavailable".to_string())
+                Some("Aura GNOME component installs when a wallpaper is applied".to_string())
             }
         }
         _ => None,

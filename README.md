@@ -89,10 +89,10 @@ Three switcher layouts, one quick way to find your next wallpaper.
 | Niri | ✓ | ✓ | Supported · mpvpaper |
 | Hyprland | ✓ | ✓ | Supported · mpvpaper |
 | Sway | ✓ | ✓ | Supported · mpvpaper |
-| GNOME (Wayland) | ✓ | ✓* | Experimental |
+| GNOME 51 (Wayland) | ✓ | ✓ | Aura GNOME Shell component |
 | KDE Plasma 6 | ✓ | ✓* | Supported · Aura Plasma component |
 
-\* GNOME video playback requires [Hanabi](https://github.com/jeffshee/gnome-ext-hanabi). On KDE Plasma 6, Aura installs its bundled wallpaper component for your user account and plays videos with the system Qt Multimedia backend. Install your distribution's Qt Multimedia and FFmpeg backend packages if video decoding is unavailable.
+On GNOME 51, Aura installs its own user-level Shell component when you apply a wallpaper. The component adds Aura controls to the top panel because GNOME does not provide a system tray by default. When the component changes, log out and back in once so GNOME loads the update. Video playback uses the system GTK 4 media backend; install your distribution's GJS, GTK 4, GStreamer and codec packages if playback is unavailable. The audio spectrum uses CAVA when enabled in Aura's Effects settings. Depth-map parallax is not available on GNOME yet. On KDE Plasma 6, Aura installs its bundled wallpaper component and plays videos with the system Qt Multimedia backend. Install your distribution's Qt Multimedia and FFmpeg backend packages if video decoding is unavailable.
 
 Aura automatically detects your desktop. Other compatible Wayland layer-shell compositors may use the mpvpaper backend. You can override the backend in Settings or select Static if you do not want video playback. Available controls vary by backend.
 

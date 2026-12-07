@@ -1,6 +1,9 @@
-use std::process::Command;
+use std::process::{Command, Stdio};
 use std::time::Duration;
+use std::time::Instant;
 use crate::engine::backend::DesktopEnvironment;
+use std::collections::HashMap;
+use zbus::zvariant::OwnedValue;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MonitorOutput {
@@ -69,9 +72,18 @@ pub fn focused_output_name() -> Option<String> {
 
 pub fn detect_outputs() -> Vec<MonitorOutput> {
     let mut outputs = Vec::new();
+    let desktop = DesktopEnvironment::detect();
 
     let is_sandboxed = std::path::Path::new("/.flatpak-info").exists()
         || std::env::var_os("FLATPAK_ID").is_some();
+
+    if desktop == DesktopEnvironment::Gnome {
+        let (send, receive) = std::sync::mpsc::channel();
+        std::thread::spawn(move || { let _ = send.send(detect_gnome_outputs()); });
+        if let Ok(Some(gnome_outputs)) = receive.recv_timeout(Duration::from_secs(2)) {
+            if !gnome_outputs.is_empty() { return gnome_outputs; }
+        }
+    }
 
     // 0. Niri IPC is the most accurate source on Niri: it reports the real
     // layout, scale and transform used by the compositor.
@@ -83,10 +95,9 @@ pub fn detect_outputs() -> Vec<MonitorOutput> {
         }
     }
 
-    // 1. Try cosmic-randr (Official COSMIC Wayland display manager, native only)
-    // Skip on KDE since cosmic-randr hangs waiting for COSMIC compositor
-    if !is_sandboxed && !matches!(DesktopEnvironment::detect(), DesktopEnvironment::Kde) {
-        if let Ok(output) = Command::new("cosmic-randr").arg("list").output() {
+    // 1. cosmic-randr waits forever for the COSMIC protocol on GNOME/Plasma.
+    if !is_sandboxed && desktop == DesktopEnvironment::Cosmic {
+        if let Some(output) = bounded_output(Command::new("cosmic-randr").arg("list"), Duration::from_secs(2)) {
         if output.status.success() {
             let stdout = String::from_utf8_lossy(&output.stdout);
             let mut current_name = String::new();
@@ -133,9 +144,11 @@ pub fn detect_outputs() -> Vec<MonitorOutput> {
             }
         }
 
-        // 2. Fallback to wlr-randr if cosmic-randr had no outputs
-        if outputs.is_empty() {
-            if let Ok(output) = Command::new("wlr-randr").output() {
+    }
+
+    // 2. Only layer-shell compositors expose the wlr output manager.
+    if !is_sandboxed && outputs.is_empty() && !matches!(desktop, DesktopEnvironment::Gnome | DesktopEnvironment::Kde) {
+            if let Some(output) = bounded_output(&mut Command::new("wlr-randr"), Duration::from_secs(2)) {
                 if output.status.success() {
                     let stdout = String::from_utf8_lossy(&output.stdout);
                     for line in stdout.lines() {
@@ -156,7 +169,6 @@ pub fn detect_outputs() -> Vec<MonitorOutput> {
                     }
                 }
             }
-        }
     }
 
     // 3. Fallback to Linux sysfs DRM (/sys/class/drm) for native Wayland outputs and exact resolutions
@@ -202,7 +214,7 @@ pub fn detect_outputs() -> Vec<MonitorOutput> {
 
     // 4. Fallback to mpvpaper -d (or primary for sandboxed Flatpak)
     if outputs.is_empty() {
-        if let Ok(output) = Command::new(crate::engine::mpvpaper::resolve_mpvpaper_binary()).arg("-d").output() {
+        if let Some(output) = bounded_output(Command::new(crate::engine::mpvpaper::resolve_mpvpaper_binary()).arg("-d"), Duration::from_secs(2)) {
             if output.status.success() {
                 let stdout = String::from_utf8_lossy(&output.stdout);
                 for line in stdout.lines() {
@@ -239,6 +251,62 @@ pub fn detect_outputs() -> Vec<MonitorOutput> {
     }
 
     outputs
+}
+
+type GnomeProps = HashMap<String, OwnedValue>;
+type GnomeMode = (String, i32, i32, f64, f64, Vec<f64>, GnomeProps);
+type GnomePhysical = ((String, String, String, String), Vec<GnomeMode>, GnomeProps);
+type GnomeLogical = (i32, i32, f64, u32, bool, Vec<(String, String, String, String)>, GnomeProps);
+
+fn detect_gnome_outputs() -> Option<Vec<MonitorOutput>> {
+    let conn = zbus::blocking::Connection::session().ok()?;
+    let proxy = zbus::blocking::Proxy::new(
+        &conn, "org.gnome.Mutter.DisplayConfig", "/org/gnome/Mutter/DisplayConfig",
+        "org.gnome.Mutter.DisplayConfig").ok()?;
+    let (_, physical, logical, _): (u32, Vec<GnomePhysical>, Vec<GnomeLogical>, GnomeProps) =
+        proxy.call("GetCurrentState", &()).ok()?;
+    let mut outputs = Vec::new();
+    for (x, y, scale, transform, primary, monitors, _) in logical {
+        for (connector, vendor, product, _) in monitors {
+            let Some((_, modes, props)) = physical.iter().find(|(id, _, _)| id.0 == connector) else { continue; };
+            let mode = modes.iter().find(|mode| mode.6.get("is-current")
+                .and_then(|value| bool::try_from(value.clone()).ok()) == Some(true))
+                .or_else(|| modes.first());
+            let Some(mode) = mode else { continue; };
+            let physical_w = mode.1.max(1) as u32;
+            let physical_h = mode.2.max(1) as u32;
+            let width = ((physical_w as f64 / scale.max(0.1)).round() as u32).max(1);
+            let height = ((physical_h as f64 / scale.max(0.1)).round() as u32).max(1);
+            let description = props.get("display-name")
+                .and_then(|value| String::try_from(value.clone()).ok())
+                .unwrap_or_else(|| format!("{vendor} {product}").trim().to_owned());
+            outputs.push(MonitorOutput {
+                name: connector, description,
+                resolution: format!("{}x{} @{:.0}Hz", physical_w, physical_h, mode.3),
+                width, height, x, y, is_primary: primary,
+                scale_percent: (scale * 100.0).round().max(1.0) as u32,
+                rotation: match transform % 4 { 1 => 90, 2 => 180, 3 => 270, _ => 0 },
+            });
+        }
+    }
+    Some(outputs)
+}
+
+/// Never let a display probe hold the UI thread through a stalled compositor.
+fn bounded_output(command: &mut Command, timeout: Duration) -> Option<std::process::Output> {
+    let mut child = command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().ok()?;
+    let deadline = Instant::now() + timeout;
+    loop {
+        match child.try_wait() {
+            Ok(Some(_)) => return child.wait_with_output().ok(),
+            Ok(None) if Instant::now() < deadline => std::thread::sleep(Duration::from_millis(20)),
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return None;
+            }
+        }
+    }
 }
 
 pub(super) fn detect_niri_outputs() -> Option<Vec<MonitorOutput>> {

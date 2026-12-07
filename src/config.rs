@@ -584,10 +584,9 @@ impl Default for Config {
 impl Config {
     /// Records `path` as active on `output`, keeping the map in step with the engine:
     /// "*" is the default for every monitor; per-output entries are overrides and
-    /// never remove the default. GNOME has one desktop background, so everything
-    /// maps to "*".
+    /// never remove the default.
     pub fn record_wallpaper(&mut self, output: &str, path: &str) {
-        if output == "*" || crate::engine::gnome::is_active() {
+        if output == "*" {
             self.wallpapers.clear();
             self.wallpapers.insert("*".into(), path.into());
         } else {

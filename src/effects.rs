@@ -30,6 +30,7 @@ pub struct EffectsManager {
     control_stdin: Option<ChildStdin>,
     control_pipe_buf: usize,
     control_error: Option<String>,
+    gnome_running: bool,
     palette_cache: std::collections::HashMap<(PathBuf, bool), (u64, ([u8; 3], [u8; 3], [u8; 3]))>,
 }
 
@@ -41,6 +42,8 @@ struct EffectsConfig {
 #[derive(Serialize)]
 struct EffectOutput {
     name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    paused: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     parallax: Option<Parallax>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -71,10 +74,8 @@ struct Spectrum {
     auto_pause: bool,
 }
 
-/// Effects are drawn as wlr-layer-shell surfaces. GNOME does not implement
-/// that protocol on Wayland, and X11 sessions have no Wayland connection at
-/// all, so spawning the renderer there only produces a process that exits
-/// immediately. `AURA_EFFECTS_FORCE=1` allows experimenting anyway.
+/// Effects use layer-shell on supported compositors and Aura's Shell
+/// component on GNOME. X11 sessions cannot run either Wayland renderer.
 pub fn renderer_supported() -> bool {
     if std::env::var_os("AURA_EFFECTS_FORCE").is_some_and(|value| value != "0") {
         return true;
@@ -82,10 +83,8 @@ pub fn renderer_supported() -> bool {
     if std::env::var_os("WAYLAND_DISPLAY").is_none() {
         return false;
     }
-    !matches!(
-        crate::engine::DesktopEnvironment::detect(),
-        crate::engine::DesktopEnvironment::Gnome
-    )
+    crate::engine::DesktopEnvironment::detect() != crate::engine::DesktopEnvironment::Gnome
+        || crate::engine::gnome::plugin_installed()
 }
 
 /// Niri stacks layer-shell surfaces of the same layer by creation order, and
@@ -222,6 +221,8 @@ impl EffectsManager {
             if parallax.is_some() || spectrum.is_some() {
                 effect_outputs.push(EffectOutput {
                     name: output.name.clone(),
+                    paused: (crate::engine::DesktopEnvironment::detect() == crate::engine::DesktopEnvironment::Gnome)
+                        .then(|| paused_outputs.contains(&output.name)),
                     parallax,
                     spectrum,
                 });
@@ -242,6 +243,15 @@ impl EffectsManager {
         })
         .map_err(|error| error.to_string())?;
 
+        if crate::engine::DesktopEnvironment::detect() == crate::engine::DesktopEnvironment::Gnome {
+            if self.last_config.as_deref() != Some(config_text.as_str()) {
+                crate::engine::gnome::set_effects(&config_text)?;
+            }
+            self.gnome_running = true;
+            self.last_config = Some(config_text);
+            return Ok(());
+        }
+
         if self.last_config.as_deref() == Some(config_text.as_str()) {
             if self.child_is_running() {
                 return self.flush_control();
@@ -261,6 +271,11 @@ impl EffectsManager {
     /// Recreates the layer-shell surfaces after a wallpaper is applied so they
     /// are created after `mpvpaper` and stay on top within the same layer.
     pub fn restart(&mut self) {
+        if self.gnome_running {
+            let _ = crate::engine::gnome::set_effects("{\"outputs\":[]}");
+            self.last_config = None;
+            return;
+        }
         if self.config_path.is_none() {
             return;
         }
@@ -284,6 +299,18 @@ impl EffectsManager {
     }
 
     pub fn status(&mut self) -> EffectsStatus {
+        if self.gnome_running {
+            if let Some(error) = crate::engine::gnome::bridge_error() { return EffectsStatus::Failed(error); }
+            let runtime = crate::engine::gnome::runtime();
+            if runtime["active"] != true { return EffectsStatus::Failed("GNOME: esperando al componente de Shell".into()); }
+            if let Some(error) = runtime["outputs"].as_object().into_iter().flat_map(|v| v.values())
+                .filter_map(|v| v["error"].as_str()).find(|s| !s.is_empty()) {
+                return EffectsStatus::Failed(error.into());
+            }
+            return if runtime["outputs"].as_object().is_some_and(|values| !values.is_empty() && values.values().all(|v| v["ready"] == true)) {
+                EffectsStatus::Running
+            } else { EffectsStatus::Disabled };
+        }
         if self.child_is_running() {
             return match &self.control_error {
                 Some(error) => EffectsStatus::Failed(error.clone()),
@@ -297,6 +324,10 @@ impl EffectsManager {
     }
 
     pub fn stop(&mut self) {
+        if self.gnome_running {
+            let _ = crate::engine::gnome::set_effects("{\"outputs\":[]}");
+            self.gnome_running = false;
+        }
         self.stop_renderer();
         if let Some(path) = self.config_path.take() {
             let _ = std::fs::remove_file(path);
