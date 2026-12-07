@@ -563,6 +563,8 @@ pub enum Message {
     CheckForUpdates {
         user_initiated: bool,
     },
+    ShowUpdateDialog,
+    DismissUpdateDialog,
     UpdateCheckResult {
         result: Result<crate::online::updater::ReleaseInfo, String>,
         user_initiated: bool,
@@ -855,6 +857,8 @@ pub struct AuraApp {
     pub(crate) favorites_set: std::collections::HashSet<String>,
     pub(crate) category_counts: (usize, usize, usize, usize, usize),
     pub(crate) update_status: UpdateStatus,
+    update_dialog_open: bool,
+    update_dialog_shown_tag: Option<String>,
     pub(crate) updated_binary: Option<PathBuf>,
     pub(crate) pending_auto_apply_id: Option<String>,
     pub(crate) last_update_check: Option<Instant>,
@@ -1378,7 +1382,7 @@ impl AuraApp {
         output: &str,
         path_str: &str,
     ) -> Task<cosmic::Action<Message>> {
-        self.finish_wallpaper_applied_with(video_path, output, path_str, true)
+        self.finish_wallpaper_applied_with(video_path, output, path_str)
     }
 
     fn refresh_unified_explore(&mut self) -> Task<cosmic::Action<Message>> {
@@ -1668,7 +1672,6 @@ impl AuraApp {
         video_path: &std::path::Path,
         output: &str,
         path_str: &str,
-        show_toast: bool,
     ) -> Task<cosmic::Action<Message>> {
         self.config.record_wallpaper(output, path_str);
         let _ = self.config.save();
@@ -1728,12 +1731,6 @@ impl AuraApp {
             Task::none()
         };
 
-        let status_msg = self.language.status_applied(output, &file_name);
-        let notify_task = if show_toast {
-            self.notify(status_msg)
-        } else {
-            Task::none()
-        };
         let retire_task = if output == "*" {
             Task::none()
         } else {
@@ -1742,7 +1739,6 @@ impl AuraApp {
         let occlusion_task = self.apply_occlusion_state();
         let effects_task = self.sync_effects();
         let mut tasks = vec![
-            notify_task,
             retire_task,
             occlusion_task,
             theme_task,
@@ -2904,6 +2900,8 @@ impl cosmic::Application for AuraApp {
             favorites_set,
             category_counts: (0, 0, 0, 0, 0),
             update_status: UpdateStatus::Idle,
+            update_dialog_open: false,
+            update_dialog_shown_tag: None,
             updated_binary: None,
             pending_auto_apply_id: None,
             last_update_check: None,
@@ -3059,6 +3057,66 @@ impl cosmic::Application for AuraApp {
                 .class(cosmic::theme::Container::Transparent)
                 .into()
         }
+    }
+
+    fn dialog(&self) -> Option<Element<'_, Self::Message>> {
+        if !self.is_window_open || !self.update_dialog_open {
+            return None;
+        }
+        let UpdateStatus::Available {
+            latest_tag,
+            notes,
+            download_url,
+            checksum_url,
+        } = &self.update_status else {
+            return None;
+        };
+        let notes = if notes.trim().is_empty() {
+            self.language.about_update_no_notes()
+        } else {
+            notes.trim()
+        };
+        let body = format!(
+            "{} v{}\n{} {}\n\n{}\n{}",
+            self.language.about_update_current_version(),
+            env!("CARGO_PKG_VERSION"),
+            self.language.about_update_new_version(),
+            latest_tag,
+            self.language.about_update_release_notes(),
+            notes,
+        );
+        let action: Element<'_, Message> = if let (Some(url), Some(checksum_url)) =
+            (download_url, checksum_url)
+        {
+            widget::button::suggested(format!(
+                "{} {}",
+                self.language.about_update_now_btn(),
+                latest_tag
+            ))
+            .on_press(Message::PerformGuiUpdate {
+                download_url: url.clone(),
+                checksum_url: checksum_url.clone(),
+                version: latest_tag.clone(),
+            })
+            .into()
+        } else {
+            widget::button::suggested(self.language.about_github_btn())
+                .on_press(Message::OpenGitHub)
+                .into()
+        };
+        Some(
+            widget::dialog()
+                .title(self.language.about_update_available())
+                .icon(widget::icon::from_name("software-update-available-symbolic").size(48))
+                .body(body)
+                .max_width((self.window_width - 32.0).max(300.0))
+                .secondary_action(
+                    widget::button::standard(self.language.about_update_later())
+                        .on_press(Message::DismissUpdateDialog),
+                )
+                .primary_action(action)
+                .into(),
+        )
     }
 
     fn style(&self) -> Option<cosmic::iced::theme::Style> {
@@ -4161,30 +4219,12 @@ impl cosmic::Application for AuraApp {
                 if !crate::online::updater::is_flatpak() {
                     if let UpdateStatus::Available {
                         ref latest_tag,
-                        ref download_url,
-                        ref checksum_url,
                         ..
                     } = self.update_status
                     {
-                        let toast_text =
-                            format!("{} {}", self.language.about_update_available(), latest_tag);
-                        if let (Some(url), Some(checksum_url)) = (download_url, checksum_url) {
-                            let action_lbl = self.language.toast_update_available_action();
-                            tasks.push(self.notify_with_action(
-                                toast_text,
-                                action_lbl,
-                                Message::PerformGuiUpdate {
-                                    download_url: url.clone(),
-                                    checksum_url: checksum_url.clone(),
-                                    version: latest_tag.clone(),
-                                },
-                            ));
-                        } else {
-                            tasks.push(self.notify_with_action(
-                                toast_text,
-                                self.language.about_github_btn(),
-                                Message::OpenGitHub,
-                            ));
+                        if self.update_dialog_shown_tag.as_ref() != Some(latest_tag) {
+                            self.update_dialog_open = true;
+                            self.update_dialog_shown_tag = Some(latest_tag.clone());
                         }
                     } else {
                         let should_check = match self.last_update_check {
@@ -5382,6 +5422,7 @@ impl cosmic::Application for AuraApp {
                 }
                 self.last_update_check = Some(Instant::now());
                 self.update_status = UpdateStatus::Checking;
+                self.update_dialog_open = false;
                 let client = self.http_client.clone();
                 return Task::perform(
                     async move { crate::online::updater::check_latest_release(&client).await },
@@ -5408,32 +5449,13 @@ impl cosmic::Application for AuraApp {
                             download_url: release.download_url.clone(),
                             checksum_url: release.checksum_url.clone(),
                         };
-                        if self.is_window_open {
-                            let toast_text = format!(
-                                "{} {}",
-                                self.language.about_update_available(),
-                                release.tag
-                            );
-                            if let (Some(url), Some(checksum_url)) =
-                                (release.download_url, release.checksum_url)
-                            {
-                                let action_lbl = self.language.toast_update_available_action();
-                                return self.notify_with_action(
-                                    toast_text,
-                                    action_lbl,
-                                    Message::PerformGuiUpdate {
-                                        download_url: url,
-                                        checksum_url,
-                                        version: release.tag,
-                                    },
-                                );
-                            } else {
-                                return self.notify_with_action(
-                                    toast_text,
-                                    self.language.about_github_btn(),
-                                    Message::OpenGitHub,
-                                );
-                            }
+                        if self.is_window_open
+                            && (user_initiated
+                                || self.update_dialog_shown_tag.as_deref()
+                                    != Some(release.tag.as_str()))
+                        {
+                            self.update_dialog_open = true;
+                            self.update_dialog_shown_tag = Some(release.tag);
                         }
                     } else {
                         self.update_status = UpdateStatus::UpToDate;
@@ -5450,6 +5472,13 @@ impl cosmic::Application for AuraApp {
                 }
             },
 
+            Message::ShowUpdateDialog => {
+                if matches!(self.update_status, UpdateStatus::Available { .. }) {
+                    self.update_dialog_open = true;
+                }
+            }
+            Message::DismissUpdateDialog => self.update_dialog_open = false,
+
             Message::PerformGuiUpdate {
                 download_url,
                 checksum_url,
@@ -5463,6 +5492,7 @@ impl cosmic::Application for AuraApp {
                     downloaded: 0,
                     total: None,
                 };
+                self.update_dialog_open = false;
                 self.notice_token = self.notice_token.wrapping_add(1);
                 self.notice = Some(Notice {
                     text: self.language.about_updating().into(),
@@ -5902,12 +5932,10 @@ impl cosmic::Application for AuraApp {
                     Ok(_) => {
                         let path_str = video_path.to_string_lossy().to_string();
                         eprintln!("[Aura] apply finished output={output} path={path_str}");
-                        let is_latest = token == self.apply_token;
                         return self.finish_wallpaper_applied_with(
                             &video_path,
                             &output,
                             &path_str,
-                            is_latest,
                         );
                     }
                     Err(err_text) => {

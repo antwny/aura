@@ -164,26 +164,50 @@ where
 
     let target_dir = install_dir()?;
     let target_bin = target_dir.join("aura");
-    let mut members = vec![(new_bin, target_bin.clone())];
+    let data_dir = target_dir
+        .parent()
+        .ok_or_else(|| "Aura installation has no data directory".to_string())?
+        .join("share");
+    let mut members = vec![(new_bin, target_bin.clone(), true)];
     for name in ["mpvpaper", "aura-effects", "aura-depth"] {
         if let Some(source) = find_archive_member(&extract_dir, name) {
             validate_linux_binary(&source)?;
-            members.push((source, target_dir.join(name)));
+            members.push((source, target_dir.join(name), true));
+        }
+    }
+    // Release archives also contain the desktop resources. Older updater
+    // versions installed only binaries, leaving the previous logo in icon
+    // themes and desktop launchers after an otherwise successful update.
+    for (name, destination) in [
+        ("io.github.antwny.aura.svg", "icons/hicolor/scalable/apps/io.github.antwny.aura.svg"),
+        ("navbar-open-symbolic.svg", "icons/hicolor/scalable/actions/navbar-open-symbolic.svg"),
+        ("navbar-closed-symbolic.svg", "icons/hicolor/scalable/actions/navbar-closed-symbolic.svg"),
+        ("fire-symbolic.svg", "icons/hicolor/scalable/actions/fire-symbolic.svg"),
+        ("io.github.antwny.aura.desktop", "applications/io.github.antwny.aura.desktop"),
+        ("io.github.antwny.aura.metainfo.xml", "metainfo/io.github.antwny.aura.metainfo.xml"),
+    ] {
+        if let Some(source) = find_archive_member(&extract_dir, name) {
+            members.push((source, data_dir.join(destination), false));
         }
     }
     // Validate and stage the whole release before replacing any installed file.
     let staging = tempfile::tempdir_in(&target_dir)
         .map_err(|e| format!("Could not stage update: {e}"))?;
-    for (source, target) in &members {
+    for (source, target, executable) in &members {
         let staged = staging.path().join(target.file_name().unwrap());
         std::fs::copy(source, &staged)
             .map_err(|e| format!("Could not stage {}: {e}", target.display()))?;
-        validate_linux_binary(&staged)?;
+        if target.file_name().and_then(|name| name.to_str()) == Some("io.github.antwny.aura.desktop") {
+            configure_desktop_entry(&staged, &target_bin)?;
+        }
+        if *executable {
+            validate_linux_binary(&staged)?;
+        }
     }
     let mut installed: Vec<PathBuf> = Vec::new();
-    for (_, target) in &members {
+    for (_, target, executable) in &members {
         let staged = staging.path().join(target.file_name().unwrap());
-        if let Err(error) = install_binary(&staged, target) {
+        if let Err(error) = install_file(&staged, target, if *executable { 0o755 } else { 0o644 }) {
             for previous in installed.into_iter().rev() {
                 let backup = previous.with_extension("bak");
                 if backup.exists() { let _ = std::fs::copy(backup, &previous); }
@@ -193,6 +217,8 @@ where
         }
         installed.push(target.clone());
     }
+
+    refresh_desktop_resources(&data_dir);
 
     Ok(target_bin.to_string_lossy().to_string())
 }
@@ -474,7 +500,7 @@ fn can_write_dir(path: &Path) -> bool {
     unsafe { libc::access(path.as_ptr(), libc::W_OK) == 0 }
 }
 
-fn install_binary(source: &Path, target: &Path) -> Result<(), String> {
+fn install_file(source: &Path, target: &Path, mode: u32) -> Result<(), String> {
     let parent = target
         .parent()
         .ok_or_else(|| "Update target has no parent directory".to_string())?;
@@ -488,7 +514,7 @@ fn install_binary(source: &Path, target: &Path) -> Result<(), String> {
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            std::fs::set_permissions(&backup, std::fs::Permissions::from_mode(0o755))
+            std::fs::set_permissions(&backup, std::fs::Permissions::from_mode(mode))
                 .map_err(|e| format!("Failed to set backup permissions: {}", e))?;
         }
     }
@@ -505,7 +531,7 @@ fn install_binary(source: &Path, target: &Path) -> Result<(), String> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(&temporary, std::fs::Permissions::from_mode(0o755))
+        std::fs::set_permissions(&temporary, std::fs::Permissions::from_mode(mode))
             .map_err(|e| format!("Failed to set binary permissions: {}", e))?;
     }
 
@@ -515,10 +541,38 @@ fn install_binary(source: &Path, target: &Path) -> Result<(), String> {
 
     if let Err(e) = std::fs::rename(&temporary, target) {
         let _ = std::fs::remove_file(&temporary);
-        return Err(format!("Failed to replace binary: {}", e));
+        return Err(format!("Failed to replace {}: {}", target.display(), e));
     }
 
     Ok(())
+}
+
+fn configure_desktop_entry(path: &Path, target_bin: &Path) -> Result<(), String> {
+    let content = std::fs::read_to_string(path)
+        .map_err(|e| format!("Could not read desktop entry: {e}"))?;
+    let binary = target_bin.to_string_lossy();
+    let content = content
+        .replace("Exec=aura switcher", &format!("Exec={binary} switcher"))
+        .replace("TryExec=aura", &format!("TryExec={binary}"))
+        .replace("Exec=aura\n", &format!("Exec={binary}\n"));
+    std::fs::write(path, content).map_err(|e| format!("Could not configure desktop entry: {e}"))
+}
+
+fn refresh_desktop_resources(data_dir: &Path) {
+    let hicolor = data_dir.join("icons/hicolor");
+    if let Ok(sizes) = std::fs::read_dir(&hicolor) {
+        for size in sizes.filter_map(Result::ok) {
+            let old_png = size.path().join("apps/io.github.antwny.aura.png");
+            let _ = std::fs::remove_file(old_png);
+        }
+    }
+    let _ = Command::new("gtk-update-icon-cache")
+        .args(["-f", "-t"])
+        .arg(&hicolor)
+        .output();
+    let _ = Command::new("update-desktop-database")
+        .arg(data_dir.join("applications"))
+        .output();
 }
 
 #[cfg(test)]
@@ -602,8 +656,25 @@ mod tests {
         std::fs::write(&source, b"\x7fELFnew-binary").unwrap();
         std::fs::write(&target, b"old-binary").unwrap();
 
-        install_binary(&source, &target).unwrap();
+        install_file(&source, &target, 0o755).unwrap();
         assert_eq!(std::fs::read(&target).unwrap(), b"\x7fELFnew-binary");
         assert_eq!(std::fs::read(target.with_extension("bak")).unwrap(), b"old-binary");
+    }
+
+    #[test]
+    fn update_installs_desktop_resources_with_absolute_launcher_paths() {
+        let temp = tempfile::tempdir().unwrap();
+        let prefix = temp.path().join("aura-install");
+        let binary = prefix.join("bin/aura");
+        let source = temp.path().join("io.github.antwny.aura.desktop");
+        let target = prefix.join("share/applications/io.github.antwny.aura.desktop");
+        std::fs::write(&source, "TryExec=aura\nExec=aura\nExec=aura switcher\n").unwrap();
+        configure_desktop_entry(&source, &binary).unwrap();
+        install_file(&source, &target, 0o644).unwrap();
+        let installed = std::fs::read_to_string(&target).unwrap();
+        assert!(installed.contains(&format!("TryExec={}", binary.display())));
+        assert!(installed.contains(&format!("Exec={}", binary.display())));
+        assert!(installed.contains(&format!("Exec={} switcher", binary.display())));
+        assert!(!installed.contains("Exec=aura"));
     }
 }

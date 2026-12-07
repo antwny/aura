@@ -64,8 +64,8 @@ pub fn parse_flags(args: &[String]) -> (bool, Option<String>, Vec<String>) {
         "toggle-pause" | "pause" => (true, Some("toggle-pause".into()), Vec::new()),
         "toggle-mute" => (true, Some("toggle-mute".into()), Vec::new()),
         "playback-pause" | "playback-resume" => (true, Some(args[1].clone()), args[2..].to_vec()),
-        "--restart-session" => (false, Some("restore".into()), Vec::new()),
-        "--restart-session-hidden" => (true, Some("restore".into()), Vec::new()),
+        "--restart-session" => (false, None, Vec::new()),
+        "--restart-session-hidden" => (true, None, Vec::new()),
         "apply" => {
             if args.len() >= 3 {
                 let lang = cli_language();
@@ -762,5 +762,15 @@ mod tests {
         let (hidden, action, _) = parse_flags(&["aura".into(), "stop".into()]);
         assert_eq!(hidden, true);
         assert_eq!(action, Some("stop".into()));
+
+        for (flag, expected_hidden) in [
+            ("--restart-session", false),
+            ("--restart-session-hidden", true),
+        ] {
+            let (hidden, action, args) = parse_flags(&["aura".into(), flag.into()]);
+            assert_eq!(hidden, expected_hidden);
+            assert_eq!(action, None);
+            assert!(args.is_empty());
+        }
     }
 }

@@ -1,11 +1,33 @@
 use ksni::menu::StandardItem;
-use ksni::{Handle, MenuItem, ToolTip, Tray, TrayMethods};
-use std::sync::{Arc, Mutex, MutexGuard};
+use ksni::{Handle, Icon, MenuItem, ToolTip, Tray, TrayMethods};
+use std::sync::{Arc, LazyLock, Mutex, MutexGuard};
 use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver, UnboundedSender};
 use tokio::sync::Mutex as TokioMutex;
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+fn tray_icon() -> Icon {
+    static ICON: LazyLock<Icon> = LazyLock::new(|| {
+        let image = image::load_from_memory_with_format(
+            include_bytes!("../resources/icons/hicolor/scalable/apps/io.github.antwny.aura-tray.png"),
+            image::ImageFormat::Png,
+        )
+        .expect("bundled Aura tray icon is a valid PNG")
+        .into_rgba8();
+        let (width, height) = image.dimensions();
+        let mut data = image.into_raw();
+        for pixel in data.chunks_exact_mut(4) {
+            pixel.rotate_right(1); // RGBA to the ARGB32 format required by StatusNotifierItem.
+        }
+        Icon {
+            width: width as i32,
+            height: height as i32,
+            data,
+        }
+    });
+    ICON.clone()
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -40,7 +62,11 @@ impl Tray for AuraTray {
     }
 
     fn icon_name(&self) -> String {
-        "io.github.antwny.aura".into()
+        String::new()
+    }
+
+    fn icon_pixmap(&self) -> Vec<Icon> {
+        vec![tray_icon()]
     }
 
     fn tool_tip(&self) -> ToolTip {
@@ -54,8 +80,8 @@ impl Tray for AuraTray {
         ToolTip {
             title: "Aura • Live Wallpaper".into(),
             description: desc,
-            icon_name: "io.github.antwny.aura".into(),
-            icon_pixmap: Vec::new(),
+            icon_name: String::new(),
+            icon_pixmap: vec![tray_icon()],
         }
     }
 

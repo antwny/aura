@@ -46,7 +46,12 @@ const ICONS: &[(&str, &[u8])] = &[
     ),
 ];
 
+const APP_ICON: &[u8] = include_bytes!(
+    "../resources/icons/hicolor/scalable/apps/io.github.antwny.aura.svg"
+);
+
 pub fn install() -> bool {
+    repair_installed_app_icon();
     for root in overlay_roots() {
         let Ok(data_root) = write_overlay(&root) else {
             continue;
@@ -61,6 +66,64 @@ pub fn install() -> bool {
     }
 
     false
+}
+
+fn repair_installed_app_icon() {
+    let Ok(exe) = std::env::current_exe() else {
+        return;
+    };
+    let Some(bin_dir) = exe.parent() else {
+        return;
+    };
+    if bin_dir.file_name() != Some(OsStr::new("bin")) {
+        return;
+    }
+    let Some(prefix) = bin_dir.parent() else {
+        return;
+    };
+    repair_installed_resources(prefix, &exe);
+}
+
+fn repair_installed_resources(prefix: &Path, exe: &Path) {
+    let hicolor = prefix.join("share/icons/hicolor");
+    let icon = hicolor.join("scalable/apps/io.github.antwny.aura.svg");
+    let mut icon_changed = false;
+    if !fs::read(&icon).is_ok_and(|existing| existing == APP_ICON)
+        && icon.parent().is_some_and(|parent| fs::create_dir_all(parent).is_ok())
+        && write_if_changed(&icon, APP_ICON).is_ok()
+    {
+        icon_changed = true;
+    }
+    if let Ok(sizes) = fs::read_dir(&hicolor) {
+        for size in sizes.filter_map(Result::ok) {
+            icon_changed |= fs::remove_file(size.path().join("apps/io.github.antwny.aura.png"))
+                .is_ok();
+        }
+    }
+    if icon_changed {
+        let _ = std::process::Command::new("gtk-update-icon-cache")
+            .args(["-f", "-t"])
+            .arg(&hicolor)
+            .output();
+    }
+
+    // An older in-app updater may have installed a new binary in ~/.local/bin
+    // while leaving only the system launcher behind. Add the user launcher on
+    // the first start of that binary so future desktop starts use it.
+    let applications = prefix.join("share/applications");
+    let desktop = applications.join("io.github.antwny.aura.desktop");
+    if !desktop.exists() && fs::create_dir_all(&applications).is_ok() {
+        let binary = exe.to_string_lossy();
+        let entry = include_str!("../resources/io.github.antwny.aura.desktop")
+            .replace("Exec=aura switcher", &format!("Exec={binary} switcher"))
+            .replace("TryExec=aura", &format!("TryExec={binary}"))
+            .replace("Exec=aura\n", &format!("Exec={binary}\n"));
+        if write_if_changed(&desktop, entry.as_bytes()).is_ok() {
+            let _ = std::process::Command::new("update-desktop-database")
+                .arg(&applications)
+                .output();
+        }
+    }
 }
 
 fn overlay_roots() -> Vec<PathBuf> {
@@ -146,6 +209,27 @@ fn merged_data_dirs(existing: Option<&OsStr>, overlay: &Path) -> Option<OsString
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn repairs_old_logo_and_missing_user_launcher() {
+        let temp = tempfile::tempdir().expect("temporary directory");
+        let prefix = temp.path().join("local");
+        let exe = prefix.join("bin/aura");
+        let old_png = prefix.join("share/icons/hicolor/48x48/apps/io.github.antwny.aura.png");
+        fs::create_dir_all(old_png.parent().unwrap()).unwrap();
+        fs::write(&old_png, b"old logo").unwrap();
+
+        repair_installed_resources(&prefix, &exe);
+
+        let icon = prefix.join("share/icons/hicolor/scalable/apps/io.github.antwny.aura.svg");
+        assert_eq!(fs::read(icon).unwrap(), APP_ICON);
+        assert!(!old_png.exists());
+        let desktop = fs::read_to_string(
+            prefix.join("share/applications/io.github.antwny.aura.desktop"),
+        )
+        .unwrap();
+        assert!(desktop.contains(&format!("Exec={}", exe.display())));
+    }
 
     #[test]
     fn writes_complete_hicolor_overlay() {

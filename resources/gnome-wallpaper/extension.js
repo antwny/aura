@@ -37,7 +37,8 @@ export default class AuraWallpaper extends Extension {
         this.getAllWindowActors = () => global.get_window_actors();
         this.spectrum = new Spectrum();
         this.indicator = new PanelMenu.Button(0.0, 'Aura');
-        this.indicator.add_child(new St.Icon({icon_name: 'io.github.antwny.aura',
+        this.indicator.add_child(new St.Icon({
+            gicon: new Gio.FileIcon({file: Gio.File.new_for_path(`${this.path}/aura.svg`)}),
             style_class: 'system-status-icon'}));
         this.statusItem = new PopupMenu.PopupMenuItem('Aura');
         this.statusItem.setSensitive(false);

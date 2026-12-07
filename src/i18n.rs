@@ -1903,6 +1903,54 @@ impl Language {
         }
     }
 
+    pub fn about_update_current_version(&self) -> &'static str {
+        match self {
+            Language::Es => "Versión actual:",
+            Language::En => "Current version:",
+            Language::Fr => "Version actuelle :",
+        }
+    }
+
+    pub fn about_update_new_version(&self) -> &'static str {
+        match self {
+            Language::Es => "Nueva versión:",
+            Language::En => "New version:",
+            Language::Fr => "Nouvelle version :",
+        }
+    }
+
+    pub fn about_update_release_notes(&self) -> &'static str {
+        match self {
+            Language::Es => "Novedades:",
+            Language::En => "What's new:",
+            Language::Fr => "Nouveautés :",
+        }
+    }
+
+    pub fn about_update_details_btn(&self) -> &'static str {
+        match self {
+            Language::Es => "Ver novedades",
+            Language::En => "View what's new",
+            Language::Fr => "Voir les nouveautés",
+        }
+    }
+
+    pub fn about_update_no_notes(&self) -> &'static str {
+        match self {
+            Language::Es => "Esta versión no incluye notas de publicación.",
+            Language::En => "No release notes were provided for this version.",
+            Language::Fr => "Aucune note de version n’a été fournie.",
+        }
+    }
+
+    pub fn about_update_later(&self) -> &'static str {
+        match self {
+            Language::Es => "Más tarde",
+            Language::En => "Later",
+            Language::Fr => "Plus tard",
+        }
+    }
+
     pub fn about_update_now_btn(&self) -> &'static str {
         match self {
             Language::Es => "Actualizar a",
@@ -1940,14 +1988,6 @@ impl Language {
             Language::Es => "Versión Flatpak: las actualizaciones se gestionan automáticamente a través de COSMIC App Store o Flathub.",
             Language::En => "Flatpak edition: updates are managed via COSMIC App Store or Flathub.",
             Language::Fr => "Édition Flatpak : les mises à jour sont gérées via le COSMIC App Store ou Flathub.",
-        }
-    }
-
-    pub fn toast_update_available_action(&self) -> &'static str {
-        match self {
-            Language::Es => "Actualizar",
-            Language::En => "Update",
-            Language::Fr => "Mettre à jour",
         }
     }
 

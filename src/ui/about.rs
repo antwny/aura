@@ -130,6 +130,9 @@ impl AuraApp {
 
                         let content_row = widget::flex_row(vec![
                             widget::text::body(badge_text).width(Length::Fill).into(),
+                            widget::button::standard(self.language.about_update_details_btn())
+                                .on_press(Message::ShowUpdateDialog)
+                                .into(),
                             update_btn.into(),
                         ])
                         .spacing(16)

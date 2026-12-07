@@ -40,29 +40,61 @@ pub fn run_helper() {
     let mut input = std::io::stdin();
     let mut byte = [0u8; 1];
     while let Ok(1) = input.read(&mut byte) {}
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
-    while std::time::Instant::now() < deadline {
-        let owner = Command::new("gdbus").args(["call", "--session", "--dest",
-            "org.freedesktop.DBus", "--object-path", "/org/freedesktop/DBus", "--method",
-            "org.freedesktop.DBus.NameHasOwner", "io.github.antwny.aura"])
-            .output().ok().map(|out| String::from_utf8_lossy(&out.stdout).contains("true"))
-            .unwrap_or(false);
-        if !owner { break; }
-        std::thread::sleep(std::time::Duration::from_millis(100));
-    }
+    wait_for_old_instance();
     let Ok(executable) = std::env::current_exe() else {
         return;
     };
     let hidden = std::env::args().nth(2).as_deref() == Some("hidden");
-    let mut command = Command::new(executable);
-    command.arg(if hidden { "--restart-session-hidden" } else { "--restart-session" });
-    if let Err(error) = command
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .spawn()
-    {
-        eprintln!("[Aura] Could not relaunch after update: {error}");
+    let launch_arg = if hidden { "--restart-session-hidden" } else { "--restart-session" };
+    for attempt in 0..5 {
+        match Command::new(&executable)
+            .arg(launch_arg)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .spawn()
+        {
+            Ok(mut child) => {
+                // A short-lived child may have delegated to the old D-Bus
+                // owner during the handoff. Retry until a new instance stays up.
+                std::thread::sleep(std::time::Duration::from_millis(400));
+                if matches!(child.try_wait(), Ok(None)) {
+                    return;
+                }
+            }
+            Err(error) => eprintln!("[Aura] Could not relaunch after update: {error}"),
+        }
+        std::thread::sleep(std::time::Duration::from_millis(300 * (attempt + 1)));
     }
+    eprintln!("[Aura] Updated Aura could not stay running after restart.");
+}
+
+fn wait_for_old_instance() {
+    let Ok(runtime) = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+    else {
+        std::thread::sleep(std::time::Duration::from_secs(1));
+        return;
+    };
+    runtime.block_on(async {
+        let Ok(connection) = zbus::Connection::session().await else {
+            tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+            return;
+        };
+        let Ok(proxy) = zbus::fdo::DBusProxy::new(&connection).await else {
+            tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+            return;
+        };
+        let name = zbus::names::BusName::try_from("io.github.antwny.aura")
+            .expect("Aura's D-Bus name is valid");
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(15);
+        while std::time::Instant::now() < deadline {
+            if matches!(proxy.name_has_owner(name.clone()).await, Ok(false)) {
+                return;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(150)).await;
+        }
+    });
 }
 
 #[cfg(test)]

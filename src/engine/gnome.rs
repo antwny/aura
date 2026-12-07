@@ -179,6 +179,7 @@ pub fn install_plugin() -> Result<(), String> {
     let files: &[(&str, &[u8])] = &[
         ("metadata.json", include_bytes!("../../resources/gnome-wallpaper/metadata.json")),
         ("extension.js", include_bytes!("../../resources/gnome-wallpaper/extension.js")),
+        ("aura.svg", include_bytes!("../../resources/icons/hicolor/scalable/apps/io.github.antwny.aura.svg")),
         ("policy.js", include_bytes!("../../resources/gnome-wallpaper/policy.js")),
         ("renderer.js", include_bytes!("../../resources/gnome-wallpaper/renderer.js")),
         ("spectrum.js", include_bytes!("../../resources/gnome-wallpaper/spectrum.js")),
