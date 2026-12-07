@@ -1,8 +1,92 @@
 use crate::app::{AuraApp, Message, SettingsCategory};
+use crate::config::SwitcherStyle;
 use crate::engine::DesktopEnvironment;
 use cosmic::iced::{Alignment, Length};
 use cosmic::widget;
 use cosmic::Element;
+
+fn switcher_style_preview(style: SwitcherStyle, selected: bool) -> String {
+    let theme = cosmic::theme::active();
+    let accent: cosmic::iced::Color = theme.cosmic().accent.base.into();
+    let foreground = theme.cosmic().on_bg_color();
+    let rgb = |red: f32, green: f32, blue: f32| {
+        format!(
+            "#{:02x}{:02x}{:02x}",
+            (red.clamp(0.0, 1.0) * 255.0).round() as u8,
+            (green.clamp(0.0, 1.0) * 255.0).round() as u8,
+            (blue.clamp(0.0, 1.0) * 255.0).round() as u8,
+        )
+    };
+    let accent_color = rgb(accent.r, accent.g, accent.b);
+    let guide_color = rgb(foreground.red, foreground.green, foreground.blue);
+    let cards = match style {
+        SwitcherStyle::Classic => format!(
+            "<rect x='7' y='25' width='146' height='50' rx='10' fill='{guide_color}' fill-opacity='.09'/>\
+             <rect x='17' y='40' width='24' height='20' rx='3' fill='{accent_color}' fill-opacity='.28'/>\
+             <rect x='44' y='36' width='32' height='28' rx='3' fill='{accent_color}' fill-opacity='.42'/>\
+             <rect x='79' y='31' width='42' height='38' rx='4' fill='{accent_color}' fill-opacity='.62' stroke='{accent_color}' stroke-width='2'/>\
+             <rect x='124' y='40' width='25' height='20' rx='3' fill='{accent_color}' fill-opacity='.28'/>"
+        ),
+        SwitcherStyle::Cinematic => format!(
+            "<path d='M0 76 Q80 60 160 76' fill='none' stroke='{guide_color}' stroke-opacity='.18'/>\
+             <path d='M8 40 L43 35 L43 66 L8 60Z' fill='{accent_color}' fill-opacity='.25'/>\
+             <path d='M34 29 L69 34 L69 67 L34 61Z' fill='{accent_color}' fill-opacity='.42'/>\
+             <rect x='57' y='17' width='52' height='51' rx='4' fill='{accent_color}' fill-opacity='.62' stroke='{accent_color}' stroke-width='2'/>\
+             <path d='M97 34 L127 29 L127 61 L97 67Z' fill='{accent_color}' fill-opacity='.42'/>\
+             <path d='M120 35 L151 40 L151 60 L120 66Z' fill='{accent_color}' fill-opacity='.25'/>"
+        ),
+        SwitcherStyle::Honeycomb => format!(
+            "<g stroke='{guide_color}' stroke-opacity='.14' stroke-width='1'>\
+             <path d='M29 9 L47 19 V39 L29 49 L11 39 V19Z' fill='{accent_color}' fill-opacity='.26'/>\
+             <path d='M68 9 L86 19 V39 L68 49 L50 39 V19Z' fill='{accent_color}' fill-opacity='.38'/>\
+             <path d='M107 9 L125 19 V39 L107 49 L89 39 V19Z' fill='{accent_color}' fill-opacity='.26'/>\
+             <path d='M48 44 L66 54 V74 L48 84 L30 74 V54Z' fill='{accent_color}' fill-opacity='.38'/>\
+             <path d='M87 44 L105 54 V74 L87 84 L69 74 V54Z' fill='{accent_color}' fill-opacity='.62' stroke='{accent_color}' stroke-opacity='1' stroke-width='2'/>\
+             <path d='M126 44 L144 54 V74 L126 84 L108 74 V54Z' fill='{accent_color}' fill-opacity='.38'/>\
+             </g>"
+        ),
+    };
+    let outline = if selected {
+        format!("<rect x='1' y='1' width='158' height='86' rx='8' fill='none' stroke='{accent_color}' stroke-opacity='.85' stroke-width='2'/>")
+    } else {
+        String::new()
+    };
+    format!(
+        "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 88'>\
+         {cards}{outline}</svg>"
+    )
+}
+
+fn switcher_style_card<'a>(label: &'a str, style: SwitcherStyle, selected: bool) -> Element<'a, Message> {
+    let image = widget::svg(widget::svg::Handle::from_memory(
+        switcher_style_preview(style, selected).into_bytes(),
+    ))
+    .width(Length::Fill)
+    .height(Length::Fixed(84.0));
+    let mut caption = widget::row::with_capacity(2)
+        .spacing(6)
+        .align_y(Alignment::Center)
+        .push(widget::text::body(label).width(Length::Fill));
+    if selected {
+        caption = caption.push(widget::icon::from_name("emblem-ok-symbolic").size(16));
+    }
+    let content = widget::column::with_capacity(2)
+        .spacing(8)
+        .width(Length::Fill)
+        .push(image)
+        .push(caption);
+    widget::button::custom(
+        widget::container(content)
+            .padding(10)
+            .width(Length::Fill)
+            .class(cosmic::theme::Container::Card),
+    )
+    .class(cosmic::theme::Button::Transparent)
+    .padding(0)
+    .width(Length::Fixed(158.0))
+    .on_press(Message::SelectSwitcherStyle(style))
+    .into()
+}
 
 fn status_chip<'a>(icon: &'static str, text: String) -> Element<'a, Message> {
     widget::container(
@@ -790,33 +874,26 @@ impl AuraApp {
                 ], 12)
             )
             .push(
-                self.settings_flex_row(vec![
-                    widget::text::body(self.language.settings_switcher_style_label()).into(),
-                        if self.config.switcher_style == crate::config::SwitcherStyle::Classic {
-                            widget::button::suggested(self.language.settings_switcher_style_classic())
-                        } else {
-                            widget::button::standard(self.language.settings_switcher_style_classic())
-                        }
-                        .leading_icon(widget::icon::from_name("view-paged-symbolic"))
-                        .on_press(Message::SelectSwitcherStyle(crate::config::SwitcherStyle::Classic))
-                        .into(),
-                        if self.config.switcher_style == crate::config::SwitcherStyle::Cinematic {
-                            widget::button::suggested(self.language.settings_switcher_style_cinematic())
-                        } else {
-                            widget::button::standard(self.language.settings_switcher_style_cinematic())
-                        }
-                        .leading_icon(widget::icon::from_name("video-display-symbolic"))
-                        .on_press(Message::SelectSwitcherStyle(crate::config::SwitcherStyle::Cinematic))
-                        .into(),
-                        if self.config.switcher_style == crate::config::SwitcherStyle::Honeycomb {
-                            widget::button::suggested(self.language.settings_switcher_style_honeycomb())
-                        } else {
-                            widget::button::standard(self.language.settings_switcher_style_honeycomb())
-                        }
-                        .leading_icon(widget::icon::from_name("view-grid-symbolic"))
-                        .on_press(Message::SelectSwitcherStyle(crate::config::SwitcherStyle::Honeycomb))
-                        .into(),
-                ], 8)
+                widget::column::with_capacity(2)
+                    .spacing(8)
+                    .push(widget::text::body(self.language.settings_switcher_style_label()))
+                    .push(self.settings_flex_row(vec![
+                        switcher_style_card(
+                            self.language.settings_switcher_style_classic(),
+                            SwitcherStyle::Classic,
+                            self.config.switcher_style == SwitcherStyle::Classic,
+                        ),
+                        switcher_style_card(
+                            self.language.settings_switcher_style_cinematic(),
+                            SwitcherStyle::Cinematic,
+                            self.config.switcher_style == SwitcherStyle::Cinematic,
+                        ),
+                        switcher_style_card(
+                            self.language.settings_switcher_style_honeycomb(),
+                            SwitcherStyle::Honeycomb,
+                            self.config.switcher_style == SwitcherStyle::Honeycomb,
+                        ),
+                    ], 8))
             )
             .push(
                 if self.config.switcher_style == crate::config::SwitcherStyle::Classic {
