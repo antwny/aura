@@ -81,8 +81,12 @@ fn bundled_plugin_is_current() -> bool {
     })
 }
 
+pub fn plugin_current() -> bool {
+    installed_version().as_deref() == Some(PLUGIN_VERSION) && bundled_plugin_is_current()
+}
+
 fn install_plugin_sync() -> Result<(), String> {
-    if installed_version().as_deref() == Some(PLUGIN_VERSION) && bundled_plugin_is_current() {
+    if plugin_current() {
         return Ok(());
     }
     let dir = tempfile::tempdir().map_err(|error| error.to_string())?;

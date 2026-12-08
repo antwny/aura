@@ -61,6 +61,7 @@ pub fn parse_flags(args: &[String]) -> (bool, Option<String>, Vec<String>) {
         "next" => (true, Some("next".into()), Vec::new()),
         "prev" => (true, Some("prev".into()), Vec::new()),
         "stop" => (true, Some("stop".into()), Vec::new()),
+        "quit" => (true, Some("quit".into()), Vec::new()),
         "toggle-pause" | "pause" => (true, Some("toggle-pause".into()), Vec::new()),
         "toggle-mute" => (true, Some("toggle-mute".into()), Vec::new()),
         "playback-pause" | "playback-resume" => (true, Some(args[1].clone()), args[2..].to_vec()),
@@ -163,7 +164,7 @@ fn cmd_next() {
     config.seq_index = next_idx;
     let video = pool[next_idx];
     let output = if config.output.is_empty() { "*".into() } else { config.output.clone() };
-    let scaling = config.scaling.get(&output).cloned().unwrap_or_else(|| "fit".into());
+    let scaling = config.scaling.get(&output).cloned().unwrap_or_else(|| "fill".into());
 
     let mut engine = WallpaperEngine::new();
     let path_str = video.path.to_string_lossy().to_string();
@@ -224,7 +225,7 @@ fn cmd_prev() {
     config.seq_index = prev_idx;
     let video = pool[prev_idx];
     let output = if config.output.is_empty() { "*".into() } else { config.output.clone() };
-    let scaling = config.scaling.get(&output).cloned().unwrap_or_else(|| "fit".into());
+    let scaling = config.scaling.get(&output).cloned().unwrap_or_else(|| "fill".into());
 
     let mut engine = WallpaperEngine::new();
     let path_str = video.path.to_string_lossy().to_string();
@@ -307,7 +308,7 @@ fn cmd_apply(path_arg: &str) {
     let mut config = Config::load();
     let outputs = detect_outputs();
     let output = outputs.first().map(|o| o.name.clone()).unwrap_or_else(|| "*".into());
-    let scaling = config.scaling.get(&output).cloned().unwrap_or_else(|| "fit".into());
+    let scaling = config.scaling.get(&output).cloned().unwrap_or_else(|| "fill".into());
 
     let mut engine = WallpaperEngine::new();
     let path_str = full_path.to_string_lossy().to_string();
@@ -468,7 +469,7 @@ fn cmd_status() {
             .scaling
             .get(out)
             .map(|s| s.as_str())
-            .unwrap_or("fit");
+            .unwrap_or("fill");
         println!("  • {}: {} ({}: {})", out, wall, l.scaling, sc);
     }
 

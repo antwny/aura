@@ -22,6 +22,9 @@ use std::time::{Duration, Instant};
 
 #[path = "../effects_cursor.rs"]
 mod effects_cursor;
+#[allow(dead_code)]
+#[path = "../appimage.rs"]
+mod appimage;
 
 use bytemuck::{Pod, Zeroable};
 use effects_cursor::CursorTracker;
@@ -2004,6 +2007,9 @@ fn open_log(name: &str) -> Option<std::fs::File> {
 /// Locates `cava` beyond PATH so minimal sessions on GNOME/KDE that do not
 /// export ~/.local/bin still find a user install.
 fn find_cava_binary() -> Option<PathBuf> {
+    if let Some(bundled) = crate::appimage::bundled_helper("cava") {
+        return Some(bundled);
+    }
     if let Some(path) = std::env::var_os("PATH") {
         for dir in std::env::split_paths(&path) {
             let candidate = dir.join("cava");

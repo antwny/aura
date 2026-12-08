@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0] - 2026-12-08
+
+### Added
+- AppImage AnyLinux x86_64 junto al instalador de una línea, con integración opcional, actualizaciones propias y checksum SHA-256.
+- Integración de fondos estáticos y animados con GNOME Shell 51 y acciones de Aura en su menú.
+- Vista previa de estilos del HUD y ajustes de efectos organizados en pestañas.
+
+### Changed
+- Rediseño de navegación y mejoras de respuesta de CAVA.
+- Valor predeterminado «llenar» para fondos sin escala elegida expresamente.
+- El instalador verifica obligatoriamente el checksum del archivo Linux.
+
+### Fixed
+- Asociación de monitores eDP/HDMI en GNOME cuando el orden lógico difiere del físico.
+- Aviso de activación de la extensión GNOME y ajuste del fondo cuando cambia la geometría.
+- Aviso y reintento de la primera aplicación de vídeo tras instalar el componente de Plasma.
+- Miniaturas de imágenes importadas sin reiniciar Aura.
+- Portabilidad de la AppImage en procesadores x86_64 sin AVX.
+
 ## [1.15.0] - 2026-12-05
 
 ### Added

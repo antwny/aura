@@ -1,4 +1,5 @@
 mod app;
+mod appimage;
 mod autostart;
 mod cli;
 mod cli_text;
@@ -55,16 +56,20 @@ fn ensure_wayland_display() {
 
 fn ensure_environment() {
     ensure_wayland_display();
-    // Ensure user and local bin directories are in PATH so helper utilities (mpvpaper, ffmpeg) are always found
-    if let Ok(home) = std::env::var("HOME") {
-        let local_bin = format!("{}/.local/bin", home);
-        if let Ok(path) = std::env::var("PATH") {
-            if !path.split(':').any(|p| p == local_bin) {
-                std::env::set_var("PATH", format!("{}:{}", local_bin, path));
-            }
-        } else {
-            std::env::set_var("PATH", local_bin);
-        }
+    crate::appimage::extend_environment();
+    // Keep packaged tools ahead of user tools while retaining host commands.
+    let mut paths = Vec::new();
+    if let Some(appdir) = crate::appimage::appdir() {
+        paths.push(appdir.join("bin"));
+    }
+    if let Some(home) = std::env::var_os("HOME") {
+        paths.push(std::path::PathBuf::from(home).join(".local/bin"));
+    }
+    paths.extend(std::env::split_paths(
+        &std::env::var_os("PATH").unwrap_or_default(),
+    ));
+    if let Ok(path) = std::env::join_paths(paths) {
+        std::env::set_var("PATH", path);
     }
 }
 
@@ -91,6 +96,9 @@ fn main() -> cosmic::iced::Result {
     if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--restart-helper")) {
         restart::run_helper();
         return Ok(());
+    }
+    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--appimage-helper")) {
+        run_appimage_helper();
     }
     ensure_environment();
     let args: Vec<String> = std::env::args().collect();
@@ -136,4 +144,29 @@ fn main() -> cosmic::iced::Result {
     }
 
     cosmic::app::run_single_instance::<app::AuraApp>(settings, flags)
+}
+
+fn run_appimage_helper() -> ! {
+    use std::os::unix::process::CommandExt;
+
+    let mut args = std::env::args_os().skip(2);
+    let Some(name) = args.next().and_then(|value| value.into_string().ok()) else {
+        eprintln!("AppImage helper invocation requires a helper name.");
+        std::process::exit(2);
+    };
+    if !matches!(name.as_str(), "aura-effects" | "aura-depth" | "mpvpaper") {
+        eprintln!("Unsupported AppImage helper: {name}");
+        std::process::exit(2);
+    }
+    let Some(helper) = crate::appimage::bundled_helper(&name) else {
+        eprintln!("AppImage helper is missing from APPDIR: {name}");
+        std::process::exit(127);
+    };
+    let mut command = std::process::Command::new(helper);
+    if name == "mpvpaper" {
+        command.env_remove("LC_ALL").env("LC_NUMERIC", "C");
+    }
+    let error = command.args(args).exec();
+    eprintln!("Could not execute AppImage helper {name}: {error}");
+    std::process::exit(127);
 }

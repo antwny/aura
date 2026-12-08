@@ -1265,6 +1265,14 @@ impl Language {
         }
     }
 
+    pub fn kde_plugin_installing_toast(&self) -> &'static str {
+        match self {
+            Language::Es => "Instalando el componente de fondos animados de Plasma. El vídeo se aplicará al terminar.",
+            Language::En => "Installing Aura's Plasma video wallpaper component. The video will apply when ready.",
+            Language::Fr => "Installation du composant vidéo Plasma d’Aura. La vidéo sera appliquée ensuite.",
+        }
+    }
+
     pub fn settings_engine_gnome_status_ok(&self) -> &'static str {
         match self {
             Language::Es => "Componente GNOME de Aura instalado para fondos animados.",

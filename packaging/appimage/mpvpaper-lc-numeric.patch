@@ -1,0 +1,23 @@
+diff --git a/src/main.c b/src/main.c
+index 596de01..a2db912 100644
+--- a/src/main.c
++++ b/src/main.c
+@@ -4,6 +4,7 @@
+ #include <poll.h>
+ #include <pthread.h>
+ #include <signal.h>
++#include <locale.h>
+ #include <stdbool.h>
+ #include <stdio.h>
+ #include <stdlib.h>
+@@ -537,4 +538,10 @@ static void init_mpv(const struct wl_state *state) {
+ static void init_mpv(const struct wl_state *state) {
+     int mpv_err;
+ 
++    // libmpv requires C numeric formatting regardless of the desktop locale.
++    if (!setlocale(LC_NUMERIC, "C")) {
++        cflp_error("Failed to set the C numeric locale for libmpv");
++        exit_mpvpaper(EXIT_FAILURE);
++    }
++
+     mpv = mpv_create();

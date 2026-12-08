@@ -85,6 +85,9 @@ fi
 if [ -f "mpvpaper" ]; then
     install -m 755 mpvpaper "${BIN_DIR}/mpvpaper"
 fi
+if [ -f "mpvpaper-holder" ]; then
+    install -m 755 mpvpaper-holder "${BIN_DIR}/mpvpaper-holder"
+fi
 
 # Install icon & metainfo
 install -m 644 io.github.antwny.aura.svg "${ICONS_DIR}/io.github.antwny.aura.svg"

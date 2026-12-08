@@ -1,5 +1,5 @@
 use std::collections::HashMap;
-use std::io::{ErrorKind, Read, Write};
+use std::io::{ErrorKind, Read, Seek, SeekFrom, Write};
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -356,6 +356,9 @@ pub fn ipc_get_pid(sock_path: &Path) -> Option<u32> {
 pub fn can_use_systemd_run() -> bool {
     static AVAILABLE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *AVAILABLE.get_or_init(|| {
+        if crate::appimage::is_running_from_appimage() {
+            return false;
+        }
         if std::path::Path::new("/.flatpak-info").exists()
             || std::env::var_os("FLATPAK_ID").is_some()
             || std::env::var_os("SNAP").is_some()
@@ -1070,6 +1073,7 @@ impl WallpaperEngine {
         let mpv_bin = resolve_mpvpaper_binary();
         let use_systemd_run =
             can_use_systemd_run() && !crate::engine::gpu::systemd_run_gpu_args(gpu_pref).is_empty();
+        let mut stderr_log = tempfile::tempfile().ok();
 
         let build_command = |socket_path: &std::path::Path| {
             let mut cmd = if use_systemd_run {
@@ -1083,6 +1087,9 @@ impl WallpaperEngine {
             } else {
                 Command::new(&mpv_bin)
             };
+            // libmpv parses option values with a C decimal point. LC_ALL
+            // overrides LC_NUMERIC, so do not pass it to this child.
+            cmd.env_remove("LC_ALL").env("LC_NUMERIC", "C");
             crate::engine::gpu::apply_gpu_env(&mut cmd, gpu_pref);
             cmd.arg("-l").arg(wallpaper_layer());
             if auto_pause && !pause_owned_by_aura() {
@@ -1102,7 +1109,8 @@ impl WallpaperEngine {
                 .arg(&effective_path_str)
                 .stdin(Stdio::null())
                 .stdout(Stdio::null())
-                .stderr(Stdio::null());
+                .stderr(stderr_log.as_ref().and_then(|log| log.try_clone().ok())
+                    .map(Stdio::from).unwrap_or_else(Stdio::null));
 
             #[cfg(unix)]
             {
@@ -1126,6 +1134,7 @@ impl WallpaperEngine {
                 // the command directly below when possible.
                 let _ = &mut fallback;
                 let mut direct = Command::new(&mpv_bin);
+                direct.env_remove("LC_ALL").env("LC_NUMERIC", "C");
                 crate::engine::gpu::apply_gpu_env(&mut direct, gpu_pref);
                 direct.arg("-l").arg(wallpaper_layer());
                 if auto_pause && !pause_owned_by_aura() {
@@ -1141,7 +1150,8 @@ impl WallpaperEngine {
                     .arg(&effective_path_str)
                     .stdin(Stdio::null())
                     .stdout(Stdio::null())
-                    .stderr(Stdio::null());
+                    .stderr(stderr_log.as_ref().and_then(|log| log.try_clone().ok())
+                        .map(Stdio::from).unwrap_or_else(Stdio::null));
                 #[cfg(unix)]
                 {
                     use std::os::unix::process::CommandExt;
@@ -1200,7 +1210,7 @@ impl WallpaperEngine {
 
         if !ready {
             let (distro, cmd_str) = detect_distro_command();
-            let err_msg = match exited_status {
+            let mut err_msg = match exited_status {
                 Some(status) if status.code() == Some(127) => format!(
                     "mpvpaper falló al cargar librerías multimedia (código 127). En {}, ejecuta: {}",
                     distro, cmd_str
@@ -1211,6 +1221,17 @@ impl WallpaperEngine {
                 ),
                 None => "mpvpaper no inició su socket IPC a tiempo. Verifica el formato y las dependencias multimedia.".to_string(),
             };
+            if exited_status.is_some() {
+                if let Some(log) = stderr_log.as_mut() {
+                    let _ = log.seek(SeekFrom::Start(0));
+                    let mut details = String::new();
+                    let _ = log.take(2048).read_to_string(&mut details);
+                    let details = details.trim();
+                    if !details.is_empty() {
+                        err_msg.push_str(&format!(" Detalle de mpvpaper: {details}"));
+                    }
+                }
+            }
             let _ = child.kill();
             let _ = child.wait();
             let _ = std::fs::remove_file(&staging_sock);

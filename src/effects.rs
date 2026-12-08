@@ -587,6 +587,9 @@ pub fn log_path() -> PathBuf {
 /// Flatpak and user installs win), then common prefixes used by GNOME, KDE and
 /// minimal Wayland sessions that do not export `~/.local/bin`.
 pub fn cava_binary() -> Option<PathBuf> {
+    if let Some(bundled) = crate::appimage::bundled_helper("cava") {
+        return Some(bundled);
+    }
     if let Some(path) = std::env::var_os("PATH") {
         for dir in std::env::split_paths(&path) {
             let candidate = dir.join("cava");

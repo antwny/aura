@@ -148,6 +148,10 @@ fn xdg_file() -> PathBuf {
 /// The stable entry point that the session should execute. A running binary
 /// inside an AppImage or a Nix store would disappear after logout/GC.
 fn running_binary() -> Option<PathBuf> {
+    if crate::appimage::is_appdir_active() {
+        // Never persist the temporary mount path exposed by current_exe().
+        return crate::appimage::image_file();
+    }
     if let Some(appimage) = std::env::var_os("APPIMAGE") {
         let path = PathBuf::from(appimage);
         if path.is_file() {

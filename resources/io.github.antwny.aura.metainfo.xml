@@ -60,6 +60,11 @@
   <url type="bugtracker">https://github.com/antwny/aura/issues</url>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="2.0.0" date="2026-12-08">
+      <description>
+        <p>Adds the x86_64 AnyLinux AppImage alongside the one-command installer; improves GNOME 51 and KDE Plasma 6 wallpaper integration, monitor targeting, first-use feedback, updates, and library thumbnails.</p>
+      </description>
+    </release>
     <release version="1.15.0" date="2026-12-05">
       <description>
         <p>Adds Aura's own KDE Plasma 6 video wallpaper component using system Qt Multimedia, per-display pause controls, and the aura uninstall command. The Linux archive includes precompiled mpvpaper 1.9 and a SHA-256 checksum.</p>

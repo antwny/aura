@@ -519,6 +519,7 @@ Uso:
   aura next             Cambia al siguiente fondo
   aura prev             Vuelve al fondo anterior
   aura stop             Detiene la reproducción de fondos
+  aura quit             Cierra Aura
   aura toggle-pause     Pausa o reanuda (0% GPU al pausar)
   aura apply <archivo>  Aplica inmediatamente un vídeo o imagen
   aura status           Muestra el estado del fondo y las pantallas
@@ -538,6 +539,7 @@ Usage:
   aura next             Switch to the next wallpaper
   aura prev             Go back to the previous wallpaper
   aura stop             Stop wallpaper playback
+  aura quit             Quit Aura
   aura toggle-pause     Pause or resume (0% GPU while paused)
   aura apply <file>     Immediately apply a video or image
   aura status           Show wallpaper and display status
@@ -557,6 +559,7 @@ Utilisation :
   aura next             Passe au fond suivant
   aura prev             Revient au fond précédent
   aura stop             Arrête la lecture des fonds
+  aura quit             Ferme Aura
   aura toggle-pause     Met en pause ou reprend (0 % GPU en pause)
   aura apply <fichier>  Applique immédiatement une vidéo ou une image
   aura status           Affiche l’état du fond et des écrans

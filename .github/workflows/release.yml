@@ -4,19 +4,28 @@ on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Cargo.toml version to build as a manual AppImage candidate
+        required: true
+        type: string
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  release:
-    name: Build & Release Aura
+  build-tarball:
+    if: github.event_name == 'push'
+    name: Build Linux archive
     runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.get_version.outputs.VERSION }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install System Dependencies
+      - name: Install system dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
@@ -34,23 +43,24 @@ jobs:
             libegl1-mesa-dev \
             libglib2.0-dev
 
-      - name: Build mpvpaper Wayland Engine
+      - name: Build mpvpaper Wayland engine
         run: |
           git clone --depth 1 --branch 1.9 https://github.com/GhostNaN/mpvpaper.git /tmp/mpvpaper-src
           meson setup /tmp/mpvpaper-src/build /tmp/mpvpaper-src
           ninja -C /tmp/mpvpaper-src/build
           mkdir -p packaging
           cp /tmp/mpvpaper-src/build/mpvpaper packaging/mpvpaper
-          chmod +x packaging/mpvpaper
+          cp /tmp/mpvpaper-src/build/mpvpaper-holder packaging/mpvpaper-holder
+          chmod +x packaging/mpvpaper packaging/mpvpaper-holder
           packaging/mpvpaper -h >/dev/null
 
       - name: Setup Rust toolchain
         uses: dtolnay/rust-toolchain@stable
 
-      - name: Rust Cache
+      - name: Rust cache
         uses: Swatinem/rust-cache@v2
 
-      - name: Resolve Release Version
+      - name: Resolve release version
         id: get_version
         run: |
           CARGO_VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
@@ -60,20 +70,16 @@ jobs:
             exit 1
           fi
           echo "VERSION=${VERSION}" >> "$GITHUB_OUTPUT"
-          echo "PUBLISH=true" >> "$GITHUB_OUTPUT"
 
-      - name: Validate Desktop Entry & AppStream Metadata
-        if: steps.get_version.outputs.PUBLISH == 'true'
+      - name: Validate desktop entry and AppStream metadata
         run: |
           desktop-file-validate resources/io.github.antwny.aura.desktop
           appstreamcli validate --pedantic resources/io.github.antwny.aura.metainfo.xml
 
-      - name: Build Release Binary
-        if: steps.get_version.outputs.PUBLISH == 'true'
+      - name: Build release binaries
         run: cargo build --release --locked
 
-      - name: Prepare Packaging Tarball
-        if: steps.get_version.outputs.PUBLISH == 'true'
+      - name: Prepare archive and checksum
         run: |
           VERSION="${{ steps.get_version.outputs.VERSION }}"
           PKG_NAME="aura-v${VERSION}-x86_64-linux"
@@ -88,25 +94,180 @@ jobs:
           cp LICENSE "target/package/${PKG_NAME}/"
           cp resources/icons/sidebar/LICENSE "target/package/${PKG_NAME}/LUCIDE-LICENSE"
           test -x packaging/mpvpaper
+          test -x packaging/mpvpaper-holder
           cp packaging/mpvpaper "target/package/${PKG_NAME}/"
+          cp packaging/mpvpaper-holder "target/package/${PKG_NAME}/"
           cp packaging/install.sh "target/package/${PKG_NAME}/install.sh"
           cp packaging/uninstall.sh "target/package/${PKG_NAME}/uninstall.sh"
-          chmod +x "target/package/${PKG_NAME}/install.sh"
-          chmod +x "target/package/${PKG_NAME}/uninstall.sh"
-          tar -czf "target/package/${PKG_NAME}.tar.gz" -C "target/package" "${PKG_NAME}"
-          sha256sum "target/package/${PKG_NAME}.tar.gz" | awk '{print $1}' > "target/package/${PKG_NAME}.tar.gz.sha256"
+          chmod +x "target/package/${PKG_NAME}/install.sh" "target/package/${PKG_NAME}/uninstall.sh"
+          tar -czf "target/package/${PKG_NAME}.tar.gz" -C target/package "${PKG_NAME}"
+          (cd target/package && sha256sum "${PKG_NAME}.tar.gz" > "${PKG_NAME}.tar.gz.sha256")
 
-      - name: Create GitHub Release
-        if: steps.get_version.outputs.PUBLISH == 'true'
-        uses: softprops/action-gh-release@v2
+      - name: Upload archive artifacts
+        uses: actions/upload-artifact@v4
         with:
-          tag_name: v${{ steps.get_version.outputs.VERSION }}
-          target_commitish: ${{ github.sha }}
-          files: |
+          name: aura-linux-archive-${{ steps.get_version.outputs.VERSION }}
+          path: |
             target/package/aura-v${{ steps.get_version.outputs.VERSION }}-x86_64-linux.tar.gz
             target/package/aura-v${{ steps.get_version.outputs.VERSION }}-x86_64-linux.tar.gz.sha256
-          generate_release_notes: true
-          body: |
-            Aura v${{ steps.get_version.outputs.VERSION }}.
+          if-no-files-found: error
+          retention-days: 30
 
-            The Linux archive includes Aura, the aura-effects renderer, the optional aura-depth ONNX worker, the precompiled mpvpaper 1.9 binary and a SHA-256 checksum file used by the in-app updater.
+  build-appimage:
+    name: Build x86_64 AnyLinux AppImage
+    runs-on: ubuntu-24.04
+    container:
+      image: docker.io/library/archlinux:base-20260222.0.493200@sha256:d1f8276aa44cadeb2e24ddc4cb0d1652adbfa2b1e3666b605d7836b319152d39
+      options: --user 0:0
+    outputs:
+      version: ${{ steps.get_version.outputs.VERSION }}
+    steps:
+      - name: Install pinned-build dependencies
+        run: |
+          pacman -Syu --noconfirm
+          pacman -S --noconfirm --needed \
+            appstream \
+            base-devel \
+            cava \
+            clang \
+            desktop-file-utils \
+            ffmpeg \
+            git \
+            glib2 \
+            clang-libs \
+            mpv \
+            libpulse \
+            libxkbcommon \
+            mesa \
+            meson \
+            ninja \
+            patchelf \
+            pipewire \
+            strace \
+            wayland \
+            wayland-protocols \
+            wlroots0.20 \
+            vulkan-intel \
+            vulkan-radeon \
+            vulkan-swrast \
+            xorg-server-xvfb
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pinned Rust toolchain
+        uses: dtolnay/rust-toolchain@1.100.1
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+
+      - name: Resolve and validate version
+        id: get_version
+        run: |
+          CARGO_VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            VERSION=${GITHUB_REF#refs/tags/v}
+            if [ "$VERSION" != "$CARGO_VERSION" ]; then
+              echo "Tag v$VERSION does not match Cargo.toml version $CARGO_VERSION" >&2
+              exit 1
+            fi
+            CANDIDATE_ID=""
+          else
+            VERSION="${{ inputs.version }}"
+            CANDIDATE_ID="ci.${GITHUB_RUN_ID}"
+            if [ "$VERSION" != "$CARGO_VERSION" ]; then
+              echo "Requested $VERSION does not match Cargo.toml version $CARGO_VERSION" >&2
+              exit 1
+            fi
+          fi
+          echo "VERSION=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "CANDIDATE_ID=${CANDIDATE_ID}" >> "$GITHUB_OUTPUT"
+
+      - name: Validate Rust tests
+        run: cargo test --locked
+
+      - name: Build, inspect, and smoke-test AppImage
+        run: |
+          packaging/appimage/build.sh \
+            "${{ steps.get_version.outputs.VERSION }}" \
+            "$GITHUB_WORKSPACE/target/appimage" \
+            "${{ steps.get_version.outputs.CANDIDATE_ID }}"
+
+      - name: Upload AppImage candidate and build evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: aura-appimage-${{ steps.get_version.outputs.VERSION }}-${{ github.run_id }}
+          path: |
+            target/appimage/Aura-v${{ steps.get_version.outputs.VERSION }}*x86_64.AppImage
+            target/appimage/Aura-v${{ steps.get_version.outputs.VERSION }}*x86_64.AppImage.sha256
+            target/appimage/Aura-v${{ steps.get_version.outputs.VERSION }}*x86_64.AppImage.components.json
+            target/appimage/Aura-v${{ steps.get_version.outputs.VERSION }}*integrate.sh
+            target/appimage/Aura-v${{ steps.get_version.outputs.VERSION }}*x86_64.AppImage.log
+          if-no-files-found: error
+          retention-days: 30
+
+  publish-release:
+    if: github.event_name == 'push' && needs.build-tarball.result == 'success' && needs.build-appimage.result == 'success'
+    name: Publish release assets
+    needs:
+      - build-tarball
+      - build-appimage
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download Linux archive
+        uses: actions/download-artifact@v4
+        with:
+          name: aura-linux-archive-${{ needs.build-tarball.outputs.version }}
+          path: target/release-assets
+
+      - name: Check manual AppImage validation approval
+        id: appimage_approval
+        env:
+          APPROVED_SHA: ${{ vars.AURA_APPIMAGE_VALIDATED_SHA }}
+        run: |
+          if [ "${{ needs.build-appimage.result }}" = "success" ] && [ "$APPROVED_SHA" = "$GITHUB_SHA" ]; then
+            echo "approved=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "approved=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Require validated AppImage commit
+        if: steps.appimage_approval.outputs.approved != 'true'
+        run: |
+          echo 'The AppImage must be validated for this exact commit before publishing either release format.' >&2
+          exit 1
+
+      - name: Download validated AppImage candidate
+        if: steps.appimage_approval.outputs.approved == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: aura-appimage-${{ needs.build-tarball.outputs.version }}-${{ github.run_id }}
+          path: target/release-assets
+
+      - name: Verify release assets and create notes
+        env:
+          APPIMAGE_APPROVED: ${{ steps.appimage_approval.outputs.approved }}
+          APPIMAGE_RESULT: ${{ needs.build-appimage.result }}
+        run: |
+          cd target/release-assets
+          test -s "aura-v${{ needs.build-tarball.outputs.version }}-x86_64-linux.tar.gz"
+          test -s "aura-v${{ needs.build-tarball.outputs.version }}-x86_64-linux.tar.gz.sha256"
+          sha256sum --check "aura-v${{ needs.build-tarball.outputs.version }}-x86_64-linux.tar.gz.sha256"
+          if [ "$APPIMAGE_APPROVED" = true ]; then
+            appimage="Aura-v${{ needs.build-tarball.outputs.version }}-x86_64.AppImage"
+            test -s "$appimage"
+            test -s "$appimage.sha256"
+            sha256sum --check "$appimage.sha256"
+          fi
+          cp ../../RELEASE_NOTES.md ../release-notes.md
+
+      - name: Create or update GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          target_commitish: ${{ github.sha }}
+          files: target/release-assets/*
+          generate_release_notes: false
+          body_path: target/release-notes.md

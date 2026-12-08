@@ -141,7 +141,7 @@ function update() {
         }
     }
     picture.set_content_fit(({fill: Gtk.ContentFit.COVER, fit: Gtk.ContentFit.CONTAIN,
-        stretch: Gtk.ContentFit.FILL})[state.scaling] ?? Gtk.ContentFit.CONTAIN);
+        stretch: Gtk.ContentFit.FILL})[state.scaling] ?? Gtk.ContentFit.COVER);
     playback(media);
     lastProgress = GLib.get_monotonic_time();
     report();

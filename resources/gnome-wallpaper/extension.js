@@ -51,7 +51,10 @@ export default class AuraWallpaper extends Extension {
             [Object.values(this.reasons).some(r => r.length) ? 'playback-resume' : 'playback-pause']);
         this.muteItem = this.addMenuAction('Silenciar', ['toggle-mute']);
         this.stopItem = this.addMenuAction('Detener fondo', ['stop']);
+        this.indicator.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+        this.quitItem = this.addMenuAction('Salir de Aura', ['quit']);
         Main.panel.addToStatusArea(this.uuid, this.indicator, 0, 'right');
+        this.updateIndicatorVisibility();
         this.installShellOverrides();
         this.mapId = global.window_manager.connect_after('map', (_manager, actor) => this.onMap(actor));
         this.workspaceId = global.window_manager.connect('switch-workspace', () => {
@@ -67,7 +70,7 @@ export default class AuraWallpaper extends Extension {
         this.fullscreenId = global.display.connect('in-fullscreen-changed', () => this.updatePause());
         this.sessionId = Main.sessionMode.connect('updated', () => this.updatePause());
         this.connectSignal(this.settings, 'changed::policy', () => {
-            this.overrides.clear(); this.sync();
+            this.overrides.clear(); this.updateIndicatorVisibility(); this.sync();
         });
         this.connectSignal(this.settings, 'changed::game-pids', () => this.updatePause());
         this.connectSignal(this.settings, 'changed::on-battery', () => this.updatePause());
@@ -79,7 +82,7 @@ export default class AuraWallpaper extends Extension {
             this.resumeSerials.set(name, output.resume_serial ?? 0);
         this.heartbeat = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 1, () => {
             if (!this.active) return GLib.SOURCE_REMOVE;
-            this.updatePause(); this.publishRuntime();
+            this.updatePause(); this.publishRuntime(); this.updateIndicatorVisibility();
             return GLib.SOURCE_CONTINUE;
         });
         this.pointerTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 50, () => {
@@ -136,9 +139,12 @@ export default class AuraWallpaper extends Extension {
     addMenuAction(label, args) {
         const item = new PopupMenu.PopupMenuItem(label);
         item.connect('activate', () => {
-            const binary = GLib.find_program_in_path('aura') ??
-                GLib.build_filenamev([GLib.get_home_dir(), '.local/bin/aura']);
             try {
+                const configured = this.read('policy').launcher;
+                const binary = typeof configured === 'string' &&
+                    GLib.file_test(configured, GLib.FileTest.IS_REGULAR) ? configured :
+                    GLib.find_program_in_path('aura') ??
+                    GLib.build_filenamev([GLib.get_home_dir(), '.local/bin/aura-appimage']);
                 const command = typeof args === 'function' ? args() : args;
                 const process = Gio.Subprocess.new([binary, ...command], Gio.SubprocessFlags.NONE);
                 process.wait_check_async(null, (child, result) => {
@@ -147,10 +153,17 @@ export default class AuraWallpaper extends Extension {
                 });
             } catch (error) {
                 logError(error, `Aura menu action failed: ${label}`);
+                Main.notifyError('Aura', String(error));
             }
         });
         this.indicator.menu.addMenuItem(item);
         return item;
+    }
+
+    updateIndicatorVisibility() {
+        const pid = this.read('policy').aura_pid;
+        this.indicator.visible = Number.isInteger(pid) && pid > 0 &&
+            GLib.file_test(`/proc/${pid}`, GLib.FileTest.IS_DIR);
     }
 
     state() {
@@ -221,7 +234,11 @@ export default class AuraWallpaper extends Extension {
 
     attachWorkspaceBackground(backgroundActor) {
         const monitorIndex = backgroundActor.monitor;
-        const physical = global.backend.get_monitor_manager().get_monitors()[monitorIndex];
+        const manager = global.backend.get_monitor_manager();
+        // Background actors use the logical monitor index. Mutter's physical
+        // monitor array can have a different order, so resolve by connector.
+        const physical = manager.get_monitors().find(item =>
+            manager.get_monitor_for_connector(item.get_connector()) === monitorIndex);
         const monitor = Main.layoutManager.monitors[monitorIndex];
         const name = physical?.get_connector();
         const output = this.state().outputs?.[name] ?? this.state().outputs?.['*'];
@@ -230,28 +247,56 @@ export default class AuraWallpaper extends Extension {
         if (!name || !output?.path || !monitor || !entry?.actor)
             return;
         const existing = this.backgroundLayers.get(backgroundActor);
-        if (existing?.entry === entry)
+        if (existing?.entry === entry) {
+            this.resizeBackgroundLayer(backgroundActor, existing);
             return;
-        existing?.container.destroy();
+        }
+        if (existing) {
+            for (const id of existing.sizeIds ?? []) {
+                try { backgroundActor.disconnect(id); } catch { /* Actor already destroyed. */ }
+            }
+            existing.container.destroy();
+        }
 
         backgroundActor.layout_manager = new Clutter.BinLayout();
         const container = new St.Widget({
             layout_manager: new Clutter.BinLayout(),
-            width: backgroundActor.width,
-            height: backgroundActor.height,
             reactive: false,
         });
         backgroundActor.add_child(container);
         const clone = new Clutter.Clone({source: entry.actor, reactive: false});
-        clone.set_size(backgroundActor.width, backgroundActor.height);
         container.add_child(clone);
+        // GNOME may create workspace background actors before monitor layout
+        // has completed. Keep the clone fitted to the actor as it is allocated
+        // and whenever the display geometry changes (login, scale, hotplug).
+        const layer = {entry, container, clone, name, sizeIds: []};
+        const sizeIds = [
+            backgroundActor.connect('notify::width', () => this.resizeBackgroundLayer(backgroundActor, layer)),
+            backgroundActor.connect('notify::height', () => this.resizeBackgroundLayer(backgroundActor, layer)),
+        ];
+        layer.sizeIds = sizeIds;
         this.spectrum.attachBackground(name, monitor, container);
-        const layer = {entry, container, clone, name};
         this.backgroundLayers.set(backgroundActor, layer);
+        this.resizeBackgroundLayer(backgroundActor, layer);
         backgroundActor.connect('destroy', () => {
+            for (const id of sizeIds) {
+                try { backgroundActor.disconnect(id); } catch { /* Actor already destroyed. */ }
+            }
             this.spectrum?.detachBackground(container);
             this.backgroundLayers.delete(backgroundActor);
         });
+    }
+
+    resizeBackgroundLayer(backgroundActor, layer) {
+        if (!layer?.container || !layer?.clone)
+            return;
+        const monitor = Main.layoutManager.monitors[backgroundActor.monitor];
+        const width = Math.round(backgroundActor.width || monitor?.width || 0);
+        const height = Math.round(backgroundActor.height || monitor?.height || 0);
+        if (width <= 0 || height <= 0)
+            return;
+        layer.container.set_size(width, height);
+        layer.clone.set_size(width, height);
     }
 
     refreshShellBackgrounds() {
@@ -364,6 +409,7 @@ export default class AuraWallpaper extends Extension {
         this.muteItem.setSensitive(outputs.some(output => output.video));
         this.stopItem.setSensitive(outputs.length > 0);
         this.nextItem.setSensitive(outputs.length > 0);
+        this.quitItem.label.text = es ? 'Salir de Aura' : fr ? 'Quitter Aura' : 'Quit Aura';
         const names = {manual: es ? 'manual' : 'manual', locked: es ? 'sesión bloqueada' : 'locked session',
             battery: es ? 'batería' : 'battery', game: es ? 'juego visible' : 'visible game',
             occluded: es ? 'ventana superpuesta' : 'covering window'};
@@ -484,7 +530,9 @@ export default class AuraWallpaper extends Extension {
             GLib.file_set_contents(configPath, JSON.stringify({outputs: [{name, parallax: depth}]}));
             const binary = policy.effects_binary ?? GLib.find_program_in_path('aura-effects') ??
                 `${GLib.get_home_dir()}/.local/bin/aura-effects`;
-            args = [binary, '--gnome', '--config', configPath, '--control-stdin'];
+            args = policy.effects_appimage
+                ? [binary, '--appimage-helper', 'aura-effects', '--gnome', '--config', configPath, '--control-stdin']
+                : [binary, '--gnome', '--config', configPath, '--control-stdin'];
         }
         let client;
         try { client = Meta.WaylandClient.new_subprocess(global.context, launcher, args); }

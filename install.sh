@@ -64,7 +64,7 @@ for arg in "$@"; do
             echo "Opciones:"
             echo "  --user          Instalar en ~/.local (por defecto si no es root)"
             echo "  --system        Instalar en /usr/local (requiere privilegios sudo)"
-            echo "  --version=X.Y.Z Instalar una versión específica (ej. --version=1.3.0)"
+            echo "  --version=X.Y.Z Instalar una versión específica (ej. --version=2.0.0)"
             echo "  --help          Mostrar esta ayuda"
             exit 0
             ;;
@@ -83,7 +83,8 @@ if [ -z "$TARGET_VERSION" ]; then
     fi
 
     if [ -z "$LATEST_TAG" ]; then
-        LATEST_TAG="v1.11.0"
+        echo "${RED}Error: no se pudo determinar la última versión publicada.${RESET}" >&2
+        exit 1
     fi
     VERSION="${LATEST_TAG#v}"
 else
@@ -107,15 +108,13 @@ if ! curl -fL --progress-bar "$DOWNLOAD_URL" -o "${TMP_DIR}/${TARBALL}"; then
     exit 1
 fi
 
-# Optional checksum verification
-if curl -fsSL "$CHECKSUM_URL" -o "${TMP_DIR}/${TARBALL}.sha256" 2>/dev/null; then
-    EXPECTED_SHA=$(awk '{print $1}' "${TMP_DIR}/${TARBALL}.sha256")
-    ACTUAL_SHA=$(sha256sum "${TMP_DIR}/${TARBALL}" | awk '{print $1}')
-    if [ "$EXPECTED_SHA" = "$ACTUAL_SHA" ]; then
-        echo "🔒 Checksum SHA-256 verificado correctamente."
-    else
-        echo "${YELLOW}Advertencia: El checksum SHA-256 no coincide.${RESET}"
-    fi
+if ! curl -fsSL "$CHECKSUM_URL" -o "${TMP_DIR}/${TARBALL}.sha256"; then
+    echo "${RED}Error: no se pudo descargar el checksum del paquete.${RESET}" >&2
+    exit 1
+fi
+if ! (cd "$TMP_DIR" && sha256sum --check "${TARBALL}.sha256"); then
+    echo "${RED}Error: el checksum SHA-256 no coincide.${RESET}" >&2
+    exit 1
 fi
 
 # 5. Extract tarball

@@ -396,7 +396,13 @@ pub enum Message {
         video_path: PathBuf,
         output: String,
         token: u64,
+        fresh_install: bool,
         result: Result<(), String>,
+    },
+    KdeRetryApply {
+        video_path: PathBuf,
+        output: String,
+        token: u64,
     },
     OpenKdePluginPage,
     KdePluginInstalled(Result<(), String>),
@@ -2145,7 +2151,7 @@ impl AuraApp {
                         .scaling
                         .get("*")
                         .cloned()
-                        .unwrap_or_else(|| "fit".into());
+                        .unwrap_or_else(|| "fill".into());
                     (path, scaling)
                 })
         } else {
@@ -2170,7 +2176,7 @@ impl AuraApp {
                     .get(&monitor.name)
                     .cloned()
                     .or_else(|| self.config.scaling.get("*").cloned())
-                    .unwrap_or_else(|| "fit".into());
+                    .unwrap_or_else(|| "fill".into());
                 new_wallpapers.push((monitor.name.clone(), path.clone(), scaling));
             }
         } else {
@@ -2190,7 +2196,7 @@ impl AuraApp {
                         .get(&monitor.name)
                         .cloned()
                         .or_else(|| self.config.scaling.get("*").cloned())
-                        .unwrap_or_else(|| "fit".into());
+                        .unwrap_or_else(|| "fill".into());
                     new_wallpapers.push((monitor.name.clone(), path, scaling));
                 }
             }
@@ -2649,8 +2655,11 @@ impl cosmic::Application for AuraApp {
             if startup_backend.uses_desktop_shell_on(startup_desktop) {
                 for (out, path) in &config.wallpapers {
                     if std::path::Path::new(path).exists() {
+                        let desired_scaling = config.scaling.get(out)
+                            .map(String::as_str).unwrap_or("fill");
                         if startup_backend == Backend::Gnome
                             && crate::engine::gnome::wallpaper_path(out).as_deref() == Some(path.as_str())
+                            && crate::engine::gnome::wallpaper_scaling(out).as_deref() == Some(desired_scaling)
                         {
                             continue;
                         }
@@ -2692,7 +2701,7 @@ impl cosmic::Application for AuraApp {
                         .scaling
                         .get(&out)
                         .cloned()
-                        .unwrap_or_else(|| "fit".into());
+                        .unwrap_or_else(|| "fill".into());
                     if std::path::Path::new(&path).exists() {
                         let _ = engine.set_wallpaper(
                             &out,
@@ -2737,6 +2746,7 @@ impl cosmic::Application for AuraApp {
                     let _ = config.save();
                     std::process::exit(0);
                 }
+                "quit" => std::process::exit(0),
                 "playback-pause" | "playback-resume" => {
                     tasks.push(Task::done(cosmic::Action::App(Message::SetPlaybackPaused {
                         paused: action == "playback-pause", output: flags.args.first().cloned().unwrap_or_else(|| "*".into()),
@@ -3019,6 +3029,7 @@ impl cosmic::Application for AuraApp {
                     "prev" => Task::done(cosmic::Action::App(Message::PrevWallpaper)),
                     "switcher" => Task::done(cosmic::Action::App(Message::ToggleQuickSwitcher)),
                     "stop" => Task::done(cosmic::Action::App(Message::StopWallpaper(None))),
+                    "quit" => Task::done(cosmic::Action::App(Message::QuitApp)),
                     "playback-pause" | "playback-resume" => Task::done(cosmic::Action::App(Message::SetPlaybackPaused {
                         paused: action == "playback-pause", output: args.first().cloned().unwrap_or_else(|| "*".into()),
                     })),
@@ -5613,7 +5624,7 @@ impl cosmic::Application for AuraApp {
                     .scaling
                     .get(&output)
                     .cloned()
-                    .unwrap_or_else(|| "fit".into());
+                    .unwrap_or_else(|| "fill".into());
                 let mute = self.effective_mute();
                 let volume = self.config.volume;
                 let hwdec = self.config.hwdec.clone();
@@ -5644,8 +5655,11 @@ impl cosmic::Application for AuraApp {
                     let auto_pause_mode = self.config.auto_pause_mode;
                     let force_static = backend == Backend::Static;
                     let static_fallback = is_video && force_static;
+                    let fresh_install = is_video && !force_static && !crate::engine::kde::plugin_current();
+                    self.kde_plugin_installing = fresh_install;
+                    let install_notice = fresh_install.then(|| self.notify(self.language.kde_plugin_installing_toast()));
                     let plugin_hint = crate::engine::kde::plugin_install_hint();
-                    return Task::perform(
+                    let apply_task = Task::perform(
                         async move {
                             let result = tokio::task::spawn_blocking(move || {
                                 if static_fallback {
@@ -5684,11 +5698,16 @@ impl cosmic::Application for AuraApp {
                                 video_path: message_path,
                                 output: message_output,
                                 token,
+                                fresh_install,
                                 result,
                             }
                         },
                         move |msg| cosmic::Action::App(msg),
                     );
+                    return match install_notice {
+                        Some(notice) => Task::batch(vec![notice, apply_task]),
+                        None => apply_task,
+                    };
                 }
 
                 if gnome_backend {
@@ -5828,6 +5847,9 @@ impl cosmic::Application for AuraApp {
                     }
                     Err(err_text) => {
                         eprintln!("[Aura] Fallo al aplicar fondo en GNOME: {}", err_text);
+                        if err_text == crate::engine::gnome::SESSION_RESTART_REQUIRED {
+                            return self.notify(self.language.settings_engine_gnome_status_wait());
+                        }
                         let display_msg = self.wallpaper_error_text(&err_text);
                         return self.notify_error(display_msg);
                     }
@@ -5838,15 +5860,35 @@ impl cosmic::Application for AuraApp {
                 video_path,
                 output,
                 token,
+                fresh_install,
                 result,
             } => {
                 if token != self.kde_apply_token {
                     return Task::none();
                 }
+                self.kde_plugin_installing = false;
                 match result {
                     Ok(()) => {
                         let path_str = video_path.to_string_lossy().to_string();
                         let task = self.finish_wallpaper_applied(&video_path, &output, &path_str);
+                        if fresh_install {
+                            let retry_path = video_path.clone();
+                            let retry_output = output.clone();
+                            return Task::batch(vec![
+                                task,
+                                Task::perform(
+                                    async move {
+                                        tokio::time::sleep(Duration::from_secs(4)).await;
+                                        Message::KdeRetryApply {
+                                            video_path: retry_path,
+                                            output: retry_output,
+                                            token,
+                                        }
+                                    },
+                                    cosmic::Action::App,
+                                ),
+                            ]);
+                        }
                         return task;
                     }
                     Err(err_text) => {
@@ -5861,6 +5903,17 @@ impl cosmic::Application for AuraApp {
                         }
                         return self.notify_error(display_msg);
                     }
+                }
+            }
+
+            Message::KdeRetryApply { video_path, output, token } => {
+                if token == self.kde_apply_token
+                    && self.config.wallpapers.get(&output).is_some_and(|path| Path::new(path) == video_path)
+                {
+                    return Task::done(cosmic::Action::App(Message::ApplyWallpaper {
+                        video_path,
+                        output,
+                    }));
                 }
             }
 
@@ -6232,7 +6285,7 @@ impl cosmic::Application for AuraApp {
                                         .get(output)
                                         .or_else(|| scaling.get("*"))
                                         .map(String::as_str)
-                                        .unwrap_or("fit");
+                                        .unwrap_or("fill");
                                     if engine
                                         .set_wallpaper(
                                             output,
@@ -6459,7 +6512,7 @@ impl cosmic::Application for AuraApp {
                         .scaling
                         .get(&target_output)
                         .cloned()
-                        .unwrap_or_else(|| "fit".into());
+                        .unwrap_or_else(|| "fill".into());
                     let _ = tokio::task::spawn_blocking(move || match backend {
                         Backend::Gnome => crate::engine::gnome::stop(Some(&target_output)),
                         Backend::Kde => {
@@ -6807,10 +6860,25 @@ impl cosmic::Application for AuraApp {
                     .unwrap_or(false);
 
                 if is_image {
-                    return Task::done(cosmic::Action::App(Message::ApplyWallpaper {
-                        video_path: path,
-                        output,
-                    }));
+                    let thumbnail_path = path.clone();
+                    return Task::batch(vec![
+                        Task::perform(
+                            async move {
+                                let thumbnail = generate_thumbnail(&thumbnail_path).await;
+                                (thumbnail_path, thumbnail)
+                            },
+                            |(video_path, thumbnail)| match thumbnail {
+                                Some(thumb_path) => cosmic::Action::App(
+                                    Message::ThumbnailGenerated { video_path, thumb_path },
+                                ),
+                                None => cosmic::Action::None,
+                            },
+                        ),
+                        Task::done(cosmic::Action::App(Message::ApplyWallpaper {
+                            video_path: path,
+                            output,
+                        })),
+                    ]);
                 }
 
                 let v_path = path.clone();
@@ -6912,10 +6980,25 @@ impl cosmic::Application for AuraApp {
                             .unwrap_or(false);
 
                         if is_img {
-                            return Task::done(cosmic::Action::App(Message::ApplyWallpaper {
-                                video_path: media_to_apply,
-                                output: out,
-                            }));
+                            let thumbnail_path = media_to_apply.clone();
+                            return Task::batch(vec![
+                                Task::perform(
+                                    async move {
+                                        let thumbnail = generate_thumbnail(&thumbnail_path).await;
+                                        (thumbnail_path, thumbnail)
+                                    },
+                                    |(video_path, thumbnail)| match thumbnail {
+                                        Some(thumb_path) => cosmic::Action::App(
+                                            Message::ThumbnailGenerated { video_path, thumb_path },
+                                        ),
+                                        None => cosmic::Action::None,
+                                    },
+                                ),
+                                Task::done(cosmic::Action::App(Message::ApplyWallpaper {
+                                    video_path: media_to_apply,
+                                    output: out,
+                                })),
+                            ]);
                         } else {
                             let vp = media_to_apply.clone();
                             return Task::perform(
@@ -8916,7 +8999,7 @@ impl AuraApp {
                             .get(&output)
                             .or_else(|| scaling.get("*"))
                             .cloned()
-                            .unwrap_or_else(|| "fit".into());
+                            .unwrap_or_else(|| "fill".into());
                         engine
                             .set_wallpaper(
                                 &output,

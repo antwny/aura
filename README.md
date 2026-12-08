@@ -64,7 +64,7 @@ Control wallpaper audio from Aura or the tray. Automatically mute it while an MP
 </td>
 <td valign="top">
 <h3>Always up to date</h3>
-Check for new releases and install updates directly from Aura, with visible download progress.
+Check for new releases and install updates directly from Aura, with visible download progress. AppImage updates require the optional integration step.
 </td>
 </tr>
 </table>
@@ -100,6 +100,39 @@ Aura automatically detects your desktop. Other compatible Wayland layer-shell co
 
 The prebuilt Linux x86_64 release includes Aura, `aura-effects`, `aura-depth`, and precompiled `mpvpaper` 1.9. Video playback requires the relevant system libraries; thumbnails require FFmpeg.
 
+### AppImage (x86_64, optional)
+
+The AnyLinux AppImage is a separate download from the one-command installer and `.tar.gz` archive. It bundles Aura's Rust binaries, `mpvpaper`, FFmpeg, CAVA, and their detected user-space libraries. It does not replace the host Wayland compositor, kernel GPU driver, session D-Bus, PipeWire/PulseAudio service, or desktop-specific media runtimes. Only x86_64 is built; other architectures and all-distro compatibility are not claimed.
+
+Download `Aura-vVERSION-x86_64.AppImage` and its matching `.sha256` file from [Releases](https://github.com/antwny/aura/releases/latest), then verify and launch it:
+
+```bash
+sha256sum -c Aura-vVERSION-x86_64.AppImage.sha256
+chmod +x Aura-vVERSION-x86_64.AppImage
+./Aura-vVERSION-x86_64.AppImage
+```
+
+Replace `VERSION` with the release version. A portable AppImage can be launched directly, but autostart, menu integration, and AppImage self-updates require a persistent path. Download the matching `Aura-vVERSION-x86_64-integrate.sh` release asset and opt in:
+
+```bash
+chmod +x Aura-vVERSION-x86_64-integrate.sh
+./Aura-vVERSION-x86_64-integrate.sh integrate \
+  ./Aura-vVERSION-x86_64.AppImage \
+  ./Aura-vVERSION-x86_64.AppImage.sha256
+```
+
+This installs to `~/.local/opt/aura/Aura.AppImage`, adds the separate `aura-appimage` launcher and an “Aura (AppImage)” menu entry, and records owned files in `~/.local/share/aura/appimage-integration`. It does not overwrite the native `aura` command or migrate/remove another installation. When integrated, use `aura-appimage update` or Aura's update control to update the AppImage atomically. A portable, unintegrated AppImage never falls back to installing the `.tar.gz`.
+
+To unintegrate, first disable Aura autostart in Aura's settings and close its running processes. Then run:
+
+```bash
+"${XDG_DATA_HOME:-$HOME/.local/share}/aura/appimage-integration.sh" unintegrate
+```
+
+Only files owned by the integration manifest are removed; user data and any native/Flatpak installation are kept. If the AppImage cannot mount because FUSE is unavailable, test the runtime's extraction fallback with `--appimage-extract-and-run`; environments that cannot execute the extracted files are unsupported.
+
+**Desktop requirements remain specific:** COSMIC, Niri, Hyprland, and Sway use Wayland and the packaged `mpvpaper`; GPU acceleration still depends on host drivers. GNOME requires GNOME Shell 51 on Wayland plus host GJS, GTK 4, GStreamer, and codecs; Aura's depth effect is unavailable there. Plasma requires Plasma 6 on Wayland plus host Qt Multimedia and compatible FFmpeg plugins. X11, other GNOME versions, other architectures, and untested distro/desktop combinations are not guaranteed. The current CI CLI smoke test is not a substitute for graphical testing.
+
 <details>
 <summary><strong>Dependencies by distribution</strong></summary>
 
@@ -129,13 +162,13 @@ Review [install.sh](install.sh) before executing a remote script.
 Download the Linux archive and its `.sha256` file from [Releases](https://github.com/antwny/aura/releases/latest). Compare the archive hash with the expected hash in the `.sha256` file before extracting.
 
 ```bash
-sha256sum aura-v1.15.0-x86_64-linux.tar.gz
-tar -xzf aura-v1.15.0-x86_64-linux.tar.gz
-cd aura-v1.15.0-x86_64-linux
+sha256sum aura-v2.0.0-x86_64-linux.tar.gz
+tar -xzf aura-v2.0.0-x86_64-linux.tar.gz
+cd aura-v2.0.0-x86_64-linux
 ./install.sh --user
 ```
 
-Replace `1.15.0` with your downloaded version. Use `./install.sh --system` for a system-wide installation.
+Replace `2.0.0` with your downloaded version. Use `./install.sh --system` for a system-wide installation.
 
 </details>
 

@@ -30,7 +30,7 @@ impl AuraApp {
             let active_scaling = self.config.scaling.get(&monitor.name)
                 .or_else(|| self.config.scaling.get("*"))
                 .map(|s| s.as_str())
-                .unwrap_or("fit");
+                .unwrap_or("fill");
 
             let screen_w = if self.window_width < 420.0 {
                 (self.window_width - 100.0).clamp(180.0, 260.0)

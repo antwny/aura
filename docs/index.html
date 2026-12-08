@@ -700,7 +700,7 @@
           <span class="tag">05 / Get Started</span>
           <h2 class="h2" id="download-title">Install Aura</h2>
           <p class="lede">
-            Choose an install method for Linux x86_64. The release archive includes the precompiled mpvpaper video engine; check the <a href="#compare">compatibility notes</a> before installing.
+            Choose One command, AppImage, or the release archive for Linux x86_64. These are separate install methods; check the <a href="#compare">compatibility notes</a> before installing.
           </p>
         </header>
 
@@ -760,7 +760,33 @@
             </div>
           </div>
 
-          <!-- Card 3: Standalone Tarball & Cargo -->
+          <!-- Card 3: Optional AppImage -->
+          <div class="dl__card">
+            <span class="dl__badge" style="background: rgba(255, 255, 255, 0.06); color: var(--ink-1); border-color: var(--line);">OPTIONAL &bull; x86_64</span>
+            <div class="dl__icon">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h10M7 12h10M7 16h6"/>
+              </svg>
+            </div>
+            <h3 class="dl__name">AppImage</h3>
+            <p class="dl__spec">Portable user-space bundle</p>
+            <p style="font-size: 0.86rem; color: var(--ink-1); margin-top: 4px;">
+              Download the AppImage and matching SHA-256 file from Releases. Verify it before making it executable.
+            </p>
+            <a class="btn btn--ghost dl__btn" href="https://github.com/antwny/aura/releases/latest" target="_blank" rel="noopener noreferrer">
+              Download AppImage ↗
+            </a>
+            <div class="dl__cmd-box" style="margin-top: 10px;">
+              <code id="cmd-appimage-main">sha256sum -c Aura-vVERSION-x86_64.AppImage.sha256</code>
+              <button class="copy-btn" data-copy-target="#cmd-appimage-main" aria-label="Copy AppImage checksum command" title="Copy">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- Card 4: Standalone Tarball & Cargo -->
           <div class="dl__card">
             <span class="dl__badge" style="background: rgba(255, 255, 255, 0.06); color: var(--ink-1); border-color: var(--line);">STANDALONE</span>
             <div class="dl__icon">
@@ -785,6 +811,9 @@
             </div>
           </div>
         </div>
+        <p class="dl__review-note">
+          The AppImage bundles Aura, mpvpaper, FFmpeg and CAVA, but still uses host Wayland, kernel GPU drivers, session audio, and GNOME/Plasma media runtimes. For menu integration and self-updates, download the matching <code>-integrate.sh</code> asset and run <code>integrate AppImage checksum</code>; unintegration is available from the installed helper script. The helper does not replace the native <code>aura</code> command. See the <a href="https://github.com/antwny/aura#appimage-x86_64-optional">AppImage requirements and commands</a> for desktop-specific limits, manual updates, and removal. Not all Linux distributions or desktops are guaranteed.
+        </p>
 
         <!-- CLI Reference & Keyboard Shortcuts Console -->
         <div class="cli-console reveal-on-scroll stagger-2" id="cli" aria-labelledby="cli-title">

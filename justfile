@@ -33,6 +33,10 @@ validate:
     @command -v desktop-file-validate >/dev/null 2>&1 && desktop-file-validate resources/io.github.antwny.aura.desktop || echo "desktop-file-validate not found"
     @command -v appstreamcli >/dev/null 2>&1 && appstreamcli validate --pedantic resources/io.github.antwny.aura.metainfo.xml || echo "appstreamcli not found"
 
+# Build and smoke-test the x86_64 AnyLinux AppImage under target/appimage/
+appimage:
+    packaging/appimage/build.sh
+
 # Format source code (if installed)
 fmt:
     @command -v rustfmt >/dev/null 2>&1 && cargo fmt || echo "rustfmt not installed; skipping format"
@@ -52,6 +56,7 @@ install: build
     install -m 755 target/release/aura-effects "${HOME}/.local/bin/aura-effects"
     install -m 755 target/release/aura-depth "${HOME}/.local/bin/aura-depth"
     @if [ -f "packaging/mpvpaper" ]; then install -m 755 packaging/mpvpaper "${HOME}/.local/bin/mpvpaper"; elif [ -f "/usr/bin/mpvpaper" ]; then install -m 755 /usr/bin/mpvpaper "${HOME}/.local/bin/mpvpaper"; fi
+    @if [ -f "packaging/mpvpaper-holder" ]; then install -m 755 packaging/mpvpaper-holder "${HOME}/.local/bin/mpvpaper-holder"; elif [ -f "/usr/bin/mpvpaper-holder" ]; then install -m 755 /usr/bin/mpvpaper-holder "${HOME}/.local/bin/mpvpaper-holder"; fi
     install -d "${HOME}/.local/share/applications"
     install -m 644 resources/io.github.antwny.aura.desktop "${HOME}/.local/share/applications/io.github.antwny.aura.desktop"
     sed -i "s|^Exec=aura switcher$|Exec=${HOME}/.local/bin/aura switcher|; s|^Exec=aura$|Exec=${HOME}/.local/bin/aura|; s|^TryExec=.*|TryExec=${HOME}/.local/bin/aura|" "${HOME}/.local/share/applications/io.github.antwny.aura.desktop"
@@ -81,6 +86,7 @@ install-system: build
     install -m 755 target/release/aura-effects "/usr/local/bin/aura-effects"
     install -m 755 target/release/aura-depth "/usr/local/bin/aura-depth"
     @if [ -f "packaging/mpvpaper" ]; then install -m 755 packaging/mpvpaper "/usr/local/bin/mpvpaper"; elif [ -f "/usr/bin/mpvpaper" ]; then install -m 755 /usr/bin/mpvpaper "/usr/local/bin/mpvpaper"; fi
+    @if [ -f "packaging/mpvpaper-holder" ]; then install -m 755 packaging/mpvpaper-holder "/usr/local/bin/mpvpaper-holder"; elif [ -f "/usr/bin/mpvpaper-holder" ]; then install -m 755 /usr/bin/mpvpaper-holder "/usr/local/bin/mpvpaper-holder"; fi
     install -d "/usr/local/share/applications"
     install -m 644 resources/io.github.antwny.aura.desktop "/usr/local/share/applications/io.github.antwny.aura.desktop"
     sed -i "s|^Exec=aura switcher$|Exec=/usr/local/bin/aura switcher|; s|^Exec=aura$|Exec=/usr/local/bin/aura|; s|^TryExec=.*|TryExec=/usr/local/bin/aura|" "/usr/local/share/applications/io.github.antwny.aura.desktop"
@@ -104,6 +110,7 @@ uninstall:
     rm -f "${HOME}/.local/bin/aura-effects"
     rm -f "${HOME}/.local/bin/aura-depth"
     rm -f "${HOME}/.local/bin/mpvpaper"
+    rm -f "${HOME}/.local/bin/mpvpaper-holder"
     rm -f "${HOME}/.local/share/applications/io.github.antwny.aura.desktop"
     rm -f "${HOME}/.config/environment.d/50-aura.conf"
     rm -f "${HOME}/.local/share/icons/hicolor/scalable/apps/io.github.antwny.aura.svg"
@@ -128,6 +135,7 @@ package version="1.13.0": build
     cp LICENSE "target/package/aura-v{{version}}-x86_64-linux/"
     cp resources/icons/sidebar/LICENSE "target/package/aura-v{{version}}-x86_64-linux/LUCIDE-LICENSE"
     @if [ -f "packaging/mpvpaper" ]; then cp packaging/mpvpaper "target/package/aura-v{{version}}-x86_64-linux/"; elif [ -f "/usr/bin/mpvpaper" ]; then cp /usr/bin/mpvpaper "target/package/aura-v{{version}}-x86_64-linux/"; fi
+    @if [ -f "packaging/mpvpaper-holder" ]; then cp packaging/mpvpaper-holder "target/package/aura-v{{version}}-x86_64-linux/"; elif [ -f "/usr/bin/mpvpaper-holder" ]; then cp /usr/bin/mpvpaper-holder "target/package/aura-v{{version}}-x86_64-linux/"; fi
     cp packaging/install.sh "target/package/aura-v{{version}}-x86_64-linux/install.sh"
     cp packaging/uninstall.sh "target/package/aura-v{{version}}-x86_64-linux/uninstall.sh"
     chmod +x "target/package/aura-v{{version}}-x86_64-linux/install.sh"

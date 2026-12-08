@@ -10,22 +10,32 @@ pub fn schedule(target: &Path, hidden: bool) -> Result<ChildStdin, String> {
             target.display()
         ));
     }
-    let mut child = Command::new(target)
+    let mut child = match Command::new(target)
         .arg("--restart-helper")
         .arg(if hidden { "hidden" } else { "visible" })
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
         .stderr(Stdio::inherit())
         .spawn()
-        .map_err(|e| format!("Could not start updated Aura: {e}"))?;
+    {
+        Ok(child) => child,
+        Err(error) => {
+            rollback_if_appimage(target)?;
+            return Err(format!("Could not start updated Aura: {error}"));
+        }
+    };
     std::thread::sleep(std::time::Duration::from_millis(50));
     match child.try_wait() {
         Ok(Some(status)) => {
+            rollback_if_appimage(target)?;
             return Err(format!(
                 "Updated Aura exited before restart handoff: {status}"
             ))
         }
-        Err(error) => return Err(format!("Could not verify updated Aura process: {error}")),
+        Err(error) => {
+            rollback_if_appimage(target)?;
+            return Err(format!("Could not verify updated Aura process: {error}"));
+        }
         Ok(None) => {}
     }
     child
@@ -41,7 +51,13 @@ pub fn run_helper() {
     let mut byte = [0u8; 1];
     while let Ok(1) = input.read(&mut byte) {}
     wait_for_old_instance();
-    let Ok(executable) = std::env::current_exe() else {
+    let executable = if crate::appimage::is_appdir_active() {
+        crate::appimage::image_file()
+    } else {
+        std::env::current_exe().ok()
+    };
+    let Some(executable) = executable else {
+        eprintln!("[Aura] Cannot locate a persistent executable for restart.");
         return;
     };
     let hidden = std::env::args().nth(2).as_deref() == Some("hidden");
@@ -58,6 +74,13 @@ pub fn run_helper() {
                 // owner during the handoff. Retry until a new instance stays up.
                 std::thread::sleep(std::time::Duration::from_millis(400));
                 if matches!(child.try_wait(), Ok(None)) {
+                    if crate::appimage::is_running_integrated_image() {
+                        if let Err(error) =
+                            crate::online::updater::discard_appimage_rollback(&executable)
+                        {
+                            eprintln!("[Aura] {error}");
+                        }
+                    }
                     return;
                 }
             }
@@ -65,7 +88,38 @@ pub fn run_helper() {
         }
         std::thread::sleep(std::time::Duration::from_millis(300 * (attempt + 1)));
     }
+    if crate::appimage::is_running_integrated_image() {
+        match crate::online::updater::restore_appimage_rollback(&executable) {
+            Ok(true) => {
+                eprintln!("[Aura] New AppImage failed to stay running; restored the previous image.");
+                if let Err(error) = Command::new(&executable)
+                    .arg(launch_arg)
+                    .stdin(Stdio::null())
+                    .stdout(Stdio::null())
+                    .spawn()
+                {
+                    eprintln!("[Aura] Could not launch the restored AppImage: {error}");
+                }
+                return;
+            }
+            Ok(false) => {}
+            Err(error) => eprintln!("[Aura] {error}"),
+        }
+    }
     eprintln!("[Aura] Updated Aura could not stay running after restart.");
+}
+
+fn rollback_if_appimage(target: &Path) -> Result<(), String> {
+    if !crate::appimage::is_running_integrated_image() {
+        return Ok(());
+    }
+    match crate::online::updater::restore_appimage_rollback(target)? {
+        true => {
+            eprintln!("[Aura] Updated AppImage could not start; the previous image was restored.");
+            Ok(())
+        }
+        false => Ok(()),
+    }
 }
 
 fn wait_for_old_instance() {

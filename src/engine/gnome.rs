@@ -10,6 +10,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 pub const PROTOCOL: u64 = 2;
+pub const SESSION_RESTART_REQUIRED: &str = "GNOME_SESSION_RESTART_REQUIRED";
 static INSTALLED: AtomicBool = AtomicBool::new(false);
 static RUNTIME: OnceLock<Mutex<(Value, Option<Instant>)>> = OnceLock::new();
 static BRIDGE_ERROR: OnceLock<Mutex<Option<String>>> = OnceLock::new();
@@ -86,12 +87,23 @@ fn enqueue(key: &'static str, value: String) -> Result<(), String> {
 }
 
 pub fn sync_policy(config: &crate::config::Config) {
-    let binary = std::env::current_exe().ok().and_then(|p| p.parent().map(|p| p.join("aura-effects")));
+    let appimage = crate::appimage::is_running_from_appimage();
+    let launcher = if appimage {
+        crate::appimage::image_file()
+    } else {
+        std::env::current_exe().ok()
+    };
+    let binary = if appimage {
+        launcher.clone()
+    } else {
+        std::env::current_exe().ok().and_then(|p| p.parent().map(|p| p.join("aura-effects")))
+    };
     let policy = json!({"protocol": PROTOCOL, "auto_pause": config.auto_pause,
         "auto_pause_mode": config.auto_pause_mode, "smart_pause": config.smart_pause,
         "pause_on_battery": config.pause_on_battery, "language": config.language,
         "hwdec": config.hwdec, "gpu_preference": config.gpu_preference,
-        "effects_binary": binary.filter(|p| p.is_file())});
+        "effects_binary": binary.filter(|p| p.is_file()), "effects_appimage": appimage,
+        "launcher": launcher.filter(|p| p.is_file()), "aura_pid": std::process::id()});
     let _ = enqueue("policy", variant_string(&policy.to_string()));
 }
 
@@ -274,10 +286,23 @@ pub fn set_video(output: &str, path: &Path, scaling: &str, mute: bool, volume: u
 }
 
 pub fn apply(output: &str, path: &Path, scaling: &str, video: bool, mute: bool, volume: u8, ticket: ApplyTicket) -> Result<(), String> {
+    if !plugin_enabled() {
+        if video {
+            if let Some(poster) = crate::scanner::thumbs::poster_for_media(path) {
+                set_native_image(&poster, scaling)?;
+            }
+        } else {
+            set_native_image(path, scaling)?;
+        }
+    }
     set_entry(output, path, scaling, video, mute, volume, false, Some(ticket))
 }
 
 pub fn wait_ready(output: &str, path: &Path, ticket: ApplyTicket) -> Result<(), String> {
+    let _ = refresh_runtime();
+    if !plugin_enabled() {
+        return Err(SESSION_RESTART_REQUIRED.into());
+    }
     let deadline = Instant::now() + Duration::from_secs(12);
     while Instant::now() < deadline {
         if !current_request(output, ticket) { return Ok(()); }
@@ -356,6 +381,12 @@ pub fn wallpaper_path(output: &str) -> Option<String> {
     let state = load_state();
     state["outputs"][output].get("path")
         .or_else(|| state["outputs"]["*"].get("path"))?
+        .as_str().map(str::to_string)
+}
+pub fn wallpaper_scaling(output: &str) -> Option<String> {
+    let state = load_state();
+    state["outputs"][output].get("scaling")
+        .or_else(|| state["outputs"]["*"].get("scaling"))?
         .as_str().map(str::to_string)
 }
 pub fn set_paused(output: &str, paused: bool) -> bool { set_pause(output, paused, true) }
