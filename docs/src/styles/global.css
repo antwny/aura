@@ -768,6 +768,28 @@ h3 {
   margin: 0;
 }
 
+.compatibility__screenshots {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(16px, 2.4vw, 32px);
+  margin-bottom: 44px;
+}
+
+.compatibility__screenshots a {
+  display: block;
+  min-width: 0;
+  transition: transform 180ms var(--ease);
+}
+
+.compatibility__screenshots a:hover {
+  transform: translateY(-2px);
+}
+
+.compatibility__screenshots img {
+  width: 100%;
+  height: auto;
+}
+
 .compatibility__table-wrap {
   overflow-x: auto;
   border-top: 1px solid var(--line-strong);
@@ -1324,7 +1346,8 @@ h3 {
   }
 
   .effects__samples,
-  .hud__screenshots {
+  .hud__screenshots,
+  .compatibility__screenshots {
     grid-template-columns: minmax(0, 1fr);
   }
 

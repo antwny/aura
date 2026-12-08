@@ -1,5 +1,5 @@
 ---
-import { compatibility, compatibilityNotes } from '@/data/site';
+import { asset, compatibility, compatibilityNotes } from '@/data/site';
 ---
 
 <section class="compatibility section-wrap" id="compatibility" aria-labelledby="compatibility-title">
@@ -8,6 +8,14 @@ import { compatibility, compatibilityNotes } from '@/data/site';
       <h2 id="compatibility-title">Desktop support, by integration.</h2>
     </div>
     <p>All listed environments support image and video wallpapers. Effects and controls depend on the active backend.</p>
+  </div>
+  <div class="compatibility__screenshots" aria-label="Aura running on GNOME and KDE Plasma">
+    <a href={asset('screenshots/v2.0.0/aura-gnome-desktop.png')} target="_blank" rel="noopener noreferrer" aria-label="Open Aura on GNOME screenshot at full size">
+      <img src={asset('screenshots/v2.0.0/aura-gnome-desktop.png')} alt="Aura wallpaper library running on a GNOME desktop with a live wallpaper" width="3867" height="2315" loading="lazy" decoding="async" />
+    </a>
+    <a href={asset('screenshots/v2.0.0/aura-kde-desktop.png')} target="_blank" rel="noopener noreferrer" aria-label="Open Aura on KDE Plasma screenshot at full size">
+      <img src={asset('screenshots/v2.0.0/aura-kde-desktop.png')} alt="Aura wallpaper library running on a KDE Plasma desktop with a blue live wallpaper" width="3867" height="2315" loading="lazy" decoding="async" />
+    </a>
   </div>
   <p class="compatibility__scroll-hint">Swipe to see all columns <span aria-hidden="true">→</span></p>
   <div class="compatibility__table-wrap">
