@@ -5,6 +5,10 @@
 /docs/node_modules/
 /docs/dist/
 /docs/.astro/
+/.agents/
+/.claude/
+/.taste-skill/
+/skills-lock.json
 
 # IDE and Editor files
 .idea/

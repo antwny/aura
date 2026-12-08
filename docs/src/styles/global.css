@@ -748,24 +748,6 @@ h3 {
   justify-self: center;
 }
 
-.displays__mark {
-  display: flex;
-  width: min(100%, 1120px);
-  align-items: center;
-  gap: 12px;
-  justify-self: center;
-  margin-top: 16px;
-  color: var(--muted);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-}
-
-.displays__mark i {
-  width: 42px;
-  height: 1px;
-  background: var(--line-strong);
-}
-
 .color-performance--copy {
   padding-block: clamp(52px, 6vw, 80px);
 }
@@ -789,6 +771,10 @@ h3 {
 .compatibility__table-wrap {
   overflow-x: auto;
   border-top: 1px solid var(--line-strong);
+}
+
+.compatibility__scroll-hint {
+  display: none;
 }
 
 .compatibility__table {
@@ -1357,6 +1343,13 @@ h3 {
 
   .compatibility__table {
     min-width: 650px;
+  }
+
+  .compatibility__scroll-hint {
+    display: block;
+    margin: 0 0 10px;
+    color: var(--muted);
+    font-size: 13px;
   }
 
   .compatibility__notes {
