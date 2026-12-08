@@ -218,6 +218,9 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: Checkout release notes
+        uses: actions/checkout@v4
+
       - name: Download Linux archive
         uses: actions/download-artifact@v4
         with:
