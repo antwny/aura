@@ -166,6 +166,25 @@ pre {
   color: #424247;
 }
 
+.site-nav__links .nav-social {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+
+.nav-social img {
+  display: block;
+  flex: 0 0 auto;
+}
+
+@media (min-width: 768px) and (max-width: 900px) {
+  .site-nav__links {
+    gap: 12px;
+    font-size: 13px;
+  }
+}
+
 .site-nav__links a:not(.nav-install)::after,
 .site-footer__links a::after {
   position: absolute;

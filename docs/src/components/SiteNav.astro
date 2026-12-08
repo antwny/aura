@@ -1,5 +1,5 @@
 ---
-import { asset } from '@/data/site';
+import { asset, links } from '@/data/site';
 ---
 
 <a class="skip-link" href="#main">Skip to content</a>
@@ -24,6 +24,14 @@ import { asset } from '@/data/site';
       <a href="#library">Library</a>
       <a href="#effects">Effects</a>
       <a href="#compatibility">Compatibility</a>
+      <a class="nav-social" href={links.repository} target="_blank" rel="noopener noreferrer">
+        <img src={asset('assets/img/github.svg')} alt="" width="18" height="18" />
+        GitHub
+      </a>
+      <a class="nav-social" href={links.youtube} target="_blank" rel="noopener noreferrer">
+        <img src={asset('assets/img/youtube.svg')} alt="" width="20" height="20" />
+        YouTube
+      </a>
       <a class="nav-install" href="#install">Install Aura</a>
     </nav>
   </div>
