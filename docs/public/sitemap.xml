@@ -9,7 +9,7 @@
       <image:title>Aura 2.0 for Linux</image:title>
     </image:image>
     <video:video>
-      <video:thumbnail_loc>https://antwny.github.io/aura/assets/video/aura-poster.webp</video:thumbnail_loc>
+      <video:thumbnail_loc>https://antwny.github.io/aura/assets/video/aura-showcase-preview.webp</video:thumbnail_loc>
       <video:title>Aura desktop recording</video:title>
       <video:description>A recording of the Aura wallpaper library and desktop integration on Linux.</video:description>
       <video:content_loc>https://antwny.github.io/aura/assets/video/aura-showcase.mp4</video:content_loc>
