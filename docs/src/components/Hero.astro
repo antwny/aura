@@ -1,0 +1,29 @@
+---
+import { asset, links } from '@/data/site';
+---
+
+<section class="hero section-wrap" id="top" aria-labelledby="hero-title" data-enter>
+  <div class="hero__copy">
+    <h1 id="hero-title">Your desktop is a canvas.<br />Make it move.</h1>
+    <p class="hero__lead">
+      Aura brings static and animated wallpapers, interactive effects and independent
+      screen control to Linux desktops running Wayland.
+    </p>
+    <div class="button-row">
+      <a class="button button--primary" href="#install">Install Aura <span aria-hidden="true">↗</span></a>
+      <a class="button button--secondary" href={links.appImage}>
+        Get AppImage
+      </a>
+    </div>
+    <p class="hero__facts">Free and open source <span>·</span> Wayland required</p>
+  </div>
+  <div class="hero__visual">
+    <img
+      src={asset('assets/img/library-amber.png')}
+      alt="Aura's wallpaper library open over an animated desktop"
+      width="3867"
+      height="2233"
+      fetchpriority="high"
+    />
+  </div>
+</section>

@@ -1,0 +1,27 @@
+---
+import { commands } from '@/data/site';
+---
+
+<section class="commands section-wrap" id="commands" aria-labelledby="commands-title">
+  <div class="section-heading">
+    <div>
+      <h2 id="commands-title">Common Aura commands.</h2>
+    </div>
+    <p>Open the switcher, control playback or check the installed version from a terminal.</p>
+  </div>
+  <div class="command-list">
+    {commands.map((item) => (
+      <div class="command-list__row">
+        <code>{item.command}</code>
+        <span>{item.description}</span>
+        <button
+          class="command-copy"
+          type="button"
+          aria-label={`Copy ${item.command}`}
+          data-copy-command={item.command}
+        >Copy</button>
+      </div>
+    ))}
+  </div>
+  <p class="copy-status" aria-live="polite" data-command-status></p>
+</section>

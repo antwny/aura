@@ -1,0 +1,29 @@
+---
+import { asset, featureCopy } from '@/data/site';
+---
+
+<section class="wallpapers section-wrap" id="wallpapers" aria-labelledby="wallpapers-title">
+  <div class="section-heading">
+    <div>
+      <h2 id="wallpapers-title">Still and moving wallpapers, in one library.</h2>
+    </div>
+    <p>Keep local images and videos together, filter the collection and save favorites.</p>
+  </div>
+  <div class="wallpapers__layout">
+    <div class="wallpapers__visual media-frame media-frame--capture">
+      <img
+        src={asset('screenshots/v2.0.0/aura-library.png')}
+        alt="Aura library with static and animated wallpaper filters"
+        width="3867"
+        height="2235"
+        loading="lazy"
+      />
+    </div>
+    <div class="wallpapers__copy">
+      <p class="large-copy">{featureCopy.wallpapers.lead}</p>
+      <ul class="plain-list">
+        {featureCopy.wallpapers.items.map((item) => <li>{item}</li>)}
+      </ul>
+    </div>
+  </div>
+</section>

@@ -1,0 +1,26 @@
+---
+import { asset, featureCopy } from '@/data/site';
+---
+
+<section class="displays section-wrap" id="displays" aria-labelledby="displays-title">
+  <div class="section-heading">
+    <div>
+      <h2 id="displays-title">Every display, its own wallpaper.</h2>
+    </div>
+    <p>{featureCopy.displays}</p>
+  </div>
+  <div class="displays__layout">
+    <div class="displays__visual media-frame media-frame--capture">
+      <img
+        src={asset('screenshots/v2.0.0/aura-displays.png')}
+        alt="Aura's display visualizer showing two connected monitors with independent wallpapers"
+        width="3867"
+        height="2235"
+        loading="lazy"
+      />
+    </div>
+    <div class="displays__mark" aria-hidden="true">
+      <span>01</span><i></i><span>02</span>
+    </div>
+  </div>
+</section>

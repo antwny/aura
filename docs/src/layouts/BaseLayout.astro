@@ -1,0 +1,53 @@
+---
+import '@fontsource-variable/inter';
+import '../styles/global.css';
+
+import { asset, base, product } from '@/data/site';
+
+interface Props {
+  title?: string;
+  description?: string;
+}
+
+const {
+  title = `${product.name} ${product.version} — Linux live wallpaper engine`,
+  description = product.description,
+} = Astro.props;
+const site = Astro.site ?? new URL('https://antwny.github.io');
+const canonical = new URL(base, site).href;
+const ogImage = new URL(asset('assets/img/og-image.png'), site).href;
+---
+
+<!doctype html>
+<html lang="en" data-type="software">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="page-type" content="software" />
+    <meta name="site-kind" content="software" />
+    <meta name="theme-color" content="#F5F5F7" />
+    <meta name="description" content={description} />
+    <meta name="author" content="Aura" />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" type="image/svg+xml" href={asset('favicon.svg')} />
+    <link rel="manifest" href={asset('manifest.webmanifest')} />
+    <link rel="preconnect" href="https://github.com" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:alt" content="Aura running on a Linux desktop" />
+    <meta property="og:site_name" content="Aura" />
+    <meta property="og:locale" content="en_US" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImage} />
+    <title>{title}</title>
+    <slot name="head" />
+  </head>
+  <body>
+    <slot />
+  </body>
+</html>

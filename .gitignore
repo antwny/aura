@@ -2,6 +2,9 @@
 /target/
 **/*.rs.bk
 *.lprof
+/docs/node_modules/
+/docs/dist/
+/docs/.astro/
 
 # IDE and Editor files
 .idea/

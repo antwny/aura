@@ -1,0 +1,41 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import SiteNav from '@/components/SiteNav.astro';
+import Hero from '@/components/Hero.astro';
+import Showcase from '@/components/Showcase.astro';
+import WallpaperFeatures from '@/components/WallpaperFeatures.astro';
+import LibraryExplore from '@/components/LibraryExplore.astro';
+import Effects from '@/components/Effects.astro';
+import Hud from '@/components/Hud.astro';
+import Displays from '@/components/Displays.astro';
+import ColorPerformance from '@/components/ColorPerformance.astro';
+import Performance from '@/components/Performance.astro';
+import Compatibility from '@/components/Compatibility.astro';
+import Install from '@/components/Install.astro';
+import Commands from '@/components/Commands.astro';
+import FAQ from '@/components/FAQ.astro';
+import SiteFooter from '@/components/SiteFooter.astro';
+---
+
+<BaseLayout>
+  <SiteNav />
+  <main id="main">
+    <Hero />
+    <Showcase />
+    <WallpaperFeatures />
+    <LibraryExplore />
+    <Effects />
+    <Hud />
+    <Displays />
+    <ColorPerformance />
+    <Performance />
+    <Compatibility />
+    <Install />
+    <Commands />
+    <FAQ />
+  </main>
+  <SiteFooter />
+  <script>
+    import '../scripts/site';
+  </script>
+</BaseLayout>

@@ -1,0 +1,32 @@
+---
+import { compatibility, compatibilityNotes } from '@/data/site';
+---
+
+<section class="compatibility section-wrap" id="compatibility" aria-labelledby="compatibility-title">
+  <div class="section-heading">
+    <div>
+      <h2 id="compatibility-title">Desktop support, by integration.</h2>
+    </div>
+    <p>All listed environments support image and video wallpapers. Effects and controls depend on the active backend.</p>
+  </div>
+  <div class="compatibility__table-wrap">
+    <table class="compatibility__table">
+      <thead>
+        <tr><th scope="col">Desktop</th><th scope="col">Images</th><th scope="col">Videos</th><th scope="col">Integration</th></tr>
+      </thead>
+      <tbody>
+        {compatibility.map((item) => (
+          <tr>
+            <th scope="row">{item.desktop}</th>
+            <td>{item.images}</td>
+            <td>{item.videos}</td>
+            <td>{item.backend}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+  <div class="compatibility__notes">
+    {compatibilityNotes.map((note) => <p>{note}</p>)}
+  </div>
+</section>

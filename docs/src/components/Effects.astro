@@ -1,0 +1,59 @@
+---
+import { asset, featureCopy } from '@/data/site';
+---
+
+<section class="effects section-wrap" id="effects" aria-labelledby="effects-title">
+  <div class="section-heading">
+    <div>
+      <h2 id="effects-title">Effects that respond to the desktop.</h2>
+    </div>
+    <p>
+      CAVA can drive audio-spectrum effects when enabled. Depth-map parallax responds
+      to pointer movement where the desktop backend supports it.
+    </p>
+  </div>
+  <div class="effects__layout">
+    <div class="effects__copy">
+      <h3>Audio spectrum</h3>
+      <p>{featureCopy.effects.audio}</p>
+      <h3>Depth and parallax</h3>
+      <p>{featureCopy.effects.depth}</p>
+      <a class="text-link" href="#compatibility">Read desktop requirements <span aria-hidden="true">↗</span></a>
+    </div>
+    <div class="effects__visual media-frame media-frame--capture">
+      <img
+        src={asset('screenshots/v2.0.0/aura-effects.png')}
+        alt="Aura Effects settings showing audio-reactive and depth effects"
+        width="3867"
+        height="2235"
+        loading="lazy"
+      />
+    </div>
+  </div>
+  <div class="effects__samples" aria-label="Audio-reactive wallpaper styles">
+    <img
+      class="media-frame--capture"
+      src={asset('screenshots/v2.0.0/aura-effects-bars.png')}
+      alt="Audio-reactive wallpaper with a bar visualizer"
+      width="3867"
+      height="2315"
+      loading="lazy"
+    />
+    <img
+      class="media-frame--capture"
+      src={asset('screenshots/v2.0.0/aura-effects-mirror.png')}
+      alt="Audio-reactive wallpaper with a mirrored visualizer"
+      width="3867"
+      height="2315"
+      loading="lazy"
+    />
+    <img
+      class="media-frame--capture"
+      src={asset('screenshots/v2.0.0/aura-effects-wave.png')}
+      alt="Audio-reactive wallpaper with a wave visualizer"
+      width="3867"
+      height="2315"
+      loading="lazy"
+    />
+  </div>
+</section>

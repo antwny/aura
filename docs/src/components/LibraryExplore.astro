@@ -1,0 +1,26 @@
+---
+import { asset, featureCopy } from '@/data/site';
+---
+
+<section class="library section-wrap" id="library" aria-labelledby="library-title">
+  <div class="section-heading">
+    <div>
+      <h2 id="library-title">Your library, then the wider catalogue.</h2>
+    </div>
+    <p>{featureCopy.library.description}</p>
+  </div>
+  <div class="library__grid">
+    <figure class="library__large media-frame media-frame--capture">
+      <img
+        src={asset('screenshots/v2.0.0/aura-explore.png')}
+        alt="Aura Explore showing integrated wallpaper catalogues"
+        width="3867"
+        height="2235"
+        loading="lazy"
+      />
+    </figure>
+    <div class="library__note">
+      <p>{featureCopy.library.sources}</p>
+    </div>
+  </div>
+</section>

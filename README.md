@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="docs/assets/img/logo.svg" alt="Aura" width="104" />
+  <img src="docs/public/assets/img/logo.svg" alt="Aura" width="104" />
   <h1>Aura</h1>
   <h3>Bring your desktop to life.</h3>
   <p>Bring your Linux desktop to life with animated wallpapers, dynamic colors and immersive effects.</p>
@@ -9,7 +9,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/github/license/antwny/aura?style=flat-square&amp;color=8B5CF6" alt="License" /></a>
   <p><a href="https://antwny.github.io/aura/">Website</a> · <a href="https://github.com/antwny/aura/releases/latest"><strong>Download</strong></a> · <a href="#desktop-compatibility">Compatibility</a> · <a href="CHANGELOG.md">Changelog</a></p>
   <br />
-  <a href="https://antwny.github.io/aura/assets/video/aura-showcase.mp4"><img src="docs/assets/video/aura-showcase-preview.webp" alt="Aura desktop showcase — click to watch" width="100%" /></a>
+  <a href="https://antwny.github.io/aura/assets/video/aura-showcase.mp4"><img src="docs/public/assets/video/aura-showcase-preview.webp" alt="Aura desktop showcase — click to watch" width="100%" /></a>
   <sub>Click to watch Aura in motion.</sub>
 </div>
 
@@ -23,6 +23,8 @@ curl -fsSL https://raw.githubusercontent.com/antwny/aura/main/install.sh | bash
 Installs to `~/.local` by default. Launch **Aura** from your application menu.
 
 [Download manually](https://github.com/antwny/aura/releases/latest) · [System requirements](#installation-options) · [Review installer](install.sh)
+
+The website source lives in `docs/` and is built with Astro. Configure GitHub Pages to use **GitHub Actions** as its deployment source. For local development and production previews, see [`docs/README.md`](docs/README.md).
 
 ## Make your desktop yours
 
@@ -250,7 +252,7 @@ sharing it with others or supporting its development.
 ---
 
 <div align="center">
-  <img src="docs/assets/img/logo.svg" width="48" alt="Aura" />
+  <img src="docs/public/assets/img/logo.svg" width="48" alt="Aura" />
   <p><strong>Bring your desktop to life.</strong></p>
   <a href="https://github.com/antwny/aura"><img src="https://img.shields.io/badge/Star%20on%20GitHub-181717?style=for-the-badge&amp;logo=github&amp;logoColor=white" alt="Star on GitHub" /></a>
 </div>

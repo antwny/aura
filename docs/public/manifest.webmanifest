@@ -1,0 +1,21 @@
+{
+  "name": "Aura 2.0 — Linux live wallpaper engine",
+  "short_name": "Aura",
+  "description": "A free, open-source live wallpaper engine for Linux desktops running Wayland.",
+  "start_url": "/aura/",
+  "display": "standalone",
+  "background_color": "#F5F5F7",
+  "theme_color": "#F5F5F7",
+  "icons": [
+    {
+      "src": "/aura/assets/img/logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "/aura/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

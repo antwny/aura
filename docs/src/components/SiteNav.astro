@@ -1,0 +1,30 @@
+---
+import { asset } from '@/data/site';
+---
+
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-nav" data-site-nav>
+  <div class="site-nav__inner">
+    <a class="site-brand" href="#top" aria-label="Aura home">
+      <img src={asset('assets/img/logo.svg')} alt="" width="34" height="34" />
+      <span>Aura</span>
+    </a>
+    <button
+      class="menu-toggle"
+      type="button"
+      aria-label="Open navigation"
+      aria-controls="primary-navigation"
+      aria-expanded="false"
+      data-menu-toggle
+    >
+      <span></span><span></span>
+    </button>
+    <nav id="primary-navigation" class="site-nav__links" aria-label="Main navigation" data-menu>
+      <a href="#wallpapers">Wallpapers</a>
+      <a href="#library">Library</a>
+      <a href="#effects">Effects</a>
+      <a href="#compatibility">Compatibility</a>
+      <a class="nav-install" href="#install">Install Aura</a>
+    </nav>
+  </div>
+</header>

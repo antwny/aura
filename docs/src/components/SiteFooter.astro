@@ -1,0 +1,32 @@
+---
+import { asset, links, product } from '@/data/site';
+
+const year = new Date().getUTCFullYear();
+---
+
+<footer class="site-footer" id="footer">
+  <div class="section-wrap">
+    <div class="site-footer__top">
+      <div>
+        <h2>Live wallpapers for Linux.</h2>
+      </div>
+      <a class="button button--light" href="#install">Install Aura <span aria-hidden="true">↗</span></a>
+    </div>
+    <div class="site-footer__brand">
+      <img src={asset('assets/img/logo.svg')} alt="" width="32" height="32" loading="lazy" />
+      <span>{product.name}</span>
+    </div>
+    <div class="site-footer__links">
+      <a href={links.repository} target="_blank" rel="noreferrer">GitHub</a>
+      <a href={links.releases} target="_blank" rel="noreferrer">Releases</a>
+      <a href={links.issues} target="_blank" rel="noreferrer">Report an issue</a>
+      <a href={links.youtube} target="_blank" rel="noreferrer">YouTube</a>
+      <a href={links.donate} target="_blank" rel="noreferrer">Donate</a>
+      <a href="#compatibility">Compatibility</a>
+    </div>
+    <div class="site-footer__legal">
+      <span>© {year} {product.name} · {product.license}</span>
+      <a href={links.repository + '/blob/main/LICENSE'} target="_blank" rel="noreferrer">License</a>
+    </div>
+  </div>
+</footer>

@@ -1,0 +1,61 @@
+---
+import { asset } from '@/data/site';
+---
+
+<section class="hud section-dark" id="hud" aria-labelledby="hud-title">
+  <div class="section-wrap">
+    <div class="section-heading section-heading--dark">
+      <div>
+        <h2 id="hud-title">Three ways to switch wallpapers.</h2>
+      </div>
+      <p>Open the HUD with <code>aura switcher</code>. Choose Classic, Cinematic or Honeycomb.</p>
+    </div>
+    <div class="hud__visual media-frame media-frame--dark">
+      <video
+        src={asset('assets/video/hud-showcase.mp4')}
+        poster={asset('assets/video/hud-poster.webp')}
+        id="hud-video"
+        controls
+        playsinline
+        preload="none"
+        aria-label="Aura Quick Switcher recording"
+        data-hud-video
+      ></video>
+    </div>
+    <div class="hud__screenshots" aria-label="Quick Switcher screenshots">
+      <img
+        class="media-frame--capture"
+        src={asset('screenshots/v2.0.0/aura-hud-cinematic.png')}
+        alt="Aura Quick Switcher in Cinematic style"
+        width="3867"
+        height="2315"
+        loading="lazy"
+      />
+      <img
+        class="media-frame--capture"
+        src={asset('screenshots/v2.0.0/aura-hud-honeycomb.png')}
+        alt="Aura Quick Switcher in Honeycomb style"
+        width="3867"
+        height="2315"
+        loading="lazy"
+      />
+      <img
+        class="media-frame--capture"
+        src={asset('screenshots/v2.0.0/aura-settings-hud.png')}
+        alt="Aura settings for Quick Switcher HUD behavior"
+        width="3867"
+        height="2235"
+        loading="lazy"
+      />
+    </div>
+    <div class="hud__controls">
+      <div class="segmented" role="group" aria-label="Preview a Quick Switcher style">
+        <button class="segment is-active" type="button" aria-pressed="true" aria-controls="hud-video" data-hud-mode="0">Classic</button>
+        <button class="segment" type="button" aria-pressed="false" aria-controls="hud-video" data-hud-mode="18">Cinematic</button>
+        <button class="segment" type="button" aria-pressed="false" aria-controls="hud-video" data-hud-mode="39">Honeycomb</button>
+      </div>
+      <code>aura switcher</code>
+    </div>
+    <p class="hud__status" aria-live="polite" data-hud-status></p>
+  </div>
+</section>

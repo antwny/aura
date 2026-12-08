@@ -1,0 +1,26 @@
+---
+import { asset, featureCopy } from '@/data/site';
+---
+
+<section class="performance section-wrap" id="performance" aria-labelledby="performance-title">
+  <div class="section-heading">
+    <div>
+      <h2 id="performance-title">Keep playback under your control.</h2>
+    </div>
+    <p>Pause manually, use the tray controls or let Aura respond to supported desktop events.</p>
+  </div>
+  <div class="performance__layout performance__layout--visual">
+    <div class="performance__visual media-frame media-frame--capture">
+      <img
+        src={asset('screenshots/v2.0.0/aura-settings-autopause.png')}
+        alt="Aura Performance and Energy settings with window-based auto-pause and smart pause options"
+        width="3867"
+        height="2235"
+        loading="lazy"
+      />
+    </div>
+    <p class="large-copy">
+      {featureCopy.playback}
+    </p>
+  </div>
+</section>

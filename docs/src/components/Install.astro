@@ -1,0 +1,67 @@
+---
+import { downloadInfo, installCommand, links } from '@/data/site';
+---
+
+<section class="install section-wrap" id="install" aria-labelledby="install-title">
+  <div class="section-heading">
+    <div>
+      <h2 id="install-title">Start with one command.</h2>
+    </div>
+    <p>The installer sets up Aura for your Linux desktop. Review the script and system requirements before running it.</p>
+  </div>
+  <div class="install__primary">
+    <div class="install__copy">
+      <h3>Install from the terminal</h3>
+      <p>Installs to <code>~/.local</code> by default. Launch Aura from your application menu.</p>
+    </div>
+    <div class="command-box">
+      <code data-copy-text>{installCommand}</code>
+      <button class="copy-button" type="button" aria-label="Copy install command" data-copy>
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="13" height="13" rx="2" /><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3" /></svg>
+        <span class="copy-button__label">Copy</span>
+      </button>
+    </div>
+    <p class="copy-status" aria-live="polite" data-copy-status></p>
+    <div class="install__links">
+      <a class="text-link" href={links.installScript} target="_blank" rel="noreferrer">Read the installer <span aria-hidden="true">↗</span></a>
+      <a class="text-link" href={links.releases} target="_blank" rel="noreferrer">View latest release <span aria-hidden="true">↗</span></a>
+    </div>
+  </div>
+  <div class="install__alternatives">
+    <article class="install__alternative">
+      <div>
+        <h3>AppImage</h3>
+        <p>Download the AnyLinux AppImage for Linux x86_64 directly.</p>
+      </div>
+      <a class="button button--secondary" href={links.appImage}>Download AppImage</a>
+      <a class="text-link" href={links.appImageChecksum}>Download SHA-256 checksum <span aria-hidden="true">↓</span></a>
+      <div class="install__verify">
+        <p>Verify, then launch it from the download directory:</p>
+        <pre><code>sha256sum -c Aura-v*-x86_64.AppImage.sha256
+chmod +x Aura-v*-x86_64.AppImage
+./Aura-v*-x86_64.AppImage</code></pre>
+      </div>
+    </article>
+    <article class="install__alternative install__alternative--archive">
+      <div>
+        <h3>Release archive</h3>
+        <p>Download the prebuilt <code>{downloadInfo.archive}</code> archive for Linux {downloadInfo.architecture} and follow its included instructions.</p>
+      </div>
+      <a class="text-link" href={links.releases} target="_blank" rel="noreferrer">Get the release archive <span aria-hidden="true">↗</span></a>
+    </article>
+  </div>
+  <details class="install__requirements">
+    <summary>System requirements and AppImage integration</summary>
+    <div class="install__details">
+      <p>A {downloadInfo.requiredSession} session is required. GPU acceleration depends on the host drivers. GNOME and Plasma use their system media runtimes; compatible codecs may be needed for video playback.</p>
+      <p>The AppImage is built for x86_64. It does not bundle the host compositor, GPU driver, session D-Bus or audio service. Other architectures and all-distro compatibility are not claimed.</p>
+      <p>For autostart, menu integration and AppImage self-updates, download the matching <code>-integrate.sh</code> release asset and opt in:</p>
+      <pre><code>chmod +x Aura-vVERSION-x86_64-integrate.sh
+./Aura-vVERSION-x86_64-integrate.sh integrate \
+  ./Aura-vVERSION-x86_64.AppImage \
+  ./Aura-vVERSION-x86_64.AppImage.sha256</code></pre>
+      <p>Replace <code>VERSION</code> with the release version. Integration installs a separate <code>aura-appimage</code> launcher and does not replace the native <code>aura</code> command.</p>
+      <p>Distribution media packages and troubleshooting notes are maintained in the <a href={`${links.repository}#desktop-compatibility`} target="_blank" rel="noreferrer">project README</a>.</p>
+    </div>
+  </details>
+</section>

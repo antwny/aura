@@ -1,0 +1,29 @@
+---
+import { asset } from '@/data/site';
+
+const videoSrc = asset('assets/video/aura-showcase.mp4');
+const videoPoster = asset('assets/video/aura-showcase-preview.webp');
+---
+
+<section class="showcase section-dark" id="showcase" aria-labelledby="showcase-title">
+  <div class="section-wrap">
+    <div class="section-heading section-heading--dark">
+      <div>
+        <h2 id="showcase-title">Aura, in motion.</h2>
+      </div>
+      <p>A recording of the Aura desktop app.</p>
+    </div>
+    <div class="showcase__frame">
+      <video
+        class="showcase__video"
+        id="showcase-video"
+        src={videoSrc}
+        poster={videoPoster}
+        controls
+        playsinline
+        preload="none"
+        aria-label="Aura desktop recording"
+      ></video>
+    </div>
+  </div>
+</section>
