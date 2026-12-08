@@ -9,7 +9,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/github/license/antwny/aura?style=flat-square&amp;color=8B5CF6" alt="License" /></a>
   <p><a href="https://antwny.github.io/aura/">Website</a> · <a href="https://github.com/antwny/aura/releases/latest"><strong>Download</strong></a> · <a href="#desktop-compatibility">Compatibility</a> · <a href="CHANGELOG.md">Changelog</a></p>
   <br />
-  <a href="https://antwny.github.io/aura/assets/video/aura-showcase.mp4"><img src="docs/public/assets/video/aura-showcase-preview.webp" alt="Aura desktop showcase — click to watch" width="100%" /></a>
+  <a href="https://antwny.github.io/aura/assets/video/aura-showcase.mp4"><img src="docs/public/screenshots/v2.0.0/aura-library.png" alt="Aura desktop showcase — click to watch" width="100%" /></a>
   <sub>Click to watch Aura in motion.</sub>
 </div>
 
@@ -242,17 +242,15 @@ Aura is free and open-source software.
 If you enjoy using Aura, consider starring the repository,
 sharing it with others or supporting its development.
 
-<div align="center">
-  <a href="https://www.youtube.com/@antwny"><img src="https://img.shields.io/badge/YouTube-FF0000?style=for-the-badge&amp;logo=youtube&amp;logoColor=white" alt="YouTube" /></a>
-  <a href="https://www.reddit.com/user/antw-ny/"><img src="https://img.shields.io/badge/Reddit-FF4500?style=for-the-badge&amp;logo=reddit&amp;logoColor=white" alt="Reddit" /></a>
-  <a href="https://github.com/antwny"><img src="https://img.shields.io/badge/GitHub-181717?style=for-the-badge&amp;logo=github&amp;logoColor=white" alt="GitHub" /></a>
-  <a href="https://www.paypal.com/donate/?business=antwnyab@gmail.com&amp;no_recurring=0&amp;currency_code=USD"><img src="https://img.shields.io/badge/Donate-003087?style=for-the-badge&amp;logo=paypal&amp;logoColor=white" alt="Donate" /></a>
-</div>
 
----
 
 <div align="center">
+<br />
   <img src="docs/public/assets/img/logo.svg" width="48" alt="Aura" />
   <p><strong>Bring your desktop to life.</strong></p>
   <a href="https://github.com/antwny/aura"><img src="https://img.shields.io/badge/Star%20on%20GitHub-181717?style=for-the-badge&amp;logo=github&amp;logoColor=white" alt="Star on GitHub" /></a>
+  <a href="https://www.youtube.com/@antwny"><img src="https://img.shields.io/badge/YouTube-FF0000?style=for-the-badge&amp;logo=youtube&amp;logoColor=white" alt="YouTube" /></a>
+  <a href="https://www.reddit.com/user/antw-ny/"><img src="https://img.shields.io/badge/Reddit-FF4500?style=for-the-badge&amp;logo=reddit&amp;logoColor=white" alt="Reddit" /></a>
+ 
+  <a href="https://www.paypal.com/donate/?business=antwnyab@gmail.com&amp;no_recurring=0&amp;currency_code=USD"><img src="https://img.shields.io/badge/Donate-003087?style=for-the-badge&amp;logo=paypal&amp;logoColor=white" alt="Donate" /></a>
 </div>
