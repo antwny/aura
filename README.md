@@ -3,12 +3,12 @@
   <h1>Aura</h1>
   <h3>Bring your desktop to life.</h3>
   <p>Bring your Linux desktop to life with animated wallpapers, dynamic colors and immersive effects.</p>
-  <a href="https://github.com/antwny/aura/releases/latest"><img src="https://img.shields.io/github/v/release/antwny/aura?style=flat-square&amp;color=8B5CF6" alt="Release" /></a>
-  <a href="https://github.com/antwny/aura/releases"><img src="https://img.shields.io/github/downloads/antwny/aura/total?style=flat-square&amp;color=8B5CF6" alt="Downloads" /></a>
-  <a href="https://github.com/antwny/aura/stargazers"><img src="https://img.shields.io/github/stars/antwny/aura?style=flat-square&amp;color=8B5CF6" alt="Stars" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/antwny/aura?style=flat-square&amp;color=8B5CF6" alt="License" /></a>
+  <a href="https://github.com/antwny/aura/releases/latest"><img src="https://img.shields.io/github/v/release/antwny/aura?style=for-the-badge&amp;color=8B5CF6" alt="Release" /></a>
+  <a href="https://github.com/antwny/aura/releases"><img src="https://img.shields.io/github/downloads/antwny/aura/total?style=for-the-badge&amp;color=8B5CF6" alt="Downloads" /></a>
+  <a href="https://github.com/antwny/aura/stargazers"><img src="https://img.shields.io/github/stars/antwny/aura?style=for-the-badge&amp;color=8B5CF6" alt="Stars" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/antwny/aura?style=for-the-badge&amp;color=8B5CF6" alt="License" /></a>
   <p><a href="https://antwny.github.io/aura/">Website</a> · <a href="https://github.com/antwny/aura/releases/latest"><strong>Download</strong></a> · <a href="#desktop-compatibility">Compatibility</a> · <a href="CHANGELOG.md">Changelog</a></p>
-  <br />
+<br/>
   <a href="https://antwny.github.io/aura/assets/video/aura-showcase.mp4"><img src="docs/public/screenshots/v2.0.0/aura-library.png" alt="Aura desktop showcase — click to watch" width="100%" /></a>
   <sub>Click to watch Aura in motion.</sub>
 </div>
@@ -23,8 +23,6 @@ curl -fsSL https://raw.githubusercontent.com/antwny/aura/main/install.sh | bash
 Installs to `~/.local` by default. Launch **Aura** from your application menu.
 
 [Download manually](https://github.com/antwny/aura/releases/latest) · [System requirements](#installation-options) · [Review installer](install.sh)
-
-The website source lives in `docs/` and is built with Astro. Configure GitHub Pages to use **GitHub Actions** as its deployment source. For local development and production previews, see [`docs/README.md`](docs/README.md).
 
 ## Make your desktop yours
 
@@ -94,19 +92,15 @@ Three switcher layouts, one quick way to find your next wallpaper.
 | GNOME 51 (Wayland) | ✓ | ✓ | Aura GNOME Shell component |
 | KDE Plasma 6 | ✓ | ✓* | Supported · Aura Plasma component |
 
-On GNOME 51, Aura installs its own user-level Shell component when you apply a wallpaper. The component adds Aura controls to the top panel because GNOME does not provide a system tray by default. When the component changes, log out and back in once so GNOME loads the update. Video playback uses the system GTK 4 media backend; install your distribution's GJS, GTK 4, GStreamer and codec packages if playback is unavailable. The audio spectrum uses CAVA when enabled in Aura's Effects settings. Depth-map parallax is not available on GNOME yet. On KDE Plasma 6, Aura installs its bundled wallpaper component and plays videos with the system Qt Multimedia backend. Install your distribution's Qt Multimedia and FFmpeg backend packages if video decoding is unavailable.
-
-Aura automatically detects your desktop. Other compatible Wayland layer-shell compositors may use the mpvpaper backend. You can override the backend in Settings or select Static if you do not want video playback. Available controls vary by backend.
+Aura detects your desktop automatically. You can change the backend in Settings or choose Static for still images. Controls vary by desktop. On GNOME, you may need to log out and back in after Aura updates its Shell component. GNOME video needs GJS, GTK 4, GStreamer and compatible codecs; Plasma video needs Qt Multimedia and its FFmpeg backend.
 
 ## Installation options
 
-The prebuilt Linux x86_64 release includes Aura, `aura-effects`, `aura-depth`, and precompiled `mpvpaper` 1.9. Video playback requires the relevant system libraries; thumbnails require FFmpeg.
+Use the [one-command installer](#quick-install-one-command) for the easiest setup, or get an [AppImage or release archive](https://github.com/antwny/aura/releases/latest). Aura supports Linux x86_64; video playback may need desktop media libraries, and thumbnails need FFmpeg.
 
 ### AppImage (x86_64, optional)
 
-The AnyLinux AppImage is a separate download from the one-command installer and `.tar.gz` archive. It bundles Aura's Rust binaries, `mpvpaper`, FFmpeg, CAVA, and their detected user-space libraries. It does not replace the host Wayland compositor, kernel GPU driver, session D-Bus, PipeWire/PulseAudio service, or desktop-specific media runtimes. Only x86_64 is built; other architectures and all-distro compatibility are not claimed.
-
-Download `Aura-vVERSION-x86_64.AppImage` and its matching `.sha256` file from [Releases](https://github.com/antwny/aura/releases/latest), then verify and launch it:
+Download the AppImage and matching `.sha256` file from [Releases](https://github.com/antwny/aura/releases/latest). Replace `VERSION` with the downloaded version, then verify and launch:
 
 ```bash
 sha256sum -c Aura-vVERSION-x86_64.AppImage.sha256
@@ -114,7 +108,7 @@ chmod +x Aura-vVERSION-x86_64.AppImage
 ./Aura-vVERSION-x86_64.AppImage
 ```
 
-Replace `VERSION` with the release version. A portable AppImage can be launched directly, but autostart, menu integration, and AppImage self-updates require a persistent path. Download the matching `Aura-vVERSION-x86_64-integrate.sh` release asset and opt in:
+For autostart, a menu entry and in-app updates, download the matching integration script and opt in:
 
 ```bash
 chmod +x Aura-vVERSION-x86_64-integrate.sh
@@ -123,17 +117,9 @@ chmod +x Aura-vVERSION-x86_64-integrate.sh
   ./Aura-vVERSION-x86_64.AppImage.sha256
 ```
 
-This installs to `~/.local/opt/aura/Aura.AppImage`, adds the separate `aura-appimage` launcher and an “Aura (AppImage)” menu entry, and records owned files in `~/.local/share/aura/appimage-integration`. It does not overwrite the native `aura` command or migrate/remove another installation. When integrated, use `aura-appimage update` or Aura's update control to update the AppImage atomically. A portable, unintegrated AppImage never falls back to installing the `.tar.gz`.
+The integration script enables autostart, adds a separate `aura-appimage` launcher and supports in-app updates. Disable autostart and close Aura before removing the integration with `"${XDG_DATA_HOME:-$HOME/.local/share}/aura/appimage-integration.sh" unintegrate`.
 
-To unintegrate, first disable Aura autostart in Aura's settings and close its running processes. Then run:
-
-```bash
-"${XDG_DATA_HOME:-$HOME/.local/share}/aura/appimage-integration.sh" unintegrate
-```
-
-Only files owned by the integration manifest are removed; user data and any native/Flatpak installation are kept. If the AppImage cannot mount because FUSE is unavailable, test the runtime's extraction fallback with `--appimage-extract-and-run`; environments that cannot execute the extracted files are unsupported.
-
-**Desktop requirements remain specific:** COSMIC, Niri, Hyprland, and Sway use Wayland and the packaged `mpvpaper`; GPU acceleration still depends on host drivers. GNOME requires GNOME Shell 51 on Wayland plus host GJS, GTK 4, GStreamer, and codecs; Aura's depth effect is unavailable there. Plasma requires Plasma 6 on Wayland plus host Qt Multimedia and compatible FFmpeg plugins. X11, other GNOME versions, other architectures, and untested distro/desktop combinations are not guaranteed. The current CI CLI smoke test is not a substitute for graphical testing.
+AppImage requires a Wayland session and working GPU drivers. GNOME and Plasma may need their system media packages for video playback. Other architectures and desktop combinations are not supported.
 
 <details>
 <summary><strong>Dependencies by distribution</strong></summary>
@@ -154,30 +140,19 @@ Only files owned by the integration manifest are removed; user data and any nati
 curl -fsSL https://raw.githubusercontent.com/antwny/aura/main/install.sh | bash -s -- --system
 ```
 
-Review [install.sh](install.sh) before executing a remote script.
-
 </details>
 
 <details>
 <summary><strong>Install from a release archive</strong></summary>
 
-Download the Linux archive and its `.sha256` file from [Releases](https://github.com/antwny/aura/releases/latest). Compare the archive hash with the expected hash in the `.sha256` file before extracting.
-
-```bash
-sha256sum aura-v2.0.0-x86_64-linux.tar.gz
-tar -xzf aura-v2.0.0-x86_64-linux.tar.gz
-cd aura-v2.0.0-x86_64-linux
-./install.sh --user
-```
-
-Replace `2.0.0` with your downloaded version. Use `./install.sh --system` for a system-wide installation.
+Download the archive and checksum from [Releases](https://github.com/antwny/aura/releases/latest), verify it, extract it and run `./install.sh --user`. Add `--system` for a system-wide installation.
 
 </details>
 
 <details>
 <summary><strong>Build from source</strong></summary>
 
-Install a current Rust toolchain and the development dependencies in [CONTRIBUTING.md](CONTRIBUTING.md).
+To build from source, install Rust and the dependencies in [CONTRIBUTING.md](CONTRIBUTING.md), then run:
 
 ```bash
 git clone https://github.com/antwny/aura.git
@@ -186,13 +161,11 @@ cargo build --release --locked
 just install
 ```
 
-`just install` installs Aura, helper binaries, desktop entry and icons for the current user. For live wallpapers, it also installs `packaging/mpvpaper` when present or uses `/usr/bin/mpvpaper`.
-
 </details>
 
 ## Under your control
 
-Launch Aura with `aura` or from your application menu. Add a folder or file in Library, choose a display, and apply your wallpaper. Explore offers downloadable backgrounds; Settings contains playback, audio, appearance and rotation controls.
+Open Aura from your application menu, add a file or folder in Library, choose a display and apply a wallpaper. Find more backgrounds in Explore; adjust playback, audio and rotation in Settings.
 
 <details>
 <summary><strong>Command-line reference</strong></summary>
