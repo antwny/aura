@@ -984,6 +984,26 @@ impl AuraApp {
                     .push(widget::text::body(self.language.settings_rotation_toggle()))
             );
 
+        if self.real_output_names().len() > 1 {
+            rotation_section = rotation_section
+                .push(
+                    widget::row::with_capacity(2)
+                        .spacing(20)
+                        .align_y(Alignment::Center)
+                        .push(
+                            widget::toggler(self.config.rotation_per_monitor)
+                                .on_toggle(Message::SetRotationPerMonitor),
+                        )
+                        .push(widget::text::body(
+                            self.language.settings_rotation_per_monitor_toggle(),
+                        )),
+                )
+                .push(widget::text::caption(
+                    self.language
+                        .settings_rotation_per_monitor_hint(self.config.rotation_per_monitor),
+                ));
+        }
+
         if self.config.rotation {
             let count_favs = self.config.favorites.len();
             let source_row = self.settings_flex_row(vec![

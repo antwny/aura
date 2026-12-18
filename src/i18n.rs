@@ -3092,9 +3092,9 @@ impl Language {
 
     pub fn library_target_output_label(&self) -> &'static str {
         match self {
-            Language::Es => "Pantalla destino:",
-            Language::En => "Target Display:",
-            Language::Fr => "Écran cible :",
+            Language::Es => "Establecer fondo en:",
+            Language::En => "Set wallpaper on:",
+            Language::Fr => "Définir le fond sur :",
         }
     }
 
@@ -3431,6 +3431,44 @@ impl Language {
             Language::Fr => {
                 "Changer périodiquement de fond d’écran parmi ceux de votre bibliothèque"
             }
+        }
+    }
+
+    pub fn settings_rotation_per_monitor_toggle(&self) -> &'static str {
+        match self {
+            Language::Es => "Una imagen distinta en cada pantalla",
+            Language::En => "A different image on each screen",
+            Language::Fr => "Une image différente sur chaque écran",
+        }
+    }
+
+    pub fn settings_rotation_per_monitor_hint(&self, on: bool) -> &'static str {
+        match (self, on) {
+            (Language::Es, true) => "Cada cambio (automático o con «Siguiente») pone una imagen distinta en cada pantalla.",
+            (Language::Es, false) => "Cada cambio pone la misma imagen en la pantalla elegida en la biblioteca («Establecer fondo en»).",
+            (Language::En, true) => "Every change (automatic or the Next button) puts a different image on each screen.",
+            (Language::En, false) => "Every change puts the same image on the screen chosen in the Library (\"Set wallpaper on\").",
+            (Language::Fr, true) => "Chaque changement (automatique ou bouton Suivant) met une image différente sur chaque écran.",
+            (Language::Fr, false) => "Chaque changement met la même image sur l'écran choisi dans la bibliothèque (« Définir le fond sur »).",
+        }
+    }
+
+    pub fn status_rotation_per_monitor(&self, on: bool) -> &'static str {
+        match (self, on) {
+            (Language::Es, true) => "Cada pantalla tendrá su propia imagen.",
+            (Language::Es, false) => "Cada cambio usa una sola imagen.",
+            (Language::En, true) => "Each screen will get its own image.",
+            (Language::En, false) => "Each change uses one image.",
+            (Language::Fr, true) => "Chaque écran aura sa propre image.",
+            (Language::Fr, false) => "Chaque changement utilise une seule image.",
+        }
+    }
+
+    pub fn library_all_screens_same(&self) -> &'static str {
+        match self {
+            Language::Es => "Todas las pantallas (misma imagen)",
+            Language::En => "All screens (same image)",
+            Language::Fr => "Tous les écrans (même image)",
         }
     }
 
