@@ -331,6 +331,7 @@ pub enum Message {
         result: Result<PathBuf, String>,
     },
     ToggleRotation(bool),
+    SetRotationPerMonitor(bool),
     ToggleRotationOnlyFavorites(bool),
     SelectRotationMediaFilter(RotationMediaFilter),
     StartFavoritesRotation,
@@ -775,7 +776,7 @@ pub struct AuraApp {
     pub(crate) external_media_playing: bool,
     pub(crate) gnome_sync_in_flight: bool,
     pub(crate) gnome_apply_tokens: std::collections::HashMap<String, u64>,
-    pub(crate) kde_apply_token: u64,
+    pub(crate) kde_apply_tokens: std::collections::HashMap<String, u64>,
     pub(crate) kde_plugin_installing: bool,
     notice: Option<Notice>,
     notice_token: u64,
@@ -2407,6 +2408,71 @@ impl AuraApp {
         self.update_category_counts();
     }
 
+    fn next_kde_token(&mut self, output: &str) -> u64 {
+        // An apply for every screen supersedes all pending per-screen applies,
+        // and any per-screen apply supersedes a pending "all screens" one, so a
+        // late result can never overwrite a newer choice.
+        if output == "*" {
+            for token in self.kde_apply_tokens.values_mut() {
+                *token = token.wrapping_add(1);
+            }
+        } else {
+            let all = self.kde_apply_tokens.entry("*".to_string()).or_default();
+            *all = all.wrapping_add(1);
+        }
+        let token = self.kde_apply_tokens.entry(output.to_string()).or_default();
+        *token = token.wrapping_add(1);
+        *token
+    }
+
+    /// Names of the real monitors (never the "*" placeholder).
+    pub(crate) fn real_output_names(&self) -> Vec<String> {
+        self.outputs
+            .iter()
+            .filter(|o| o.name != "*")
+            .map(|o| o.name.clone())
+            .collect()
+    }
+
+    /// One rotation step. With "different image on each screen" on and 2+
+    /// monitors, every monitor gets its own image; otherwise the selected
+    /// screen (or all screens together) gets a single image.
+    pub(crate) fn rotate_once(&mut self) -> Task<cosmic::Action<Message>> {
+        let pool = self.rotation_pool();
+        if pool.is_empty() {
+            return Task::none();
+        }
+        let outputs = self.real_output_names();
+        let per_monitor = self.config.rotation_per_monitor && outputs.len() > 1;
+        let targets = if per_monitor { outputs } else { vec![self.selected_output.clone()] };
+        let entropy = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos() as u64;
+        let picks = crate::rotation::pick_indices(
+            pool.len(),
+            targets.len(),
+            self.config.seq_index,
+            self.config.order == "random",
+            entropy,
+        );
+        if let Some(last) = picks.last() {
+            self.config.seq_index = *last;
+            let _ = self.config.save();
+        }
+        let tasks: Vec<_> = targets
+            .into_iter()
+            .zip(picks)
+            .map(|(output, idx)| {
+                Task::done(cosmic::Action::App(Message::ApplyWallpaper {
+                    video_path: pool[idx].clone(),
+                    output,
+                }))
+            })
+            .collect();
+        Task::batch(tasks)
+    }
+
     pub(crate) fn rotation_pool(&self) -> Vec<PathBuf> {
         crate::scanner::rotation_pool_paths(
             &self.videos,
@@ -2834,7 +2900,7 @@ impl cosmic::Application for AuraApp {
             external_media_playing: false,
             gnome_sync_in_flight: false,
             gnome_apply_tokens: std::collections::HashMap::new(),
-            kde_apply_token: 0,
+            kde_apply_tokens: std::collections::HashMap::new(),
             kde_plugin_installing: false,
             notice: None,
             notice_token: 0,
@@ -3967,6 +4033,12 @@ impl cosmic::Application for AuraApp {
                         return self.sync_effects();
                     }
                 }
+            }
+
+            Message::SetRotationPerMonitor(on) => {
+                self.config.rotation_per_monitor = on;
+                let _ = self.config.save();
+                return self.set_status(self.language.status_rotation_per_monitor(on));
             }
 
             Message::ToggleRotation(active) => {
@@ -5332,34 +5404,7 @@ impl cosmic::Application for AuraApp {
             }
 
             Message::NextWallpaper => {
-                let pool = self.rotation_pool();
-                if !pool.is_empty() {
-                    let next_idx = if self.config.order == "random" {
-                        let now = std::time::SystemTime::now()
-                            .duration_since(std::time::UNIX_EPOCH)
-                            .unwrap_or_default()
-                            .as_millis() as usize;
-                        if pool.len() > 1 {
-                            let mut candidate = now % pool.len();
-                            if candidate == self.config.seq_index % pool.len() {
-                                candidate = (candidate + 1) % pool.len();
-                            }
-                            candidate
-                        } else {
-                            0
-                        }
-                    } else {
-                        (self.config.seq_index + 1) % pool.len()
-                    };
-                    let video_path = pool[next_idx].clone();
-                    self.config.seq_index = next_idx;
-                    let _ = self.config.save();
-                    let output = self.selected_output.clone();
-                    return Task::done(cosmic::Action::App(Message::ApplyWallpaper {
-                        video_path,
-                        output,
-                    }));
-                }
+                return self.rotate_once();
             }
 
             Message::PrevWallpaper => {
@@ -5644,8 +5689,7 @@ impl cosmic::Application for AuraApp {
                     || (backend == Backend::Static && desktop == DesktopEnvironment::Gnome);
 
                 if backend == Backend::Kde || (backend == Backend::Static && kde_desktop) {
-                    self.kde_apply_token = self.kde_apply_token.wrapping_add(1);
-                    let token = self.kde_apply_token;
+                    let token = self.next_kde_token(&output);
                     let task_path = video_path.clone();
                     let message_path = video_path.clone();
                     let task_output = output.clone();
@@ -5863,7 +5907,7 @@ impl cosmic::Application for AuraApp {
                 fresh_install,
                 result,
             } => {
-                if token != self.kde_apply_token {
+                if self.kde_apply_tokens.get(&output) != Some(&token) {
                     return Task::none();
                 }
                 self.kde_plugin_installing = false;
@@ -5907,7 +5951,7 @@ impl cosmic::Application for AuraApp {
             }
 
             Message::KdeRetryApply { video_path, output, token } => {
-                if token == self.kde_apply_token
+                if self.kde_apply_tokens.get(&output) == Some(&token)
                     && self.config.wallpapers.get(&output).is_some_and(|path| Path::new(path) == video_path)
                 {
                     return Task::done(cosmic::Action::App(Message::ApplyWallpaper {
@@ -6455,7 +6499,9 @@ impl cosmic::Application for AuraApp {
                     let token = self.gnome_apply_tokens.entry(name.clone()).or_default();
                     *token = token.wrapping_add(1);
                 }
-                self.kde_apply_token = self.kde_apply_token.wrapping_add(1);
+                for token in self.kde_apply_tokens.values_mut() {
+                    *token = token.wrapping_add(1);
+                }
                 let previous_path = self.config.current.clone();
                 let stop_all = output.is_none() || output.as_deref() == Some("*");
                 if stop_all {
@@ -7282,33 +7328,8 @@ impl cosmic::Application for AuraApp {
             Message::BatteryStateChanged(None) => {}
 
             Message::RotationTick => {
-                let pool = self.rotation_pool();
-                if !pool.is_empty() && self.config.rotation {
-                    let next_idx = if self.config.order == "random" {
-                        let now = std::time::SystemTime::now()
-                            .duration_since(std::time::UNIX_EPOCH)
-                            .unwrap_or_default()
-                            .as_millis() as usize;
-                        if pool.len() > 1 {
-                            let mut candidate = now % pool.len();
-                            if candidate == self.config.seq_index % pool.len() {
-                                candidate = (candidate + 1) % pool.len();
-                            }
-                            candidate
-                        } else {
-                            0
-                        }
-                    } else {
-                        (self.config.seq_index + 1) % pool.len()
-                    };
-                    let video_path = pool[next_idx].clone();
-                    self.config.seq_index = next_idx;
-                    let _ = self.config.save();
-                    let output = self.selected_output.clone();
-                    return Task::done(cosmic::Action::App(Message::ApplyWallpaper {
-                        video_path,
-                        output,
-                    }));
+                if self.config.rotation {
+                    return self.rotate_once();
                 }
             }
 

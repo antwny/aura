@@ -228,6 +228,9 @@ pub struct Config {
     pub library_sort: String,
     #[serde(default)]
     pub rotation_only_favorites: bool,
+    /// When true (and 2+ monitors), rotation and "Next" give every monitor its own image.
+    #[serde(default)]
+    pub rotation_per_monitor: bool,
     #[serde(default)]
     pub rotation_media_filter: RotationMediaFilter,
     #[serde(default)]
@@ -549,6 +552,7 @@ impl Default for Config {
             favorites: Vec::new(),
             library_sort: default_library_sort(),
             rotation_only_favorites: false,
+            rotation_per_monitor: false,
             rotation_media_filter: RotationMediaFilter::All,
             backend: BackendPreference::Auto,
             tray_click_action: default_tray_click_action(),
