@@ -358,6 +358,18 @@ fn wait_for_plasmashell() {
     READY.store(true, Ordering::Relaxed);
 }
 
+/// Plasma numbers its screens in its own (Qt) order, which is not the order the
+/// compositor lists outputs in, so a screen is matched by where it sits on the
+/// desktop instead of by position in a list.
+fn screen_position_for_output(output: &str) -> Option<(i32, i32)> {
+    if output == "*" || output.is_empty() {
+        return None;
+    }
+    kscreen_position(output)
+}
+
+/// Last resort when KScreen cannot be asked: the output's index in the detected
+/// list. Plasma's own order can differ, so this is only a best guess.
 fn screen_index_for_output(output: &str) -> Option<usize> {
     if output == "*" || output.is_empty() {
         return None;
@@ -367,10 +379,43 @@ fn screen_index_for_output(output: &str) -> Option<usize> {
         .position(|monitor| monitor.name == output)
 }
 
+/// Desktop position of an output as KScreen reports it (the same coordinates
+/// Plasma's `screenGeometry` uses).
+fn kscreen_position(output: &str) -> Option<(i32, i32)> {
+    let result = super::outputs::bounded_output(
+        std::process::Command::new("kscreen-doctor").arg("-j"),
+        Duration::from_secs(2),
+    )?;
+    if !result.status.success() {
+        return None;
+    }
+    position_from_kscreen_json(&result.stdout, output)
+}
+
+fn position_from_kscreen_json(json: &[u8], output: &str) -> Option<(i32, i32)> {
+    let value: serde_json::Value = serde_json::from_slice(json).ok()?;
+    value.get("outputs")?.as_array()?.iter().find_map(|entry| {
+        if entry.get("name")?.as_str()? != output {
+            return None;
+        }
+        // A disabled output keeps its old position; it is not a screen.
+        if entry.get("enabled").and_then(|v| v.as_bool()) == Some(false) {
+            return None;
+        }
+        let pos = entry.get("pos")?;
+        Some((pos.get("x")?.as_i64()? as i32, pos.get("y")?.as_i64()? as i32))
+    })
+}
+
 fn target_guard(output: &str) -> String {
-    match screen_index_for_output(output) {
-        Some(index) => format!("if (all[i].screen !== {}) continue;", index),
-        None => String::new(),
+    match screen_position_for_output(output) {
+        Some((x, y)) => format!(
+            "{{ if (all[i].screen < 0) continue; var g = screenGeometry(all[i].screen); if (g.left !== {x} || g.top !== {y}) continue; }}"
+        ),
+        None => match screen_index_for_output(output) {
+            Some(index) => format!("if (all[i].screen !== {}) continue;", index),
+            None => String::new(),
+        },
     }
 }
 
@@ -512,6 +557,15 @@ mod tests {
         assert_eq!(video_fill_mode("fill"), 2);
         assert_eq!(video_fill_mode("fit"), 1);
         assert_eq!(video_fill_mode("stretch"), 0);
+    }
+
+    #[test]
+    fn kscreen_json_gives_each_output_its_own_position() {
+        let json = br#"{"outputs":[{"name":"DP-3","enabled":true,"pos":{"x":0,"y":0}},{"name":"DP-1","pos":{"x":2560,"y":0}},{"name":"eDP-1","enabled":false,"pos":{"x":0,"y":0}}]}"#;
+        assert_eq!(position_from_kscreen_json(json, "eDP-1"), None);
+        assert_eq!(position_from_kscreen_json(json, "DP-1"), Some((2560, 0)));
+        assert_eq!(position_from_kscreen_json(json, "DP-3"), Some((0, 0)));
+        assert_eq!(position_from_kscreen_json(json, "HDMI-1"), None);
     }
 
     #[test]
