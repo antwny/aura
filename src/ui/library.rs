@@ -175,9 +175,9 @@ impl AuraApp {
 
             let all_sel = self.selected_output == "*";
             let all_chip = if all_sel {
-                widget::button::suggested(self.language.library_all_screens_same())
+                widget::button::suggested(self.language.monitors_all_displays())
             } else {
-                widget::button::standard(self.language.library_all_screens_same())
+                widget::button::standard(self.language.monitors_all_displays())
             }
             .leading_icon(widget::icon::from_name("video-display-symbolic"))
             .on_press(Message::SelectOutput("*".into()));

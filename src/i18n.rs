@@ -3464,14 +3464,6 @@ impl Language {
         }
     }
 
-    pub fn library_all_screens_same(&self) -> &'static str {
-        match self {
-            Language::Es => "Todas las pantallas (misma imagen)",
-            Language::En => "All screens (same image)",
-            Language::Fr => "Tous les écrans (même image)",
-        }
-    }
-
     pub fn settings_rotation_toggle(&self) -> &'static str {
         match self {
             Language::Es => "Activar rotación automática",

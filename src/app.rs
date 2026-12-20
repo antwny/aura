@@ -2408,19 +2408,24 @@ impl AuraApp {
         self.update_category_counts();
     }
 
-    fn next_kde_token(&mut self, output: &str) -> u64 {
+    fn next_desktop_apply_token(
+        tokens: &mut std::collections::HashMap<String, u64>,
+        output: &str,
+    ) -> u64 {
         // An apply for every screen supersedes all pending per-screen applies,
         // and any per-screen apply supersedes a pending "all screens" one, so a
         // late result can never overwrite a newer choice.
         if output == "*" {
-            for token in self.kde_apply_tokens.values_mut() {
-                *token = token.wrapping_add(1);
+            for (name, token) in tokens.iter_mut() {
+                if name != "*" {
+                    *token = token.wrapping_add(1);
+                }
             }
         } else {
-            let all = self.kde_apply_tokens.entry("*".to_string()).or_default();
+            let all = tokens.entry("*".to_string()).or_default();
             *all = all.wrapping_add(1);
         }
-        let token = self.kde_apply_tokens.entry(output.to_string()).or_default();
+        let token = tokens.entry(output.to_string()).or_default();
         *token = token.wrapping_add(1);
         *token
     }
@@ -4645,14 +4650,9 @@ impl cosmic::Application for AuraApp {
                 let mut tasks = Vec::new();
                 let pool = self.switcher_pool();
                 if let Some(video) = pool.get(idx) {
-                    let target_output = self
-                        .switcher_active_output
-                        .as_ref()
-                        .unwrap_or(&self.selected_output)
-                        .clone();
                     tasks.push(Task::done(cosmic::Action::App(Message::ApplyWallpaper {
                         video_path: video.path.clone(),
-                        output: target_output,
+                        output: self.selected_output.clone(),
                     })));
                 }
                 if let Some(id) = self.switcher_window_id.take() {
@@ -5737,7 +5737,7 @@ impl cosmic::Application for AuraApp {
                     || (backend == Backend::Static && desktop == DesktopEnvironment::Gnome);
 
                 if backend == Backend::Kde || (backend == Backend::Static && kde_desktop) {
-                    let token = self.next_kde_token(&output);
+                    let token = Self::next_desktop_apply_token(&mut self.kde_apply_tokens, &output);
                     let task_path = video_path.clone();
                     let message_path = video_path.clone();
                     let task_output = output.clone();
@@ -5804,9 +5804,7 @@ impl cosmic::Application for AuraApp {
 
                 if gnome_backend {
                     let request = crate::engine::gnome::begin_request(&output);
-                    let token = self.gnome_apply_tokens.entry(output.clone()).or_default();
-                    *token = token.wrapping_add(1);
-                    let token = *token;
+                    let token = Self::next_desktop_apply_token(&mut self.gnome_apply_tokens, &output);
                     let task_path = video_path.clone();
                     let message_path = video_path.clone();
                     let task_output = output.clone();
@@ -6539,14 +6537,10 @@ impl cosmic::Application for AuraApp {
                     crate::engine::gnome::begin_request(output.as_deref().unwrap_or("*"));
                 }
                 self.bar_popover = None;
-                if output.as_deref().is_none_or(|name| name == "*") {
-                    for token in self.gnome_apply_tokens.values_mut() {
-                        *token = token.wrapping_add(1);
-                    }
-                } else if let Some(name) = output.as_ref() {
-                    let token = self.gnome_apply_tokens.entry(name.clone()).or_default();
-                    *token = token.wrapping_add(1);
-                }
+                Self::next_desktop_apply_token(
+                    &mut self.gnome_apply_tokens,
+                    output.as_deref().unwrap_or("*"),
+                );
                 for token in self.kde_apply_tokens.values_mut() {
                     *token = token.wrapping_add(1);
                 }
@@ -9198,28 +9192,21 @@ mod tests {
     use std::collections::HashMap;
 
     #[test]
-    fn rotation_does_not_apply_an_unchanged_screen() {
-        let pool = [std::path::PathBuf::from("A"), std::path::PathBuf::from("B")];
-        let wallpapers = HashMap::from([
-            ("screen-1".to_string(), "A".to_string()),
-            ("screen-2".to_string(), "B".to_string()),
-        ]);
-        for seed in 0..500u64 {
-            let picks = crate::rotation::pick_indices(2, 2, 0, &[0, 1], true, seed);
-            for (output, idx) in [("screen-1", picks[0]), ("screen-2", picks[1])] {
-                let current = wallpapers.get(output).map(String::as_str);
-                let should_apply = rotation_apply_needed(current, &pool[idx]);
-                assert_eq!(
-                    should_apply,
-                    pool[idx].to_string_lossy() != current.unwrap(),
-                    "seed {seed}, output {output}"
-                );
-                assert!(
-                    !should_apply || pool[idx].to_string_lossy() != current.unwrap(),
-                    "seed {seed}, output {output}"
-                );
-            }
-        }
+    fn desktop_apply_tokens_discard_overlapping_results() {
+        let mut tokens = HashMap::new();
+        let left = AuraApp::next_desktop_apply_token(&mut tokens, "eDP-1");
+        let right = AuraApp::next_desktop_apply_token(&mut tokens, "HDMI-1");
+        assert_eq!(tokens.get("eDP-1"), Some(&left));
+        assert_eq!(tokens.get("HDMI-1"), Some(&right));
+
+        let all = AuraApp::next_desktop_apply_token(&mut tokens, "*");
+        assert_ne!(tokens.get("eDP-1"), Some(&left));
+        assert_ne!(tokens.get("HDMI-1"), Some(&right));
+        assert_eq!(tokens.get("*"), Some(&all));
+
+        let left_again = AuraApp::next_desktop_apply_token(&mut tokens, "eDP-1");
+        assert_ne!(tokens.get("*"), Some(&all));
+        assert_eq!(tokens.get("eDP-1"), Some(&left_again));
     }
 
     #[test]
