@@ -2449,9 +2449,12 @@ impl AuraApp {
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap_or_default()
             .as_nanos() as u64;
-        let mut avoid: Vec<usize> = targets
+        // Keep one entry per target, including unknown/current wallpapers not
+        // present in the rotation pool; the picker uses these for per-screen
+        // no-repeat decisions and distinct assignment.
+        let current_by_target: Vec<Option<usize>> = targets
             .iter()
-            .filter_map(|output| {
+            .map(|output| {
                 self.config
                     .wallpapers
                     .get(output)
@@ -2462,15 +2465,15 @@ impl AuraApp {
                     })
             })
             .collect();
-        avoid.push(self.config.seq_index % pool.len());
-        let picks = crate::rotation::pick_indices(
-            pool.len(),
-            targets.len(),
-            self.config.seq_index,
-            &avoid,
-            self.config.order == "random",
-            entropy,
-        );
+        let picks = if self.config.order == "random" {
+            crate::rotation::pick_random_target_indices(pool.len(), &current_by_target, entropy)
+        } else {
+            crate::rotation::pick_sequential_indices(
+                pool.len(),
+                self.config.seq_index,
+                &current_by_target,
+            )
+        };
         if let Some(last) = picks.last() {
             self.config.seq_index = *last;
             let _ = self.config.save();
