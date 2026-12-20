@@ -119,6 +119,7 @@ pub fn begin_request(output: &str) -> ApplyTicket {
     let mut state = requests().lock().unwrap_or_else(|e| e.into_inner());
     state.serial += 1;
     if output == "*" { state.epoch += 1; state.outputs.clear(); }
+    else { state.outputs.remove("*"); }
     let serial = state.serial;
     state.outputs.insert(output.into(), serial);
     ApplyTicket { epoch: state.epoch, serial }
@@ -442,5 +443,22 @@ mod tests {
     #[test]
     fn file_uri_encodes_non_ascii_and_spaces() {
         assert_eq!(file_uri(Path::new("/a/b ñ.png")), "file:///a/b%20%C3%B1.png");
+    }
+
+    #[test]
+    fn requests_cancel_overlapping_outputs() {
+        let left = begin_request("eDP-1");
+        let right = begin_request("HDMI-1");
+        assert!(current_request("eDP-1", left));
+        assert!(current_request("HDMI-1", right));
+
+        let all = begin_request("*");
+        assert!(!current_request("eDP-1", left));
+        assert!(!current_request("HDMI-1", right));
+        assert!(current_request("*", all));
+
+        let left_again = begin_request("eDP-1");
+        assert!(!current_request("*", all));
+        assert!(current_request("eDP-1", left_again));
     }
 }

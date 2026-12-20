@@ -15,6 +15,7 @@ mod theme;
 mod tray;
 mod online;
 mod restart;
+mod rotation;
 mod system;
 mod uninstall;
 mod toplevels;

@@ -86,6 +86,9 @@ pub fn plugin_current() -> bool {
 }
 
 fn install_plugin_sync() -> Result<(), String> {
+    // Several screens may apply at once; only one may run kpackagetool.
+    static INSTALL: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _guard = INSTALL.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     if plugin_current() {
         return Ok(());
     }
