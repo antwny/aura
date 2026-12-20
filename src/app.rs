@@ -2449,10 +2449,25 @@ impl AuraApp {
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap_or_default()
             .as_nanos() as u64;
+        let mut avoid: Vec<usize> = targets
+            .iter()
+            .filter_map(|output| {
+                self.config
+                    .wallpapers
+                    .get(output)
+                    .or_else(|| self.config.wallpapers.get("*"))
+                    .and_then(|current| {
+                        pool.iter()
+                            .position(|path| path.as_path() == std::path::Path::new(current))
+                    })
+            })
+            .collect();
+        avoid.push(self.config.seq_index % pool.len());
         let picks = crate::rotation::pick_indices(
             pool.len(),
             targets.len(),
             self.config.seq_index,
+            &avoid,
             self.config.order == "random",
             entropy,
         );
@@ -2463,11 +2478,20 @@ impl AuraApp {
         let tasks: Vec<_> = targets
             .into_iter()
             .zip(picks)
-            .map(|(output, idx)| {
-                Task::done(cosmic::Action::App(Message::ApplyWallpaper {
-                    video_path: pool[idx].clone(),
-                    output,
-                }))
+            .filter_map(|(output, idx)| {
+                let video_path = &pool[idx];
+                let current = self
+                    .config
+                    .wallpapers
+                    .get(&output)
+                    .or_else(|| self.config.wallpapers.get("*"))
+                    .map(String::as_str);
+                rotation_apply_needed(current, video_path).then(|| {
+                    Task::done(cosmic::Action::App(Message::ApplyWallpaper {
+                        video_path: video_path.clone(),
+                        output,
+                    }))
+                })
             })
             .collect();
         Task::batch(tasks)
@@ -9139,11 +9163,40 @@ impl AuraApp {
     }
 }
 
+fn rotation_apply_needed(current_wallpaper: Option<&str>, next_wallpaper: &std::path::Path) -> bool {
+    current_wallpaper.map_or(true, |current| std::path::Path::new(current) != next_wallpaper)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::engine::MonitorOutput;
     use std::collections::HashMap;
+
+    #[test]
+    fn rotation_does_not_apply_an_unchanged_screen() {
+        let pool = [std::path::PathBuf::from("A"), std::path::PathBuf::from("B")];
+        let wallpapers = HashMap::from([
+            ("screen-1".to_string(), "A".to_string()),
+            ("screen-2".to_string(), "B".to_string()),
+        ]);
+        for seed in 0..500u64 {
+            let picks = crate::rotation::pick_indices(2, 2, 0, &[0, 1], true, seed);
+            for (output, idx) in [("screen-1", picks[0]), ("screen-2", picks[1])] {
+                let current = wallpapers.get(output).map(String::as_str);
+                let should_apply = rotation_apply_needed(current, &pool[idx]);
+                assert_eq!(
+                    should_apply,
+                    pool[idx].to_string_lossy() != current.unwrap(),
+                    "seed {seed}, output {output}"
+                );
+                assert!(
+                    !should_apply || pool[idx].to_string_lossy() != current.unwrap(),
+                    "seed {seed}, output {output}"
+                );
+            }
+        }
+    }
 
     #[test]
     fn parallax_pause_is_per_output_and_independent_of_video_pause() {
