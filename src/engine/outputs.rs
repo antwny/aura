@@ -293,7 +293,7 @@ fn detect_gnome_outputs() -> Option<Vec<MonitorOutput>> {
 }
 
 /// Never let a display probe hold the UI thread through a stalled compositor.
-fn bounded_output(command: &mut Command, timeout: Duration) -> Option<std::process::Output> {
+pub(crate) fn bounded_output(command: &mut Command, timeout: Duration) -> Option<std::process::Output> {
     let mut child = command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().ok()?;
     let deadline = Instant::now() + timeout;
     loop {
