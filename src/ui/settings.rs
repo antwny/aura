@@ -182,6 +182,7 @@ impl AuraApp {
         match category {
             SettingsCategory::General => self.language.settings_section_general(),
             SettingsCategory::Engine => self.language.settings_section_engine(),
+            SettingsCategory::Energy => self.language.settings_tab_energy(),
             SettingsCategory::Hud => self.language.settings_switcher_title(),
             SettingsCategory::Rotation => self.language.settings_rotation_title(),
             SettingsCategory::Appearance => self.language.settings_section_appearance(),
@@ -192,6 +193,7 @@ impl AuraApp {
         match category {
             SettingsCategory::General => "preferences-system-symbolic",
             SettingsCategory::Engine => "applications-graphics-symbolic",
+            SettingsCategory::Energy => "battery-symbolic",
             SettingsCategory::Hud => "view-grid-symbolic",
             SettingsCategory::Rotation => "media-playlist-repeat-symbolic",
             SettingsCategory::Appearance => "weather-clear-symbolic",
@@ -231,11 +233,8 @@ impl AuraApp {
                 .push(self.view_general_section())
                 .push(self.view_folders_section())
                 .into(),
-            SettingsCategory::Engine => widget::column::with_capacity(2)
-                .spacing(18)
-                .push(self.view_engine_section())
-                .push(self.view_performance_section())
-                .into(),
+            SettingsCategory::Engine => self.view_engine_section(),
+            SettingsCategory::Energy => self.view_performance_section(),
             SettingsCategory::Hud => self.view_switcher_section().into(),
             SettingsCategory::Rotation => self.view_rotation_section().into(),
             SettingsCategory::Appearance => self.view_appearance_section().into(),

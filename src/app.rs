@@ -183,15 +183,17 @@ pub enum SettingsCategory {
     #[default]
     General,
     Engine,
+    Energy,
     Hud,
     Rotation,
     Appearance,
 }
 
 impl SettingsCategory {
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::General,
         Self::Engine,
+        Self::Energy,
         Self::Hud,
         Self::Rotation,
         Self::Appearance,

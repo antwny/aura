@@ -134,7 +134,7 @@ impl AuraApp {
             let selected = self.selected_output == monitor.name;
             let has_override = self.config.wallpapers.contains_key(&monitor.name);
             let marker = if has_override { " •" } else { "" };
-            let label = format!("{} · {}{}", monitor.name, monitor.resolution, marker);
+            let label = format!("{}{}", monitor.name, marker);
             list = list.push(
                 if selected {
                     widget::button::suggested(label)
@@ -154,13 +154,13 @@ impl AuraApp {
         list = list.push(widget::text::caption(lang.bar_this_monitor()));
         list = list.push(widget::text::caption(match lang {
             crate::i18n::Language::Es => {
-                "El destino se usa al aplicar un fondo desde Biblioteca o Explorar."
+                "El destino se usa al aplicar un fondo desde Biblioteca, Explorar o el HUD."
             }
             crate::i18n::Language::En => {
-                "The target is used when applying a wallpaper from Library or Explore."
+                "The target is used when applying a wallpaper from Library, Explore or the HUD."
             }
             crate::i18n::Language::Fr => {
-                "La cible est utilisée lors de l’application depuis Bibliothèque ou Explorer."
+                "La cible est utilisée lors de l’application depuis Bibliothèque, Explorer ou le HUD."
             }
         }));
 
@@ -250,7 +250,7 @@ impl AuraApp {
 
     pub(crate) fn view_now_playing_bar(&self) -> Element<'_, Message> {
         let has_wallpapers = !self.config.wallpapers.is_empty();
-        let compact = self.window_width < 720.0 || self.window_height < 600.0;
+        let compact = self.window_width < 820.0 || self.window_height < 600.0;
         let mini = self.window_height < 460.0;
 
         let active_path = if self.selected_output == "*" {
@@ -313,21 +313,16 @@ impl AuraApp {
         }
         .on_press(Message::ToggleMute(!self.config.mute));
 
-        let monitor_count = self.outputs.len().max(1);
         let target_label = if self.selected_output == "*" {
-            lang.bar_all_monitors().to_string()
+            lang.bar_all_short().to_string()
         } else {
             self.selected_output.clone()
         };
         let monitor_btn_compact =
             widget::button::icon(widget::icon::from_name("video-display-symbolic"))
-                .tooltip(format!(
-                    "{} · {}",
-                    lang.bar_monitors_count(monitor_count),
-                    target_label
-                ))
+                .tooltip(format!("{}: {}", lang.bar_target_label(), target_label))
                 .on_press(Message::ToggleBarPopover(BarPopover::Monitors));
-        let monitor_btn_full = widget::button::standard(lang.bar_monitors_count(monitor_count))
+        let monitor_btn_full = widget::button::standard(target_label.clone())
             .leading_icon(widget::icon::from_name("video-display-symbolic"))
             .tooltip(format!("{}: {}", lang.bar_target_label(), target_label))
             .on_press(Message::ToggleBarPopover(BarPopover::Monitors));

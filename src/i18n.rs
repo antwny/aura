@@ -391,19 +391,19 @@ impl Language {
         }
     }
 
-    pub fn bar_monitors_count(&self, count: usize) -> String {
-        match self {
-            Language::Es => format!("{} monitor{}", count, if count == 1 { "" } else { "es" }),
-            Language::En => format!("{} monitor{}", count, if count == 1 { "" } else { "s" }),
-            Language::Fr => format!("{} écran{}", count, if count == 1 { "" } else { "s" }),
-        }
-    }
-
     pub fn bar_all_monitors(&self) -> &'static str {
         match self {
             Language::Es => "Todos los monitores",
             Language::En => "All monitors",
             Language::Fr => "Tous les écrans",
+        }
+    }
+
+    pub fn bar_all_short(&self) -> &'static str {
+        match self {
+            Language::Es => "Todos",
+            Language::En => "All",
+            Language::Fr => "Tous",
         }
     }
 
@@ -545,6 +545,14 @@ impl Language {
             Language::Es => "Entorno y Motor",
             Language::En => "Environment & Engine",
             Language::Fr => "Environnement et moteur",
+        }
+    }
+
+    pub fn settings_tab_energy(&self) -> &'static str {
+        match self {
+            Language::Es => "Energía",
+            Language::En => "Energy",
+            Language::Fr => "Énergie",
         }
     }
 
