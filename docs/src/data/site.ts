@@ -5,7 +5,7 @@ export const asset = (path: string) =>
 
 export const product = {
   name: 'Aura',
-  version: '2.0',
+  version: '2.1',
   license: 'GNU GPL-3.0',
   description:
     'A free, open-source live wallpaper engine for Linux desktops running Wayland.',
@@ -15,9 +15,9 @@ export const links = {
   repository: 'https://github.com/antwny/aura',
   releases: 'https://github.com/antwny/aura/releases/latest',
   appImage:
-    'https://github.com/antwny/aura/releases/download/v2.0.0/Aura-v2.0.0-x86_64.AppImage',
+    'https://github.com/antwny/aura/releases/download/v2.1.0/Aura-v2.1.0-x86_64.AppImage',
   appImageChecksum:
-    'https://github.com/antwny/aura/releases/download/v2.0.0/Aura-v2.0.0-x86_64.AppImage.sha256',
+    'https://github.com/antwny/aura/releases/download/v2.1.0/Aura-v2.1.0-x86_64.AppImage.sha256',
   issues: 'https://github.com/antwny/aura/issues',
   installScript:
     'https://raw.githubusercontent.com/antwny/aura/main/install.sh',

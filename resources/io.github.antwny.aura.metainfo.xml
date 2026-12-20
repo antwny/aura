@@ -60,6 +60,11 @@
   <url type="bugtracker">https://github.com/antwny/aura/issues</url>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="2.1.0" date="2026-12-20">
+      <description>
+        <p>Adds optional distinct wallpaper rotation per monitor, fixes KDE monitor placement and restart persistence, makes the GNOME HUD honor the selected display, and adds a dedicated Energy settings tab.</p>
+      </description>
+    </release>
     <release version="2.0.0" date="2026-12-08">
       <description>
         <p>Adds the x86_64 AnyLinux AppImage alongside the one-command installer; improves GNOME 51 and KDE Plasma 6 wallpaper integration, monitor targeting, first-use feedback, updates, and library thumbnails.</p>

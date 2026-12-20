@@ -64,7 +64,7 @@ for arg in "$@"; do
             echo "Opciones:"
             echo "  --user          Instalar en ~/.local (por defecto si no es root)"
             echo "  --system        Instalar en /usr/local (requiere privilegios sudo)"
-            echo "  --version=X.Y.Z Instalar una versión específica (ej. --version=2.0.0)"
+            echo "  --version=X.Y.Z Instalar una versión específica (ej. --version=2.1.0)"
             echo "  --help          Mostrar esta ayuda"
             exit 0
             ;;

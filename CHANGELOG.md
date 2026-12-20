@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.0] - 2026-12-20
+
+### Added
+- Rotación opcional con una imagen distinta en cada monitor, tanto automática como desde «Siguiente».
+- Pestaña Energía para los controles de rendimiento, pausa automática y ahorro de batería.
+
+### Changed
+- La barra de reproducción muestra el destino seleccionado; «Todos» reemplaza el recuento de monitores.
+- La Biblioteca muestra «Todas las pantallas» sin el texto adicional.
+
+### Fixed
+- KDE conserva los fondos por monitor al reiniciar y los coloca en la pantalla correcta.
+- GNOME aplica desde el HUD al destino seleccionado y descarta resultados tardíos que podían restablecer un fondo anterior.
+- La rotación evita imágenes repetidas y cambios innecesarios cuando hay suficientes fondos para las pantallas conectadas.
+
 ## [2.0.0] - 2026-12-08
 
 ### Added
