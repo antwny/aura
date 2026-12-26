@@ -1,0 +1,23 @@
+---
+title: Playback and audio
+description: Control video wallpaper playback, volume, and automatic pause.
+---
+Aura supports image and video wallpapers. Video uses the active backend and its system dependencies. If a video will not start, first check [compatibility](/aura/en/docs/compatibility/) and run `aura status`.
+
+## Automatic pause
+
+Under **Settings → Energy**, Aura provides three independent rules. **Pause when windows cover wallpaper** stops video according to how much of a display is covered; **Smart pause** pauses for full-screen games or a locked session; **Pause on battery** responds to desktop power status. Static mode does not play video and therefore needs no auto-pause.
+
+Window-pause sensitivity has four levels: complete (about 95%), maximized (about 90%), partial (25%, default), and any visible window (over 1%). These are coverage thresholds used when the compositor does not report maximized state. COSMIC can provide actual window state. Niri and COSMIC reevaluate on workspace changes or window movement; other compositors depend on `mpvpaper` capabilities. If Settings says pause is unavailable for the selected backend, choose **Automatic** or pause manually.
+
+## Wallpaper audio
+
+Adjust volume or mute the wallpaper in Aura or the notification area. **Mute when another player is active** checks MPRIS state on the session bus and only responds to players that publish it. When the external player stops, Aura restores the wallpaper audio preference.
+
+## Acceleration
+
+In **Settings → Environment and Engine**, choose automatic decoding, VA-API for Intel/AMD, NVDEC for NVIDIA, or CPU software decoding. You can also prefer integrated, discrete, or automatic GPU selection. These options affect `mpvpaper`; native GNOME and Plasma backends use their own media paths. If a video fails, try another file and check backend dependencies before changing decoding.
+
+## Rotation
+
+Configure rotation under **Settings → Automatic Wallpaper Rotation**. It supports random or sequential order, favorites, media filters, and an interval in minutes. If no favorites are marked, enabling “favorites only” leaves the full library available; the media-type filter is strict, so a library without videos has no items for “animated only.” `aura next`, `aura prev`, and `aura toggle-pause` are useful desktop shortcuts.

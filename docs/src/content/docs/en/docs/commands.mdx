@@ -1,0 +1,32 @@
+---
+title: Command line
+description: Commands for controlling Aura from terminals and desktop shortcuts.
+---
+Run `aura` in a terminal or bind a command in your desktop shortcut settings. Aura does not register global shortcuts automatically.
+
+| Command | Action |
+| --- | --- |
+| `aura` | Open the app. |
+| `aura switcher` | Open the quick wallpaper switcher. |
+| `aura next` | Apply the next wallpaper in rotation. |
+| `aura prev` | Apply the previous wallpaper. |
+| `aura toggle-pause` | Pause or resume playback. |
+| `aura pause` | Alias for `toggle-pause`. |
+| `aura toggle-mute` | Toggle wallpaper mute. |
+| `aura apply /path/to/wallpaper.mp4` | Apply a supported local wallpaper. |
+| `aura stop` | Stop wallpaper playback. |
+| `aura quit` | Close the running app. |
+| `aura status` | Show Aura and engine status. |
+| `aura version` | Print the installed version. |
+| `aura check-update` | Check for an update. |
+| `aura update` | Download and install an available update. |
+| `aura theme-mode MODE` | Set `auto`, `dark`, `light`, or `manual`; `aura mode` is also accepted. |
+| `aura uninstall` | Uninstall Aura. |
+| `aura uninstall --purge` | Uninstall and remove settings and cache. |
+| `aura --help` | Show available commands and help. |
+
+`aura switcher`, `next`, `prev`, `stop`, `quit`, `toggle-pause`, `pause`, and `toggle-mute` can run as session actions without opening the main window. `aura hud` and `aura menu` alias `switcher`; `aura --daemon`, `--hidden`, and `-d` start the app hidden. `aura playback-pause` and `aura playback-resume` accept an optional output name.
+
+`aura apply` accepts the extensions listed in [Library](/aura/en/docs/library/), but playback still depends on available codecs. Quote paths containing spaces, for example `aura apply "$HOME/Videos/wallpaper.mp4"`.
+
+Updates depend on install method; AppImage needs integration and Flatpak updates through its manager. `aura uninstall` accepts `--user`, `--system`, `--purge`, `--yes`/`-y`, and `--help`. See [installation and updates](/aura/en/docs/installation/) before using `--purge`.

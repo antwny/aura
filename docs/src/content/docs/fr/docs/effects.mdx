@@ -1,0 +1,21 @@
+---
+title: Effets
+description: Configurer le parallaxe de profondeur et un spectre réactif à l’audio.
+---
+Les effets sont facultatifs et nécessitent des ressources supplémentaires. Ouvrez **Effets** pour choisir **Parallaxe de profondeur**, **Spectre** ou **Diagnostic**. La disponibilité dépend du bureau, du matériel et du moteur ; vérifiez les états affichés par l’application.
+
+## Profondeur et parallaxe
+
+L’effet génère une carte de profondeur depuis une image fixe et déplace doucement le fond selon le mouvement du pointeur. Il n’intercepte pas les clics du bureau. Aura télécharge depuis Hugging Face le modèle ONNX quantifié Depth Anything V2 Small (environ 27 Mo) et utilise `aura-depth` pour créer des cartes locales en cache. La génération se fait une fois par image et peut prendre du temps ; Aura conserve la carte.
+
+Le traitement nécessite un processeur avec AVX. Sans AVX, Aura ne peut ni télécharger le modèle ni générer les cartes. L’effet visuel n’est pas disponible sous GNOME 51. Aura indique les états en attente du modèle, génération, pause, erreur ou incompatibilité. **Mettre en pause lorsque le fond est couvert** évite de recalculer le parallaxe quand des fenêtres masquent le bureau dans les environnements capables de détecter cette couverture ; le spectre reste indépendant. Les commandes Effets permettent de supprimer le modèle et toutes les cartes.
+
+## Spectre audio
+
+Le visualiseur utilise CAVA et peut afficher des barres, une onde, des points ou un miroir, en haut ou en bas de l’écran. Réglez la hauteur (4 à 60 %), le nombre de barres (8 à 64, toujours pair), l’opacité, la largeur, la luminosité et les couleurs. Le mode couleur peut échantillonner le fond actif, utiliser deux couleurs manuelles ou la couleur du bureau. Sans audio, une animation discrète indique l’attente ; si le son joue sans afficher de barres, vérifiez CAVA et le diagnostic du moteur de rendu.
+
+Installez CAVA sur le système et activez **Effets → Spectre**. L’effet réactif nécessite que CAVA puisse lire la sortie audio de la session. Le diagnostic d’Aura distingue un moteur actif, désactivé ou en erreur.
+
+## Performances et pause
+
+Le parallaxe et le spectre sollicitent davantage le GPU ou le CPU. Activez la pause du parallaxe lorsque le fond est couvert et réduisez la hauteur, le nombre de barres ou l’intensité si le bureau ralentit. Les changements sont envoyés au composant du bureau ; Diagnostic indique si le rendu est actif ou en erreur.

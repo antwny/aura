@@ -1,0 +1,38 @@
+---
+title: Aura documentation
+description: Install, configure, and use Aura to manage wallpapers on Linux Wayland.
+template: splash
+hero:
+  title: Your desktop, your way.
+  tagline: A guide to installing Aura, organizing wallpapers, and configuring your Linux Wayland desktop.
+  actions:
+    - text: Get started
+      link: /aura/en/docs/getting-started/
+      icon: right-arrow
+    - text: View on GitHub
+      link: https://github.com/antwny/aura
+      icon: external
+      variant: minimal
+---
+import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+Aura is a free desktop application written in Rust for using images and videos as wallpapers. It detects supported environments and provides a library, rotation, audio controls, color integration, and optional effects.
+
+<CardGrid>
+  <LinkCard title="Installation" href="/aura/en/docs/installation/" description="Install Aura, verify downloads, and review dependencies." />
+  <LinkCard title="Compatibility" href="/aura/en/docs/compatibility/" description="Check desktops, backends, and integration limits." />
+  <LinkCard title="Library and Explore" href="/aura/en/docs/library/" description="Manage local files and browse wallpaper catalogs." />
+  <LinkCard title="Settings and effects" href="/aura/en/docs/settings/" description="Configure playback, displays, HUD, colors, and effects." />
+</CardGrid>
+
+## Quick requirements
+
+- Linux x86_64 and a Wayland session.
+- A supported desktop or compositor. Image and video support varies by backend.
+- The `mpvpaper` backend requires `mpvpaper`; FFmpeg is used for thumbnails. GNOME and Plasma use their own components and media libraries.
+
+Aura also provides a static wallpaper mode. Review [compatibility and requirements](/aura/en/docs/compatibility/) before installing optional dependencies.
+
+## Keeping this guide current
+
+The application version is defined in [`Cargo.toml`](https://github.com/antwny/aura/blob/main/Cargo.toml). Check the [changelog](https://github.com/antwny/aura/blob/main/CHANGELOG.md) and [releases](https://github.com/antwny/aura/releases) for published changes. Version-dependent instructions link to those records.

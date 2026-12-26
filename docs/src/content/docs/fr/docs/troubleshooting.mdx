@@ -1,0 +1,63 @@
+---
+title: Dépannage
+description: Diagnostiquer les problèmes de lecture, détection, écrans et composants d’Aura.
+---
+Commencez par exécuter :
+```sh
+aura status
+```
+Vérifiez la version et le moteur détecté. Les causes courantes sont une session non-Wayland, un exécutable ou paquet multimédia absent, un codec incompatible ou une limite d’intégration du bureau.
+
+## La vidéo ne se lit pas
+
+- Vérifiez que la session est Wayland et que le bureau figure dans [compatibilité](/aura/fr/docs/compatibility/).
+- Avec `mpvpaper`, vérifiez qu’il est installé et exécutable ; FFmpeg sert aussi aux vignettes.
+- Sous GNOME, vérifiez GJS, GTK 4, GStreamer et les codecs installés.
+- Sous Plasma, vérifiez Qt Multimedia et ses greffons FFmpeg.
+- Essayez un autre fichier pour écarter un codec absent ou un fichier endommagé.
+
+## Fond noir ou mauvais écran
+
+Vérifiez la sortie dans **Écrans**, appliquez de nouveau le fond et vérifiez si des écrans ont été connectés ou réorganisés. Essayez le moteur **Automatique**. Sur les compositeurs non répertoriés, `mpvpaper` peut ne pas s’intégrer à la couche du bureau.
+
+Après avoir renommé ou reconnecté un écran, le nom de sortie a pu changer. Réattribuez le fond dans **Écrans**. **Remplir** recadre, **Ajuster** peut laisser des bandes et **Étirer** peut déformer l’image.
+
+## GNOME ne met pas le fond à jour
+
+La première installation ou mise à jour du composant peut nécessiter de fermer puis rouvrir la session. Vérifiez GNOME Shell 51 et l’état du composant dans Aura.
+
+## Plasma n’affiche pas la vidéo
+
+Vérifiez Plasma 6, l’installation du composant Aura et la présence d’un moteur FFmpeg utilisable dans Qt Multimedia. Les images peuvent fonctionner même si les dépendances vidéo manquent.
+
+## Le parallaxe est indisponible
+
+Un processeur avec AVX est requis, le modèle doit être téléchargé et GNOME 51 ne prend pas en charge l’effet. La première génération de carte peut prendre plus de temps. Consultez **Effets → Diagnostic**.
+
+## Les vignettes n’apparaissent pas
+
+Installez FFmpeg puis rouvrez **Bibliothèque**. L’absence de vignettes ne détermine pas à elle seule si le moteur peut lire le fichier.
+
+## Un fond manque dans la bibliothèque
+
+Vérifiez l’extension (`jpg`, `jpeg`, `png`, `webp`, `mp4`, `webm`, `mkv`, `avi` ou `mov`), la présence du fichier dans un dossier ajouté et qu’il n’est pas masqué dans Aura. L’analyse des dossiers va jusqu’à deux niveaux.
+
+## Explore ne renvoie aucun résultat
+
+Les catalogues sont des services externes ; certains limitent les requêtes ou modifient leur site. Essayez une autre source, retirez les filtres trop stricts et rechargez. Si un seul catalogue échoue, le problème peut venir de ce service ; les filtres de média et de catégorie varient selon les sources.
+
+## La mise à jour échoue
+
+Vérifiez la connexion à GitHub puis exécutez `aura check-update`. La version publiée doit contenir le paquet et la somme de contrôle attendus. Intégrez d’abord AppImage ; mettez Flatpak à jour depuis le centre logiciel. En cas d’échec de vérification de somme, arrêtez-vous et examinez la version publiée avant de réessayer.
+
+## Les autres lecteurs ne coupent pas le son d’Aura
+
+Activez **Couper le son lorsqu’un autre lecteur est actif** dans **Réglages → Énergie**. Le lecteur doit annoncer la lecture via MPRIS sur le bus de session ; ce n’est pas le cas de tous les lecteurs.
+
+## Désinstaller Aura en gardant les fonds
+
+`aura uninstall` conserve réglages et cache. `aura uninstall --purge` les supprime également, mais n’efface pas les téléchargements personnels dans `~/Pictures/Wallpapers/Aura`. Les intégrations AppImage se retirent séparément.
+
+## Signaler un problème
+
+Indiquez la version d’Aura, la distribution, le bureau et la session, le moteur, le type de fichier et les étapes pour reproduire le problème. Joignez les informations utiles de `aura status` et ouvrez un [ticket](https://github.com/antwny/aura/issues).

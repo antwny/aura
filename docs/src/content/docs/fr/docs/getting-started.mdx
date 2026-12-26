@@ -1,0 +1,36 @@
+---
+title: Premiers pas
+description: Ouvrir Aura, ajouter un fond d’écran et découvrir les actions de base.
+---
+Ce guide vous accompagne du premier lancement à l’application d’un fond d’écran. Aura nécessite Linux avec une session Wayland ; consultez les [bureaux compatibles](/aura/fr/docs/compatibility/) pour connaître les fonctions propres à votre environnement.
+
+## 1. Installer et ouvrir Aura
+
+Utilisez l’[installateur en une commande](/aura/fr/docs/installation/), un artefact des [versions publiées](https://github.com/antwny/aura/releases/latest) ou compilez le projet. Lancez **Aura** depuis le menu des applications ou exécutez :
+```sh
+aura
+```
+
+## 2. Ajouter des fonds à la bibliothèque
+
+Ouvrez **Bibliothèque** et ajoutez des fichiers ou dossiers contenant des images et vidéos. Aura reconnaît les images JPEG, PNG et WebP ainsi que les formats vidéo indiqués dans [Bibliothèque](/aura/fr/docs/library/). La lecture dépend du moteur et des codecs installés. FFmpeg sert à créer les vignettes.
+
+## 3. Appliquer un fond
+
+Sélectionnez un élément de la bibliothèque et appliquez-le à un écran. **Écrans** permet d’attribuer un fond à chaque écran ou d’utiliser le même partout. Consultez les [modes de mise à l’échelle](/aura/fr/docs/displays/).
+
+## 4. Régler la lecture et l’apparence
+
+Dans **Réglages**, configurez la rotation, l’ordre, la pause automatique, le volume, le thème et le moteur. Commencez par la détection automatique ; changez de moteur si le bureau a été mal détecté ou si vous avez besoin du mode statique.
+
+## 5. Utiliser le sélecteur rapide
+
+Ouvrez le HUD depuis un terminal :
+```sh
+aura switcher
+```
+Le sélecteur propose les styles Classic, Cinematic et Honeycomb. Vous pouvez associer `aura switcher`, `aura next` ou `aura toggle-pause` aux raccourcis du bureau. Aura n’enregistre pas elle-même de raccourcis globaux.
+
+## En cas de problème
+
+Exécutez `aura status` et consultez le [dépannage](/aura/fr/docs/troubleshooting/). Indiquez la version, la distribution, le bureau et le moteur pour [signaler un problème](https://github.com/antwny/aura/issues).

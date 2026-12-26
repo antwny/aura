@@ -1,0 +1,23 @@
+---
+title: Lecture et audio
+description: Contrôler la lecture vidéo, le volume et la pause automatique des fonds.
+---
+Aura prend en charge les fonds image et vidéo. La vidéo utilise le moteur actif et ses dépendances système. Si une vidéo ne démarre pas, vérifiez d’abord la [compatibilité](/aura/fr/docs/compatibility/) et exécutez `aura status`.
+
+## Pause automatique
+
+Dans **Réglages → Énergie**, Aura propose trois règles indépendantes. **Pause lorsque des fenêtres couvrent le fond** arrête la vidéo selon la surface couverte ; **Pause intelligente** réagit aux jeux en plein écran ou au verrouillage de session ; **Pause sur batterie** suit l’état d’alimentation du bureau. Le mode statique ne lit pas de vidéo et n’a donc pas besoin de pause automatique.
+
+La sensibilité de pause par fenêtre propose quatre niveaux : complète (environ 95 %), maximisée (environ 90 %), partielle (25 %, valeur par défaut) et toute fenêtre visible (plus de 1 %). Ce sont des seuils de couverture utilisés lorsque le compositeur ne signale pas l’état maximisé. COSMIC peut transmettre l’état réel de la fenêtre. Niri et COSMIC réévaluent lors d’un changement d’espace de travail ou du déplacement d’une fenêtre ; les autres compositeurs dépendent des capacités de `mpvpaper`. Si Réglages indique que la pause est indisponible pour le moteur choisi, sélectionnez **Automatique** ou mettez en pause manuellement.
+
+## Audio du fond
+
+Réglez le volume ou coupez le son du fond dans Aura ou la zone de notification. **Couper le son lorsqu’un autre lecteur est actif** consulte l’état MPRIS sur le bus de session et ne réagit qu’aux lecteurs qui le publient. À l’arrêt du lecteur externe, Aura restaure la préférence audio du fond.
+
+## Accélération
+
+Dans **Réglages → Environnement et moteur**, choisissez le décodage automatique, VA-API pour Intel/AMD, NVDEC pour NVIDIA ou le décodage logiciel CPU ; vous pouvez aussi préférer le GPU intégré, dédié ou automatique. Ces options concernent `mpvpaper` ; GNOME et Plasma utilisent leurs propres chemins multimédias. Si une vidéo échoue, essayez un autre fichier et vérifiez les dépendances du moteur avant de modifier le décodage.
+
+## Rotation
+
+La rotation se configure dans **Réglages → Rotation automatique des fonds d’écran**. Elle propose un ordre aléatoire ou séquentiel, les favoris, un filtre de média et un intervalle en minutes. Si aucun favori n’est défini, l’option « favoris uniquement » laisse toute la bibliothèque disponible ; le filtre de type est strict, donc une bibliothèque sans vidéo ne propose rien en mode « animés uniquement ». `aura next`, `aura prev` et `aura toggle-pause` sont utiles comme raccourcis de bureau.

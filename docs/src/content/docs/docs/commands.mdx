@@ -1,0 +1,33 @@
+---
+title: Línea de comandos
+description: Comandos disponibles para controlar Aura desde terminales y atajos.
+---
+
+Puedes ejecutar `aura` desde una terminal o enlazar un comando en los ajustes de atajos de tu escritorio. Aura no registra atajos globales automáticamente.
+
+| Comando | Acción |
+| --- | --- |
+| `aura` | Abre la aplicación. |
+| `aura switcher` | Abre el selector rápido de fondos. |
+| `aura next` | Aplica el siguiente fondo de la rotación. |
+| `aura prev` | Aplica el fondo anterior. |
+| `aura toggle-pause` | Pausa o reanuda la reproducción. |
+| `aura pause` | Alias de `toggle-pause`. |
+| `aura toggle-mute` | Activa o quita el silencio del fondo. |
+| `aura apply /ruta/al/fondo.mp4` | Aplica un fondo local admitido. |
+| `aura stop` | Detiene la reproducción del fondo. |
+| `aura quit` | Cierra la aplicación en ejecución. |
+| `aura status` | Muestra el estado actual de Aura y del motor. |
+| `aura version` | Imprime la versión instalada. |
+| `aura check-update` | Busca una actualización. |
+| `aura update` | Descarga e instala una actualización disponible. |
+| `aura theme-mode MODO` | Cambia el modo de tema: `auto`, `dark`, `light` o `manual`. También acepta `aura mode`. |
+| `aura uninstall` | Desinstala Aura. |
+| `aura uninstall --purge` | Desinstala Aura y elimina sus ajustes y caché. |
+| `aura --help` | Muestra ayuda y comandos disponibles. |
+
+`aura switcher`, `aura next`, `aura prev`, `aura stop`, `aura quit`, `aura toggle-pause`, `aura pause` y `aura toggle-mute` se pueden usar como acciones de sesión sin abrir la ventana principal. También existen `aura hud` y `aura menu` como alias de `switcher`; `aura --daemon`, `aura --hidden` y `aura -d` inician la aplicación oculta. `aura playback-pause` y `aura playback-resume` aceptan el nombre de una salida como argumento opcional.
+
+`aura apply` admite las extensiones listadas en [Biblioteca](/aura/docs/library/), pero que el motor reproduzca el archivo depende de sus códecs. En rutas con espacios, conserva la ruta entre comillas, por ejemplo `aura apply "$HOME/Vídeos/fondo.mp4"`.
+
+Las actualizaciones dependen del método de instalación; AppImage necesita integración y Flatpak se actualiza desde su gestor. `aura uninstall` admite `--user`, `--system`, `--purge`, `--yes`/`-y` y `--help`. Consulta [instalación y actualización](/aura/docs/installation/) antes de usar `--purge`.

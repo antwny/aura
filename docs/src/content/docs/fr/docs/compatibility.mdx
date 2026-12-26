@@ -1,0 +1,37 @@
+---
+title: Compatibilité
+description: Bureaux, moteurs et dépendances d’image et de vidéo pour Aura.
+---
+Aura nécessite Linux x86_64 et Wayland. Le moteur est détecté automatiquement ; vous pouvez en choisir un autre dans **Réglages → Environnement et moteur** si la détection ne correspond pas à votre session.
+
+| Bureau ou compositeur | Images | Vidéo | Moteur habituel |
+| --- | --- | --- | --- |
+| COSMIC | Oui | Oui | mpvpaper |
+| Niri | Oui | Oui | mpvpaper |
+| Hyprland | Oui | Oui | mpvpaper |
+| Sway | Oui | Oui | mpvpaper |
+| GNOME Shell 51 (Wayland) | Oui | Oui | Composant GNOME d’Aura |
+| KDE Plasma 6 | Oui | Oui | Composant Plasma d’Aura |
+
+`mpvpaper` peut aussi fonctionner avec d’autres compositeurs compatibles avec Wayland Layer Shell, mais Aura ne garantit pas ces combinaisons. Le mode **Statique** applique des images avec l’intégration disponible ; il ne lit pas de vidéos.
+
+## GNOME 51
+
+Aura installe son composant Shell lors de l’application d’un fond. Après son installation ou sa mise à jour, il peut être nécessaire de fermer puis rouvrir la session. La vidéo nécessite GJS, GTK 4, GStreamer et des codecs compatibles du système.
+
+## KDE Plasma 6
+
+Aura utilise son composant de fond d’écran Plasma et D-Bus. La vidéo nécessite Qt Multimedia et un moteur FFmpeg compatible installé sur le système.
+
+## Moteur mpvpaper
+
+Installez `mpvpaper` et les bibliothèques de lecture nécessaires sur l’hôte. La pause lorsque des fenêtres couvrent un écran et certaines options de lecture dépendent du compositeur et de la version de `mpvpaper`. Niri et COSMIC gèrent une partie de la politique de pause avec l’intégration propre à Aura.
+
+## Limites connues
+
+- Le parallaxe de profondeur n’est pas disponible sous GNOME 51.
+- La pause, l’accélération vidéo et les commandes par écran dépendent du moteur.
+- AppImage est publiée pour x86_64 et nécessite Wayland ; elle n’inclut ni compositeur, ni pilote GPU, ni services de session.
+- Le tableau présente les combinaisons maintenues par le projet ; d’autres distributions peuvent nécessiter des paquets multimédias supplémentaires.
+
+Consultez la [version actuelle](https://github.com/antwny/aura/releases/latest) pour connaître les changements de prise en charge.

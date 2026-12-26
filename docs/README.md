@@ -1,7 +1,9 @@
 # Aura website
 
-The official site is a static Astro project. It deploys to
-`https://antwny.github.io/aura/` through the dedicated GitHub Actions workflow.
+The official site and Aura documentation are a static Astro project using
+Starlight. The site deploys to `https://antwny.github.io/aura/`; documentation
+lives at `https://antwny.github.io/aura/docs/`. Both deploy through the
+dedicated GitHub Actions workflow.
 In repository settings, set **Pages → Build and deployment → Source** to
 **GitHub Actions**.
 
@@ -12,6 +14,9 @@ cd docs
 npm install
 npm run dev
 ```
+
+Starlight pages live in `src/content/docs/`. Keep `base: '/aura/'` in
+`astro.config.mjs`; local links and assets depend on that GitHub Pages prefix.
 
 Check the production build locally with:
 

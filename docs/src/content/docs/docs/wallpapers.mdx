@@ -1,0 +1,24 @@
+---
+title: Reproducción y audio
+description: Controla reproducción de fondos de vídeo, volumen y pausa automática.
+---
+
+Aura admite fondos de imagen y vídeo. El vídeo usa el backend activo y sus dependencias del sistema. Para diagnosticar un vídeo que no inicia, comprueba primero la [compatibilidad](/aura/docs/compatibility/) y `aura status`.
+
+## Pausa automática
+
+En **Ajustes → Energía**, Aura ofrece tres reglas independientes. **Auto-pausa por ventanas** detiene el vídeo según cuánto se cubra una salida; **Pausa inteligente** pausa con juegos a pantalla completa o al bloquear la sesión; **Pausar con batería** responde al estado de energía disponible en el escritorio. El modo estático no reproduce vídeo y por eso no necesita auto-pausa.
+
+La sensibilidad de pausa por ventana ofrece cuatro niveles: completa (aprox. 95 %), maximizada (aprox. 90 %), parcial (25 %, valor inicial) y cualquier ventana visible (más de 1 %). Son umbrales de cobertura usados cuando el compositor no proporciona un estado de ventana maximizada. COSMIC puede enviar el estado real de ventana. Niri y COSMIC reevalúan al cambiar de espacio de trabajo o mover ventanas; otros compositores dependen de las capacidades de `mpvpaper`. Si Ajustes indica que la pausa no está disponible para el backend seleccionado, cambia a **Automático** o usa pausa manual.
+
+## Audio de los fondos
+
+Controla volumen o silencia el fondo desde Aura o el área de notificación. **Silenciar con otro reproductor** consulta el estado MPRIS en el bus de sesión y solo responde a reproductores que publican ese estado. Cuando el reproductor externo deja de reproducir, Aura restaura la preferencia de audio del fondo.
+
+## Aceleración
+
+En **Ajustes → Entorno y Motor** puedes escoger decodificación automática, VA-API para Intel/AMD, NVDEC para NVIDIA o software en CPU; también puedes preferir GPU integrada, discreta o automática. Estas opciones afectan el backend `mpvpaper`; los backends nativos de GNOME y Plasma usan sus propias rutas multimedia. Si un vídeo falla, prueba otro archivo y revisa las dependencias del backend antes de cambiar la decodificación.
+
+## Rotación
+
+La rotación se configura en **Ajustes → Rotación automática de fondos**. Puede usar orden aleatorio o secuencial, favoritos, filtro por medio e intervalo en minutos. Si no has marcado favoritos, activar “solo favoritos” mantiene la biblioteca completa como grupo disponible; el filtro de tipo de medio sí es estricto, así que una biblioteca sin vídeos no tendrá resultados con “solo animados”. `aura next`, `aura prev` y `aura toggle-pause` son útiles para atajos de escritorio.

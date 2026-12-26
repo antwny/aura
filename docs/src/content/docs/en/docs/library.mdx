@@ -1,0 +1,27 @@
+---
+title: Library
+description: Add, sort, filter, and rotate local Aura wallpapers.
+---
+The library collects images and videos Aura can apply as wallpapers. Add individual files or folders from **Library**. Hiding an item in Aura does not delete its original file. Aura scans up to two levels inside each added folder.
+
+## Manage items
+
+- Add folders dedicated to wallpapers; Aura scans configured paths and may discover common image directories.
+- Filter all items, animated wallpapers, still images, downloads, or favorites.
+- Mark favorites and sort by recently or least recently added.
+- Remove an item from the view without deleting the file from disk. Hidden items are recorded in Aura settings.
+- Choose a destination under **Set wallpaper on** to apply an item to one output or all displays.
+
+## Rotation
+
+Enable rotation in **Settings → Automatic Wallpaper Rotation** and choose an interval and random or sequential order. You can limit rotation to favorites and filter animated or still media. With multiple displays, enable independent rotation per display.
+
+`aura next` and `aura prev` move through the current rotation group. See the [CLI reference](/aura/en/docs/commands/).
+
+## Formats and thumbnails
+
+Aura recognizes `.jpg`, `.jpeg`, `.png`, and `.webp` images, and `.mp4`, `.webm`, `.mkv`, `.avi`, and `.mov` video. A supported extension does not guarantee the backend has the codec needed for playback. FFmpeg is required for video thumbnails. If thumbnails are missing, check FFmpeg and reopen the library.
+
+## Data paths
+
+The main file is `~/.config/aura/config.json` (or `$XDG_CONFIG_HOME/aura/config.json`). Explore downloads go to `~/Pictures/Wallpapers/Aura`; thumbnails and temporary data use `$XDG_CACHE_HOME/aura` or `~/.cache/aura`. The model and depth maps are stored in the cache. Aura may discover user folders listed in `user-dirs.dirs`. Avoid editing the JSON while the app is open.

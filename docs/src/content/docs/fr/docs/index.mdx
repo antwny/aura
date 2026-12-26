@@ -1,0 +1,38 @@
+---
+title: Documentation d’Aura
+description: Installer, configurer et utiliser Aura pour gérer les fonds d’écran sous Linux Wayland.
+template: splash
+hero:
+  title: Votre bureau, à votre façon.
+  tagline: Guide d’installation d’Aura, d’organisation des fonds et de configuration de votre bureau Linux Wayland.
+  actions:
+    - text: Premiers pas
+      link: /aura/fr/docs/getting-started/
+      icon: right-arrow
+    - text: Voir sur GitHub
+      link: https://github.com/antwny/aura
+      icon: external
+      variant: minimal
+---
+import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+Aura est une application de bureau libre écrite en Rust, qui permet d’utiliser des images et des vidéos comme fonds d’écran. Elle détecte les environnements compatibles et propose une bibliothèque, la rotation, des commandes audio, l’intégration des couleurs et des effets facultatifs.
+
+<CardGrid>
+  <LinkCard title="Installation" href="/aura/fr/docs/installation/" description="Installer Aura, vérifier les téléchargements et consulter les dépendances." />
+  <LinkCard title="Compatibilité" href="/aura/fr/docs/compatibility/" description="Consulter les bureaux, moteurs et limites d’intégration." />
+  <LinkCard title="Bibliothèque et Explore" href="/aura/fr/docs/library/" description="Gérer les fichiers locaux et parcourir les catalogues." />
+  <LinkCard title="Réglages et effets" href="/aura/fr/docs/settings/" description="Configurer la lecture, les écrans, le HUD, les couleurs et les effets." />
+</CardGrid>
+
+## Prérequis rapides
+
+- Linux x86_64 et une session Wayland.
+- Un bureau ou compositeur compatible. La prise en charge des images et vidéos varie selon le moteur.
+- Le moteur `mpvpaper` nécessite `mpvpaper` ; FFmpeg sert à créer les vignettes. GNOME et Plasma utilisent leurs composants et bibliothèques multimédias.
+
+Aura propose aussi un mode de fond statique. Consultez [compatibilité et prérequis](/aura/fr/docs/compatibility/) avant d’installer des dépendances facultatives.
+
+## Garder ce guide à jour
+
+La version du programme est définie dans [`Cargo.toml`](https://github.com/antwny/aura/blob/main/Cargo.toml). Consultez le [journal des modifications](https://github.com/antwny/aura/blob/main/CHANGELOG.md) et les [versions publiées](https://github.com/antwny/aura/releases). Les instructions dépendantes d’une version renvoient vers ces ressources.

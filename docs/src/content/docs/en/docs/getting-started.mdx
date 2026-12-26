@@ -1,0 +1,36 @@
+---
+title: Getting started
+description: Open Aura, add a wallpaper, and learn the basic workflow.
+---
+This guide takes you from first launch to applying a wallpaper. Aura requires Linux in a Wayland session; check [supported desktops](/aura/en/docs/compatibility/) for environment-specific features.
+
+## 1. Install and open Aura
+
+Use the [one-line installer](/aura/en/docs/installation/), a [release artifact](https://github.com/antwny/aura/releases/latest), or build from source. Launch **Aura** from your app menu or run:
+```sh
+aura
+```
+
+## 2. Add wallpapers to your library
+
+Open **Library** and add files or folders containing images and videos. Aura recognizes JPEG, PNG, and WebP images and the video formats listed in [Library](/aura/en/docs/library/). Playback depends on the backend and installed codecs. FFmpeg is used to create thumbnails.
+
+## 3. Apply a wallpaper
+
+Select a library item and apply it to a display. **Displays** lets you assign a wallpaper per screen or use the same one everywhere. See [scaling modes](/aura/en/docs/displays/).
+
+## 4. Adjust playback and appearance
+
+In **Settings**, configure rotation, order, automatic pause, volume, theme, and backend. Start with automatic detection; change the backend if your desktop was detected incorrectly or you need static mode.
+
+## 5. Use the quick switcher
+
+Open the HUD from a terminal:
+```sh
+aura switcher
+```
+The switcher offers Classic, Cinematic, and Honeycomb styles. You can bind `aura switcher`, `aura next`, or `aura toggle-pause` in your desktop's shortcut settings. Aura does not register global shortcuts itself.
+
+## If something goes wrong
+
+Run `aura status` and see [troubleshooting](/aura/en/docs/troubleshooting/). Include the version, distribution, desktop, and backend when [reporting a bug](https://github.com/antwny/aura/issues).

@@ -1,0 +1,81 @@
+---
+title: Installation
+description: Install Aura on Linux x86_64 using the installer, AppImage, release archive, or source.
+---
+Aura is distributed for Linux x86_64 and requires a Wayland session. Download artifacts and checksums from [Releases](https://github.com/antwny/aura/releases/latest).
+
+## Recommended installer
+
+The installer fetches the latest release, verifies the archive checksum, and runs the included installer. The default location is `~/.local`:
+```sh
+curl -fsSL https://raw.githubusercontent.com/antwny/aura/main/install.sh | bash
+```
+For a system installation in `/usr/local`:
+```sh
+curl -fsSL https://raw.githubusercontent.com/antwny/aura/main/install.sh | bash -s -- --system
+```
+Options include `--user`, `--system`, `--version=X.Y.Z`, and `--help`. Review [`install.sh`](https://github.com/antwny/aura/blob/main/install.sh) first if desired. Specify a version without its leading `v`.
+
+## AppImage
+
+Download the AppImage and matching `.sha256` file, replacing `VERSION` with the downloaded version:
+```sh
+sha256sum -c Aura-vVERSION-x86_64.AppImage.sha256
+chmod +x Aura-vVERSION-x86_64.AppImage
+./Aura-vVERSION-x86_64.AppImage
+```
+AppImage requires Wayland, working graphics drivers, and system session libraries. GNOME and Plasma use host multimedia libraries. For autostart, an app menu entry, and in-app updates, download the matching `-integrate.sh` script:
+```sh
+chmod +x Aura-vVERSION-x86_64-integrate.sh
+./Aura-vVERSION-x86_64-integrate.sh integrate ./Aura-vVERSION-x86_64.AppImage ./Aura-vVERSION-x86_64.AppImage.sha256
+```
+This creates a separate `aura-appimage` launcher. Disable autostart and close Aura before removing integration. Run the installed `appimage-integration.sh` with `unintegrate`; see the [README AppImage section](https://github.com/antwny/aura#appimage-x86_64-optional).
+
+## Release archive
+
+Download `aura-vVERSION-x86_64-linux.tar.gz` and its checksum from [Releases](https://github.com/antwny/aura/releases/latest), then verify and install:
+```sh
+sha256sum -c aura-vVERSION-x86_64-linux.tar.gz.sha256
+tar -xzf aura-vVERSION-x86_64-linux.tar.gz
+cd aura-vVERSION-x86_64-linux
+./install.sh --user
+```
+Use `--system` for `/usr/local`; administrator privileges are required.
+
+## Multimedia dependencies for mpvpaper
+
+The `mpvpaper` backend requires the `mpvpaper` executable; FFmpeg is used for thumbnails. Common package names vary by distribution:
+
+| Distribution | Common packages |
+| --- | --- |
+| Arch Linux / CachyOS | `mpv ffmpeg` |
+| Pop!_OS / Ubuntu / Debian | `libmpv2 ffmpeg` |
+| Fedora | `mpv-libs ffmpeg-free` |
+| openSUSE | `mpv ffmpeg` |
+| Void Linux | `mpv ffmpeg` |
+
+GNOME uses GJS, GTK 4, GStreamer, and compatible codecs. Plasma uses Qt Multimedia and its FFmpeg backend. See [compatibility](/aura/en/docs/compatibility/) for details.
+
+## Build from source
+
+Install Rust and build dependencies listed in [`CONTRIBUTING.md`](https://github.com/antwny/aura/blob/main/CONTRIBUTING.md), then run:
+```sh
+git clone https://github.com/antwny/aura.git
+cd aura
+cargo build --release --locked
+just install
+```
+`just install` uses the project install workflow. Check the README and `justfile` for packaging or system-install options.
+
+## Update
+
+`aura check-update` checks for the latest release; `aura update` downloads and installs the matching x86_64 package for the active installation. Aura validates the checksum before applying the update. AppImage must first be integrated as described above. Update Flatpak through COSMIC Store, Flathub, or your software center.
+
+## Uninstall
+
+```sh
+aura uninstall
+```
+The installer detects the installation scope by default. Use `--user` or `--system` if more than one exists; add `--yes` for non-interactive scripts. `--purge` removes Aura settings and cache. It does not remove wallpapers in `~/Pictures/Wallpapers/Aura` or other personal files. Remove Flatpak or package-manager installs through their manager.
+
+Remove optional AppImage integration separately with the installed `appimage-integration.sh` and its `unintegrate` action; disable autostart and close Aura first.

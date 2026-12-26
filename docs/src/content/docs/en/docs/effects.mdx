@@ -1,0 +1,21 @@
+---
+title: Effects
+description: Configure depth parallax and an audio-reactive spectrum.
+---
+Effects are optional and require extra resources. Open **Effects** to switch between **Depth Parallax**, **Spectrum**, and **Diagnostics**. Availability depends on desktop, hardware, and backend; check the status shown in the app.
+
+## Depth and parallax
+
+The depth effect generates a map from a still image and gently shifts the wallpaper with pointer movement. It does not intercept desktop clicks. Aura downloads the quantized Depth Anything V2 Small ONNX model (about 27 MB) from Hugging Face and uses `aura-depth` to create cached local maps. Generation happens once per image and may take time; Aura keeps the map for reuse.
+
+Processing requires a CPU with AVX. Without AVX, Aura cannot download the model or generate maps. The visual effect is unavailable on GNOME 51. Aura reports pending-model, generating, paused, error, or incompatible states. **Pause when wallpaper is covered** avoids redrawing parallax when windows hide the desktop in environments that can detect coverage; spectrum remains independent. Use the Effects controls to remove the model and all maps.
+
+## Audio spectrum
+
+The visualizer uses CAVA and can draw bars, wave, dots, or mirror, at the top or bottom of the screen. Adjust height (4–60%), bar count (8–64, always even), opacity, width, brightness, and colors. Color mode can sample the active wallpaper, use two manual colors, or use the desktop color. Without audio it shows a subtle waiting animation; if audio is playing but bars are absent, check CAVA and renderer diagnostics.
+
+Install CAVA on the system and enable the effect under **Effects → Spectrum**. Reactive audio requires CAVA to read the session audio output. Aura diagnostics distinguish an active, disabled, or failed renderer.
+
+## Performance and pausing
+
+Parallax and spectrum add GPU or CPU work. Use parallax coverage pause and reduce height, bars, or intensity if the desktop becomes sluggish. Changes are sent to the desktop component; Diagnostics shows whether the renderer is active or failed.

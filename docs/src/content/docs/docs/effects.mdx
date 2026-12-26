@@ -1,0 +1,22 @@
+---
+title: Efectos
+description: Configura parallax de profundidad y espectro reactivo al audio.
+---
+
+Los efectos son opcionales y requieren recursos adicionales. Abre **Efectos** para cambiar entre **Paralaje de profundidad**, **Espectro** y **Diagnóstico**. La disponibilidad depende del escritorio, el hardware y el backend; comprueba los estados que muestra la aplicación.
+
+## Profundidad y parallax
+
+El efecto de profundidad genera un mapa a partir de una imagen estática y desplaza suavemente el fondo según el movimiento del puntero. No intercepta los clics del escritorio. Aura descarga el modelo ONNX cuantizado Depth Anything V2 Small (unos 27 MB) desde Hugging Face y usa `aura-depth` para crear mapas locales en caché. La primera generación se hace por imagen y puede tardar; Aura conserva el mapa para reutilizarlo.
+
+El procesamiento requiere CPU con AVX. Sin AVX, Aura no puede descargar el modelo ni generar mapas. El efecto visual no está disponible en GNOME 51. Aura presenta estados para modelo pendiente, generación, pausa, error o incompatibilidad. La opción **Pausar cuando el fondo está cubierto** evita repintar el parallax cuando ventanas ocultan el escritorio en los entornos que pueden detectar esa cobertura; el espectro se mantiene independiente. Puedes quitar el modelo y todos los mapas desde los controles de Efectos.
+
+## Espectro de audio
+
+El visualizador usa CAVA y puede dibujar barras, onda, puntos o espejo, arriba o abajo de la pantalla. Puedes ajustar altura (4–60 %), cantidad de barras (8–64, siempre par), opacidad, ancho, brillo y colores. El modo de color puede tomar tonos del fondo activo, usar dos colores manuales o el color del escritorio. Sin audio se muestra una animación tenue de espera; con audio pero sin barras, revisa CAVA y el diagnóstico del renderizador.
+
+Instala CAVA en el sistema y activa el efecto desde **Efectos → Espectro**. El audio reactivo necesita que CAVA pueda leer la salida de audio de la sesión. El diagnóstico de Aura distingue el renderizador activo, desactivado o con error.
+
+## Rendimiento y pausa
+
+El parallax y el espectro añaden trabajo de GPU o CPU. Usa la pausa de cobertura del parallax y reduce altura, barras o intensidad si el escritorio pierde fluidez. Los cambios se envían al componente del escritorio y la página de Diagnóstico permite revisar si el renderizador quedó activo o falló.

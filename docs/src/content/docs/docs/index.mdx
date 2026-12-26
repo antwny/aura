@@ -1,0 +1,38 @@
+---
+title: Documentación de Aura
+description: Instala, configura y usa Aura para gestionar fondos de pantalla en Linux Wayland.
+template: splash
+hero:
+  title: Tu escritorio, a tu manera.
+  tagline: Guía para instalar Aura, organizar fondos y configurar tu escritorio Linux Wayland.
+  actions:
+    - text: Empieza aquí
+      link: /aura/docs/getting-started/
+      icon: right-arrow
+    - text: Ver en GitHub
+      link: https://github.com/antwny/aura
+      icon: external
+      variant: minimal
+---
+import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+Aura es una aplicación de escritorio libre, escrita en Rust, para usar imágenes y vídeos como fondo de pantalla. Detecta el entorno compatible e integra funciones de biblioteca, rotación, audio, color y efectos opcionales.
+
+<CardGrid>
+  <LinkCard title="Instalación" href="/aura/docs/installation/" description="Instala Aura, verifica descargas y revisa dependencias." />
+  <LinkCard title="Compatibilidad" href="/aura/docs/compatibility/" description="Consulta escritorios, backends y límites por integración." />
+  <LinkCard title="Biblioteca y Explore" href="/aura/docs/library/" description="Gestiona archivos locales y busca fondos en catálogos." />
+  <LinkCard title="Ajustes y efectos" href="/aura/docs/settings/" description="Configura reproducción, pantallas, HUD, colores y efectos." />
+</CardGrid>
+
+## Requisitos rápidos
+
+- Linux x86_64 y una sesión Wayland.
+- Un escritorio o compositor compatible. La integración de imágenes y vídeo varía según el backend.
+- Para el backend `mpvpaper`, instala `mpvpaper` y FFmpeg. GNOME y Plasma usan sus propios componentes y bibliotecas multimedia.
+
+La aplicación también ofrece un modo de fondo estático. Consulta [compatibilidad y requisitos](/aura/docs/compatibility/) antes de instalar dependencias opcionales.
+
+## Mantener esta guía al día
+
+La versión actual del programa se define en [`Cargo.toml`](https://github.com/antwny/aura/blob/main/Cargo.toml). Para los cambios publicados, consulta el [historial de versiones](https://github.com/antwny/aura/blob/main/CHANGELOG.md) y los [lanzamientos](https://github.com/antwny/aura/releases). Los pasos dependientes de una versión se enlazan a esos registros para que sea fácil comprobar si cambiaron.

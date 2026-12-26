@@ -1,0 +1,66 @@
+---
+title: Solución de problemas
+description: Diagnostica fallos de reproducción, detección, pantallas y componentes de Aura.
+---
+
+Empieza por ejecutar:
+
+```sh
+aura status
+```
+
+Comprueba la versión y el backend detectado. Las causas más comunes son una sesión no Wayland, un binario o paquete multimedia ausente, un códec incompatible o una limitación de integración del escritorio.
+
+## El vídeo no se reproduce
+
+- Confirma que tu sesión sea Wayland y que el escritorio figure en [compatibilidad](/aura/docs/compatibility/).
+- Con `mpvpaper`, comprueba que está instalado y puede ejecutarse; FFmpeg también se usa para miniaturas.
+- En GNOME, comprueba GJS, GTK 4, GStreamer y los códecs instalados.
+- En Plasma, comprueba Qt Multimedia y sus complementos FFmpeg.
+- Prueba otro archivo para descartar un códec ausente o un archivo dañado.
+
+## Fondo negro o monitor incorrecto
+
+Verifica la salida en **Monitores**, vuelve a aplicar el fondo y comprueba si conectaste o reordenaste pantallas. Prueba el backend **Automático**. En compositores no listados, `mpvpaper` puede no integrarse con la capa de escritorio.
+
+Si renombraste o reconectaste una pantalla, el nombre de salida puede haber cambiado. Vuelve a asignar el fondo desde **Monitores**. En Aura, **Rellenar** recorta, **Ajustar** puede dejar bandas y **Estirar** puede deformar la imagen.
+
+## GNOME no actualiza el fondo
+
+La primera instalación o una actualización del componente puede requerir cerrar la sesión y volver a entrar. Confirma que GNOME Shell sea versión 51 y revisa el estado del componente en la vista de Aura.
+
+## Plasma no muestra vídeo
+
+Confirma Plasma 6, que el componente de Aura esté instalado y que Qt Multimedia tenga un backend FFmpeg utilizable. Las imágenes pueden funcionar aunque falten esas dependencias de vídeo.
+
+## El parallax no está disponible
+
+Se requiere una CPU con AVX, el modelo debe estar descargado y GNOME 51 no admite este efecto. La primera generación de mapa puede tomar más tiempo. Revisa **Efectos → Diagnóstico**.
+
+## No aparecen miniaturas
+
+Instala FFmpeg y vuelve a abrir **Biblioteca**. Las miniaturas no determinan por sí solas si el backend puede reproducir un archivo.
+
+## Un fondo no aparece en la biblioteca
+
+Confirma que el archivo use una extensión admitida (`jpg`, `jpeg`, `png`, `webp`, `mp4`, `webm`, `mkv`, `avi` o `mov`), que siga dentro de una carpeta añadida y que no esté oculto desde Aura. El escaneo de cada carpeta llega hasta dos niveles de profundidad.
+
+## Explore no devuelve resultados
+
+Los catálogos son servicios externos y algunos limitan peticiones o cambian su sitio. Prueba otra fuente, elimina filtros demasiado estrechos y vuelve a cargar. Si solo falla un catálogo, el problema puede estar en ese servicio; los filtros de categoría y medios no son idénticos entre fuentes.
+
+## El comando de actualización no funciona
+
+Comprueba la conexión con GitHub y ejecuta `aura check-update`. Las actualizaciones necesitan que el lanzamiento tenga el paquete y checksum esperados. Para AppImage instala primero la integración; para Flatpak usa el centro de software. Una actualización fallida por checksum se debe detener y revisar el lanzamiento antes de volver a intentarlo.
+
+## No se silencian otros reproductores
+
+Activa **Silenciar con otro reproductor** en **Ajustes → Energía**. El reproductor tiene que anunciar reproducción mediante MPRIS en el bus de sesión; no todos lo hacen.
+
+## Quiero quitar Aura pero conservar mis fondos
+
+`aura uninstall` conserva ajustes y caché. `aura uninstall --purge` también los elimina, pero no borra archivos personales descargados en `~/Pictures/Wallpapers/Aura`. Las copias AppImage integradas se desintegran por separado.
+
+## Reportar un error
+
+Incluye versión de Aura, distribución, escritorio y sesión, backend, tipo de archivo y pasos concretos para reproducirlo. Adjunta la salida relevante de `aura status` y abre un [issue](https://github.com/antwny/aura/issues).

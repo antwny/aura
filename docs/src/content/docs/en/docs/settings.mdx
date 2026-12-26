@@ -1,0 +1,37 @@
+---
+title: Settings
+description: Reference for Aura's main configuration options.
+---
+Aura has six settings categories. Quoted names below match the English interface; the app language can be changed to Spanish, English, or French under **General and System**. Configuration is migrated at startup when its format changes; use the interface for preferences and do not edit the file while Aura is open.
+
+## General and System
+
+Choose language, enable login startup, decide whether Aura stays running when its window closes, and manage wallpaper folders. The tray icon can open the HUD switcher or main window. Closing the window is not the same as **Quit** when Aura remains in the tray.
+
+## Environment and Engine
+
+The backend can be **Automatic**, `mpvpaper`, GNOME, KDE Plasma, or **Static**. Automatic uses GNOME on GNOME, KDE on Plasma, and `mpvpaper` in other sessions. Changing the selector can resolve incorrect detection. GNOME and Plasma show controls to install or inspect Aura's own component. When Aura detects Niri with DankMaterialShell, it can sync the lower wallpaper with DMS.
+
+With `mpvpaper`, choose `auto-safe`, VA-API, NVDEC, or CPU decoding and prefer automatic, integrated, or discrete GPU. These depend on drivers and system support; keep automatic options if unsure.
+
+## Energy
+
+Window-cover pause, smart pause for full-screen games or a locked session, and pause on battery are independent controls. Window pause supports complete, maximized, partial, and any-window modes. Aura shows backend status and may disable unsupported options.
+
+You can also enable automatic mute when external audio plays through MPRIS. The external player must publish its state on the session bus.
+
+## Quick Switcher HUD
+
+Configure **Classic**, **Cinematic**, or **Honeycomb** style, position, and whether the carousel uses all wallpapers or favorites only. The tray click can open the switcher or main window. Aura does not register a global key: bind `aura switcher` in desktop shortcut settings. `aura next`, `aura prev`, `aura toggle-pause`, and `aura toggle-mute` also work as shortcut actions.
+
+## Automatic Wallpaper Rotation
+
+Enable rotation, set the interval in minutes, random or sequential order, favorites-only, and a media filter (all, animated, or still). With at least two outputs, **Different wallpaper on each display** assigns a separate item per display. When disabled, each change uses one wallpaper on the output selected in Library.
+
+## Appearance and Colors
+
+Theme mode supports **Automatic**, **Dark**, **Light**, and **Manual**. Automatic dark/light switching can use the current media palette; disable it to pin a mode. Aura extracts wallpaper colors for its accent and can apply the system accent in COSMIC. GNOME and Niri/DMS have dedicated appearance integrations; on other desktops, colors may only affect Aura.
+
+## Where data is stored
+
+Settings are stored in `~/.config/aura/config.json` or `$XDG_CONFIG_HOME/aura/config.json`. Explore downloads go to `~/Pictures/Wallpapers/Aura`; temporary data, thumbnails, depth model, and maps use `$XDG_CACHE_HOME/aura` or `~/.cache/aura`. Clearing the cache does not remove downloaded wallpapers.

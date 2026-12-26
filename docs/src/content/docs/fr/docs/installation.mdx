@@ -1,0 +1,81 @@
+---
+title: Installation
+description: Installer Aura sous Linux x86_64 avec l’installateur, AppImage, l’archive ou les sources.
+---
+Aura est distribuée pour Linux x86_64 et nécessite une session Wayland. Téléchargez les fichiers et sommes de contrôle depuis les [versions publiées](https://github.com/antwny/aura/releases/latest).
+
+## Installateur recommandé
+
+L’installateur télécharge la dernière version, vérifie la somme de contrôle de l’archive et lance l’installateur inclus. Par défaut, Aura est installée dans `~/.local` :
+```sh
+curl -fsSL https://raw.githubusercontent.com/antwny/aura/main/install.sh | bash
+```
+Pour une installation système dans `/usr/local` :
+```sh
+curl -fsSL https://raw.githubusercontent.com/antwny/aura/main/install.sh | bash -s -- --system
+```
+Les options sont `--user`, `--system`, `--version=X.Y.Z` et `--help`. Vous pouvez examiner [`install.sh`](https://github.com/antwny/aura/blob/main/install.sh) avant de l’exécuter. Indiquez une version sans le `v` initial.
+
+## AppImage
+
+Téléchargez l’AppImage et son fichier `.sha256` correspondant. Remplacez `VERSION` par la version téléchargée :
+```sh
+sha256sum -c Aura-vVERSION-x86_64.AppImage.sha256
+chmod +x Aura-vVERSION-x86_64.AppImage
+./Aura-vVERSION-x86_64.AppImage
+```
+AppImage nécessite Wayland, des pilotes graphiques fonctionnels et les bibliothèques de session du système. GNOME et Plasma utilisent les bibliothèques multimédias de l’hôte. Pour le démarrage automatique, une entrée de menu et les mises à jour dans Aura, téléchargez le script `-integrate.sh` de la même version :
+```sh
+chmod +x Aura-vVERSION-x86_64-integrate.sh
+./Aura-vVERSION-x86_64-integrate.sh integrate ./Aura-vVERSION-x86_64.AppImage ./Aura-vVERSION-x86_64.AppImage.sha256
+```
+L’intégration crée un lanceur distinct `aura-appimage`. Désactivez le démarrage automatique et fermez Aura avant de retirer l’intégration. Exécutez `appimage-integration.sh` installé avec l’action `unintegrate` ; consultez la [section AppImage du README](https://github.com/antwny/aura#appimage-x86_64-optional).
+
+## Archive de version
+
+Téléchargez `aura-vVERSION-x86_64-linux.tar.gz` et sa somme de contrôle depuis les [versions publiées](https://github.com/antwny/aura/releases/latest), puis vérifiez et installez :
+```sh
+sha256sum -c aura-vVERSION-x86_64-linux.tar.gz.sha256
+tar -xzf aura-vVERSION-x86_64-linux.tar.gz
+cd aura-vVERSION-x86_64-linux
+./install.sh --user
+```
+Utilisez `--system` pour installer dans `/usr/local` ; les droits administrateur sont requis.
+
+## Dépendances multimédias de mpvpaper
+
+Le moteur `mpvpaper` nécessite l’exécutable `mpvpaper` ; FFmpeg sert aux vignettes. Les noms des paquets courants varient selon la distribution :
+
+| Distribution | Paquets courants |
+| --- | --- |
+| Arch Linux / CachyOS | `mpv ffmpeg` |
+| Pop!_OS / Ubuntu / Debian | `libmpv2 ffmpeg` |
+| Fedora | `mpv-libs ffmpeg-free` |
+| openSUSE | `mpv ffmpeg` |
+| Void Linux | `mpv ffmpeg` |
+
+GNOME utilise GJS, GTK 4, GStreamer et des codecs compatibles. Plasma utilise Qt Multimedia et son moteur FFmpeg. Consultez [compatibilité](/aura/fr/docs/compatibility/).
+
+## Compiler depuis les sources
+
+Installez Rust et les dépendances de compilation indiquées dans [`CONTRIBUTING.md`](https://github.com/antwny/aura/blob/main/CONTRIBUTING.md), puis :
+```sh
+git clone https://github.com/antwny/aura.git
+cd aura
+cargo build --release --locked
+just install
+```
+`just install` suit le processus d’installation du projet. Consultez le README et le `justfile` pour les options d’empaquetage ou d’installation système.
+
+## Mise à jour
+
+`aura check-update` recherche la dernière version ; `aura update` télécharge et installe le paquet x86_64 correspondant à l’installation active. Aura vérifie la somme de contrôle avant la mise à jour. AppImage doit d’abord être intégrée comme indiqué ci-dessus. Mettez Flatpak à jour via COSMIC Store, Flathub ou votre centre logiciel.
+
+## Désinstallation
+
+```sh
+aura uninstall
+```
+L’installateur détecte par défaut la portée de l’installation. Utilisez `--user` ou `--system` si plusieurs installations existent ; ajoutez `--yes` dans les scripts sans interaction. `--purge` supprime les réglages et le cache d’Aura. Les fonds de `~/Pictures/Wallpapers/Aura` et les autres fichiers personnels sont conservés. Désinstallez Flatpak ou les paquets gérés depuis leur gestionnaire.
+
+Retirez séparément l’intégration AppImage facultative avec le `appimage-integration.sh` installé et son action `unintegrate` ; désactivez d’abord le démarrage automatique et fermez Aura.

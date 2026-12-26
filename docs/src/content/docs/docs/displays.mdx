@@ -1,0 +1,30 @@
+---
+title: Pantallas
+description: Asigna fondos y ajusta la rotación para varios monitores.
+---
+
+Abre **Monitores** para ver las salidas que Aura detecta y configurar cada pantalla. Puedes asignar una imagen o vídeo distinto a cada una o aplicar un único fondo al escritorio completo.
+
+## Asignar fondos
+
+1. Selecciona una pantalla en la vista de monitores.
+2. Elige un elemento de **Biblioteca** o **Explore**.
+3. Aplica el fondo a esa salida o selecciona la opción para todas las pantallas.
+
+El compositor informa nombres y geometría de las salidas. Al conectar, desconectar o reorganizar monitores, Aura puede volver a detectar la disposición; verifica la asignación si cambió el nombre de una salida. El visualizador representa las pantallas a escala y permite seleccionar el destino antes de aplicar un fondo.
+
+## Escalado
+
+Cada salida tiene tres modos:
+
+- **Ajustar** conserva la imagen completa dentro de la pantalla; puede dejar bandas si la proporción no coincide.
+- **Rellenar** ocupa la pantalla completa y recorta lo que sobra; es el valor inicial.
+- **Estirar** ocupa toda la pantalla deformando la proporción original.
+
+Los componentes nativos de GNOME y Plasma aplican el modo equivalente mediante sus opciones de fondo; `mpvpaper` usa la opción de escalado del reproductor.
+
+## Rotación por monitor
+
+Con dos o más monitores, activa **Una imagen distinta en cada pantalla** para que la rotación y `aura next` asignen elementos independientes a cada salida. Si está desactivado, cada cambio usa un solo fondo en la salida elegida desde Biblioteca.
+
+La capacidad de aplicar vídeo, pausar por cobertura y establecer escalado por salida depende del backend. Si una pantalla queda en negro, consulta [solución de problemas](/aura/docs/troubleshooting/).

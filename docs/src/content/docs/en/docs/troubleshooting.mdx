@@ -1,0 +1,63 @@
+---
+title: Troubleshooting
+description: Diagnose playback, detection, display, and Aura component problems.
+---
+Start by running:
+```sh
+aura status
+```
+Check the version and detected backend. Common causes include a non-Wayland session, missing executable or media package, unsupported codec, or desktop integration limitation.
+
+## Video does not play
+
+- Confirm your session is Wayland and the desktop is listed in [compatibility](/aura/en/docs/compatibility/).
+- With `mpvpaper`, check that it is installed and executable; FFmpeg is also used for thumbnails.
+- On GNOME, check GJS, GTK 4, GStreamer, and installed codecs.
+- On Plasma, check Qt Multimedia and its FFmpeg plugins.
+- Try another file to rule out a missing codec or damaged file.
+
+## Black wallpaper or wrong display
+
+Check the output in **Displays**, reapply the wallpaper, and verify whether screens were connected or rearranged. Try the **Automatic** backend. On unlisted compositors, `mpvpaper` may not integrate with the desktop layer.
+
+If you renamed or reconnected a display, its output name may have changed. Assign the wallpaper again in **Displays**. **Fill** crops, **Fit** can leave bars, and **Stretch** can distort the image.
+
+## GNOME does not update the wallpaper
+
+First installation or a component update may require logging out and back in. Confirm GNOME Shell 51 and check the component status in Aura.
+
+## Plasma does not show video
+
+Confirm Plasma 6, that Aura's component is installed, and that Qt Multimedia has a usable FFmpeg backend. Images can work even when video dependencies are missing.
+
+## Parallax is unavailable
+
+A CPU with AVX is required, the model must be downloaded, and GNOME 51 does not support the effect. First map generation may take longer. Check **Effects → Diagnostics**.
+
+## Thumbnails are missing
+
+Install FFmpeg and reopen **Library**. Thumbnails alone do not determine whether the backend can play a file.
+
+## A wallpaper is missing from the library
+
+Confirm the extension is supported (`jpg`, `jpeg`, `png`, `webp`, `mp4`, `webm`, `mkv`, `avi`, or `mov`), the file is still in an added folder, and it is not hidden in Aura. Folder scanning reaches two levels deep.
+
+## Explore returns no results
+
+Catalogs are external services; some rate-limit requests or change their sites. Try another source, remove restrictive filters, and reload. If one catalog fails, the issue may be with that service; media and category filters differ between sources.
+
+## Updating fails
+
+Check your GitHub connection and run `aura check-update`. An update requires the release to contain the expected package and checksum. Integrate AppImage first; update Flatpak through your software center. If checksum validation fails, stop and inspect the release before trying again.
+
+## Other players do not mute Aura
+
+Enable **Mute when another player is active** in **Settings → Energy**. The player must announce playback through MPRIS on the session bus; not all players do.
+
+## Remove Aura but keep wallpapers
+
+`aura uninstall` preserves settings and cache. `aura uninstall --purge` also removes those, but does not delete personal downloads in `~/Pictures/Wallpapers/Aura`. Integrated AppImage copies are removed separately.
+
+## Report a bug
+
+Include Aura version, distribution, desktop and session, backend, file type, and reproducible steps. Attach relevant `aura status` output and open an [issue](https://github.com/antwny/aura/issues).

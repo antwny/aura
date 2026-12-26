@@ -1,0 +1,37 @@
+---
+title: Compatibility
+description: Desktops, backends, and image and video dependencies for Aura.
+---
+Aura requires Linux x86_64 and Wayland. It detects the backend automatically; choose another in **Settings → Environment and Engine** if detection does not match your session.
+
+| Desktop or compositor | Images | Video | Typical backend |
+| --- | --- | --- | --- |
+| COSMIC | Yes | Yes | mpvpaper |
+| Niri | Yes | Yes | mpvpaper |
+| Hyprland | Yes | Yes | mpvpaper |
+| Sway | Yes | Yes | mpvpaper |
+| GNOME Shell 51 (Wayland) | Yes | Yes | Aura GNOME component |
+| KDE Plasma 6 | Yes | Yes | Aura Plasma component |
+
+`mpvpaper` may also work on other compositors supporting Wayland Layer Shell, but Aura does not guarantee those combinations. **Static** mode applies image wallpapers through the available integration; it does not play video.
+
+## GNOME 51
+
+Aura installs its Shell component when applying a wallpaper. After installing or updating it, you may need to log out and back in. Video requires GJS, GTK 4, GStreamer, and compatible system codecs.
+
+## KDE Plasma 6
+
+Aura uses its Plasma wallpaper component and D-Bus. Video requires Qt Multimedia and a compatible FFmpeg backend installed on the system.
+
+## mpvpaper backend
+
+Install `mpvpaper` and the required playback libraries on the host. Pausing when windows cover a display and some playback options depend on the compositor and `mpvpaper` version. Niri and COSMIC handle some pause policy through Aura's own integration.
+
+## Known limitations
+
+- Depth parallax is unavailable on GNOME 51.
+- Pause, video acceleration, and per-display controls depend on the backend.
+- AppImage is published for x86_64 and requires Wayland; it does not bundle the compositor, GPU driver, or session services.
+- The table lists combinations maintained by the project; other distributions may need additional multimedia packages.
+
+Check the [latest release](https://github.com/antwny/aura/releases/latest) for support changes.

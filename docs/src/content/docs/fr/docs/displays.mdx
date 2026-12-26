@@ -1,0 +1,28 @@
+---
+title: Écrans
+description: Attribuer des fonds et configurer la rotation sur plusieurs moniteurs.
+---
+Ouvrez **Écrans** pour voir les sorties détectées et configurer chaque affichage. Vous pouvez attribuer une image ou vidéo différente à chaque écran, ou appliquer un seul fond à tout le bureau.
+
+## Attribuer des fonds
+
+1. Sélectionnez un écran dans la vue des moniteurs.
+2. Choisissez un élément de **Bibliothèque** ou **Explore**.
+3. Appliquez le fond à cette sortie ou choisissez tous les écrans.
+
+Le compositeur fournit les noms et la géométrie des sorties. Lorsqu’un écran est connecté, déconnecté ou déplacé, Aura peut redétecter la disposition ; vérifiez les attributions si le nom d’une sortie a changé. Le schéma représente les écrans à l’échelle et permet de choisir la destination avant l’application.
+
+## Mise à l’échelle
+
+Chaque sortie propose trois modes :
+- **Ajuster** conserve l’image entière ; des bandes peuvent apparaître si les proportions diffèrent.
+- **Remplir** couvre l’écran et recadre le surplus ; c’est le réglage par défaut.
+- **Étirer** remplit l’écran en déformant les proportions d’origine.
+
+Les composants natifs GNOME et Plasma appliquent les options équivalentes ; `mpvpaper` utilise son option de mise à l’échelle.
+
+## Rotation par écran
+
+Avec au moins deux écrans, activez **Un fond différent sur chaque écran** pour que la rotation et `aura next` attribuent un élément distinct à chaque sortie. Sinon, chaque changement utilise un fond unique sur la sortie choisie dans Bibliothèque.
+
+La vidéo, la pause selon la couverture et la mise à l’échelle par sortie dépendent du moteur. Si un écran reste noir, consultez le [dépannage](/aura/fr/docs/troubleshooting/).

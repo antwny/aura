@@ -1,0 +1,28 @@
+---
+title: Biblioteca
+description: Añade, ordena, filtra y rota los fondos locales de Aura.
+---
+
+La biblioteca reúne imágenes y vídeos que Aura puede aplicar como fondo. Puedes añadir archivos sueltos o carpetas desde **Biblioteca**. Ocultar un elemento desde Aura no borra el archivo original. Aura recorre hasta dos niveles dentro de cada carpeta añadida.
+
+## Gestionar elementos
+
+- Añade carpetas dedicadas a fondos; Aura escanea las rutas configuradas y puede descubrir directorios habituales de imágenes.
+- Filtra por todos, fondos animados, imágenes estáticas, descargas o favoritos.
+- Marca favoritos y cambia el orden entre incorporados recientemente y antiguos.
+- Quita un elemento de la vista sin confundir esa acción con borrar el archivo del disco. La lista de ocultos se conserva en la configuración de Aura.
+- Selecciona un destino en **Establecer fondo en** para aplicar el elemento a una salida o al conjunto de pantallas.
+
+## Rotación
+
+Activa la rotación en **Ajustes → Rotación automática de fondos** y elige un intervalo y un orden aleatorio o secuencial. Puedes limitarla a favoritos y filtrar por medios animados o estáticos. Con varias pantallas puedes habilitar rotación independiente por monitor.
+
+Los comandos `aura next` y `aura prev` recorren el grupo de rotación actual. Consulta la [referencia CLI](/aura/docs/commands/).
+
+## Formatos y miniaturas
+
+Aura reconoce `.jpg`, `.jpeg`, `.png` y `.webp` como imágenes; para vídeo reconoce `.mp4`, `.webm`, `.mkv`, `.avi` y `.mov`. Que un archivo tenga una extensión admitida no garantiza que el backend tenga el códec necesario para reproducirlo. FFmpeg se necesita para generar miniaturas de vídeo. Si faltan miniaturas, revisa la instalación de FFmpeg y vuelve a abrir la biblioteca.
+
+## Rutas de datos
+
+El archivo principal es `~/.config/aura/config.json` (o `$XDG_CONFIG_HOME/aura/config.json`). Las descargas de Explore se guardan en `~/Pictures/Wallpapers/Aura`; las miniaturas y datos temporales usan `$XDG_CACHE_HOME/aura` o `~/.cache/aura`. El modelo y los mapas de profundidad están dentro de la caché. Aura puede descubrir las carpetas de usuario que indique `user-dirs.dirs`. Evita editar el JSON mientras la aplicación está abierta.

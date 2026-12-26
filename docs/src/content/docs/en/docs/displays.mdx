@@ -1,0 +1,28 @@
+---
+title: Displays
+description: Assign wallpapers and configure rotation across multiple monitors.
+---
+Open **Displays** to see detected outputs and configure each screen. Assign a different image or video to each display, or apply one wallpaper across the desktop.
+
+## Assign wallpapers
+
+1. Select a display in the monitor view.
+2. Choose an item from **Library** or **Explore**.
+3. Apply it to that output or choose all displays.
+
+The compositor reports output names and geometry. When displays are connected, disconnected, or rearranged, Aura may detect the layout again; verify assignments if an output name changed. The visualizer scales screen previews and lets you select a destination before applying a wallpaper.
+
+## Scaling
+
+Each output has three modes:
+- **Fit** keeps the whole image visible; mismatched aspect ratios can leave bars.
+- **Fill** covers the entire screen and crops overflow; this is the default.
+- **Stretch** fills the screen while distorting the original aspect ratio.
+
+Native GNOME and Plasma components apply equivalent wallpaper options; `mpvpaper` uses the player's scaling option.
+
+## Per-display rotation
+
+With two or more displays, enable **Different wallpaper on each display** so rotation and `aura next` assign separate items to each output. When disabled, each change uses one wallpaper on the output selected in Library.
+
+Video, pause-on-cover, and per-output scaling depend on the backend. If a display is blank, see [troubleshooting](/aura/en/docs/troubleshooting/).

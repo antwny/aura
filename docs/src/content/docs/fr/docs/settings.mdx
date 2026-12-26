@@ -1,0 +1,37 @@
+---
+title: Réglages
+description: Référence des principales options de configuration d’Aura.
+---
+Aura comporte six catégories de réglages. Les noms entre guillemets correspondent à l’interface française ; la langue se change entre espagnol, anglais et français dans **Général et système**. Le format de configuration est migré au démarrage si nécessaire ; utilisez l’interface pour modifier les préférences et ne modifiez pas le fichier pendant qu’Aura est ouverte.
+
+## Général et système
+
+Choisissez la langue, activez le lancement à l’ouverture de session, décidez si Aura reste active après la fermeture de sa fenêtre et gérez les dossiers de fonds. Le clic sur l’icône de zone de notification peut ouvrir le HUD ou la fenêtre principale. Fermer la fenêtre n’équivaut pas à **Quitter** si Aura reste dans la zone de notification.
+
+## Environnement et moteur
+
+Le moteur peut être **Automatique**, `mpvpaper`, GNOME, KDE Plasma ou **Statique**. Le mode automatique choisit GNOME sous GNOME, KDE sous Plasma et `mpvpaper` dans les autres sessions. Changer de moteur peut corriger une détection erronée. GNOME et Plasma proposent d’installer ou vérifier le composant propre à Aura. Si Aura détecte Niri avec DankMaterialShell, elle peut synchroniser le fond inférieur avec DMS.
+
+Avec `mpvpaper`, choisissez le décodage `auto-safe`, VA-API, NVDEC ou CPU, et le GPU automatique, intégré ou dédié. Ces choix dépendent des pilotes et du système ; gardez les options automatiques en cas de doute.
+
+## Énergie
+
+La pause lorsque des fenêtres couvrent le fond, la pause intelligente pour les jeux en plein écran ou la session verrouillée, et la pause sur batterie sont indépendantes. La pause par fenêtre propose les modes complète, maximisée, partielle et toute fenêtre. Aura affiche l’état du moteur et peut désactiver les options indisponibles.
+
+Vous pouvez aussi couper automatiquement le son lorsqu’un lecteur externe diffuse de l’audio via MPRIS. Le lecteur doit publier son état sur le bus de session.
+
+## HUD du sélecteur rapide
+
+Configurez les styles **Classic**, **Cinematic** et **Honeycomb**, la position et l’usage de toute la bibliothèque ou des seuls favoris dans le carrousel. Le clic sur l’icône peut ouvrir le sélecteur ou la fenêtre principale. Aura n’enregistre aucune touche globale : associez `aura switcher` dans les raccourcis du bureau. `aura next`, `aura prev`, `aura toggle-pause` et `aura toggle-mute` peuvent aussi servir de raccourcis.
+
+## Rotation automatique des fonds d’écran
+
+Activez la rotation, définissez l’intervalle en minutes, l’ordre aléatoire ou séquentiel, les favoris uniquement et le filtre de média (tous, animés ou fixes). Avec au moins deux sorties, **Un fond différent sur chaque écran** attribue un élément par écran. Sinon, chaque changement utilise un fond unique sur la sortie choisie dans Bibliothèque.
+
+## Apparence et couleurs
+
+Le thème propose **Automatique**, **Sombre**, **Clair** et **Manuel**. Le changement automatique clair/sombre peut utiliser la palette du média actuel ; désactivez-le pour fixer le mode. Aura extrait les couleurs du fond pour son accent et peut appliquer l’accent système dans COSMIC. GNOME et Niri/DMS ont leurs propres intégrations d’apparence ; sur les autres bureaux, les couleurs peuvent ne concerner qu’Aura.
+
+## Emplacement des données
+
+La configuration est enregistrée dans `~/.config/aura/config.json` ou `$XDG_CONFIG_HOME/aura/config.json`. Les téléchargements Explore vont dans `~/Pictures/Wallpapers/Aura` ; données temporaires, vignettes, modèle de profondeur et cartes utilisent `$XDG_CACHE_HOME/aura` ou `~/.cache/aura`. Vider le cache ne supprime pas les fonds téléchargés.

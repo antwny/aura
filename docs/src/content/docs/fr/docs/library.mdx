@@ -1,0 +1,27 @@
+---
+title: Bibliothèque
+description: Ajouter, trier, filtrer et faire défiler les fonds locaux d’Aura.
+---
+La bibliothèque rassemble les images et vidéos qu’Aura peut appliquer comme fonds. Ajoutez des fichiers ou dossiers dans **Bibliothèque**. Masquer un élément dans Aura ne supprime pas le fichier d’origine. Aura explore jusqu’à deux niveaux dans chaque dossier ajouté.
+
+## Gérer les éléments
+
+- Ajoutez des dossiers dédiés aux fonds ; Aura analyse les chemins configurés et peut découvrir les dossiers d’images habituels.
+- Filtrez tous les éléments, les fonds animés, les images fixes, les téléchargements ou les favoris.
+- Marquez des favoris et triez du plus récent au plus ancien ou inversement.
+- Retirez un élément de la vue sans supprimer le fichier du disque. Les éléments masqués sont conservés dans la configuration d’Aura.
+- Choisissez une destination dans **Définir le fond sur** pour appliquer l’élément à une sortie ou à tous les écrans.
+
+## Rotation
+
+Activez la rotation dans **Réglages → Rotation automatique des fonds d’écran**, puis choisissez l’intervalle et l’ordre aléatoire ou séquentiel. Vous pouvez limiter la rotation aux favoris et filtrer les médias animés ou fixes. Avec plusieurs écrans, la rotation peut être indépendante sur chacun.
+
+`aura next` et `aura prev` parcourent le groupe de rotation actuel. Consultez la [référence CLI](/aura/fr/docs/commands/).
+
+## Formats et vignettes
+
+Aura reconnaît les images `.jpg`, `.jpeg`, `.png` et `.webp`, ainsi que les vidéos `.mp4`, `.webm`, `.mkv`, `.avi` et `.mov`. Une extension prise en charge ne garantit pas que le moteur possède le codec nécessaire à la lecture. FFmpeg est nécessaire aux vignettes vidéo. Si elles manquent, vérifiez FFmpeg puis rouvrez la bibliothèque.
+
+## Chemins de données
+
+Le fichier principal est `~/.config/aura/config.json` (ou `$XDG_CONFIG_HOME/aura/config.json`). Les téléchargements d’Explore sont enregistrés dans `~/Pictures/Wallpapers/Aura` ; les vignettes et données temporaires utilisent `$XDG_CACHE_HOME/aura` ou `~/.cache/aura`. Le modèle et les cartes de profondeur sont stockés dans le cache. Aura peut découvrir les dossiers utilisateur indiqués dans `user-dirs.dirs`. Évitez de modifier le JSON pendant que l’application est ouverte.

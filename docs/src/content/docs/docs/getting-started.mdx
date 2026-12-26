@@ -1,0 +1,40 @@
+---
+title: Primeros pasos
+description: Abre Aura, añade un fondo y aprende el flujo básico de uso.
+---
+
+Esta guía te lleva desde el primer inicio hasta aplicar un fondo. Aura requiere Linux en una sesión Wayland; consulta [escritorios compatibles](/aura/docs/compatibility/) para comprobar qué funciones ofrece tu entorno.
+
+## 1. Instala y abre Aura
+
+Usa el [instalador de una línea](/aura/docs/installation/), un artefacto de [Releases](https://github.com/antwny/aura/releases/latest) o compila el proyecto. Después, inicia **Aura** desde el menú de aplicaciones o ejecuta:
+
+```sh
+aura
+```
+
+## 2. Añade fondos a la biblioteca
+
+Abre **Biblioteca** y añade archivos o carpetas con imágenes y vídeos. Aura reconoce JPEG, PNG y WebP como imágenes y los formatos de vídeo indicados en [Biblioteca](/aura/docs/library/). La reproducción depende del backend y los códecs instalados. FFmpeg se usa para generar miniaturas.
+
+## 3. Aplica un fondo
+
+Selecciona un elemento de la biblioteca y aplícalo al monitor elegido. En **Monitores** puedes asignar fondos por pantalla o usar el mismo en todas. Consulta los [modos de escalado](/aura/docs/displays/).
+
+## 4. Ajusta reproducción y apariencia
+
+En **Ajustes** configura rotación, orden, pausa automática, volumen, tema y backend. Empieza con detección automática; cambia el backend si el escritorio se detectó mal o si necesitas el modo estático.
+
+## 5. Usa el selector rápido
+
+Abre el HUD desde una terminal:
+
+```sh
+aura switcher
+```
+
+El selector tiene estilos Classic, Cinematic y Honeycomb. También puedes enlazar `aura switcher`, `aura next` o `aura toggle-pause` a atajos desde la configuración de tu escritorio. Aura no crea atajos globales por sí sola.
+
+## Si algo no funciona
+
+Ejecuta `aura status` y consulta [solución de problemas](/aura/docs/troubleshooting/). Incluye la versión, distribución, escritorio y backend al [reportar un error](https://github.com/antwny/aura/issues).

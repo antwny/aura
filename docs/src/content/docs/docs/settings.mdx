@@ -1,0 +1,38 @@
+---
+title: Ajustes
+description: Referencia de las opciones principales de configuración de Aura.
+---
+
+Aura tiene seis categorías de ajustes. Los nombres entre comillas corresponden a la interfaz en español; puedes cambiar idioma entre español, inglés y francés en **General y Sistema**. La configuración se migra al iniciar cuando cambia su formato; usa la interfaz para ajustar preferencias y no edites el archivo mientras Aura está abierta.
+
+## General y Sistema
+
+Elige idioma, activa el inicio de sesión automático, decide si Aura sigue activa al cerrar su ventana y administra carpetas de fondos. La acción del icono de la bandeja puede abrir el selector HUD o la ventana principal. Cerrar la ventana no equivale a **Salir** si mantienes Aura activa en la bandeja.
+
+## Entorno y Motor
+
+El backend puede ser **Automático**, `mpvpaper`, GNOME, KDE Plasma o **Estático**. Automático usa GNOME en GNOME, KDE en Plasma y `mpvpaper` en otras sesiones; cambiar el selector sirve para resolver una detección incorrecta. GNOME y Plasma muestran controles para instalar o revisar el componente propio de Aura. Si Aura detecta Niri con DankMaterialShell, puede sincronizar la imagen inferior con DMS.
+
+En el backend `mpvpaper` también puedes elegir decodificación `auto-safe`, VA-API, NVDEC o CPU, y preferir GPU automática, integrada o discreta. Esas selecciones dependen de controladores y soporte del sistema; si no estás seguro, conserva las opciones automáticas.
+
+## Energía
+
+La pausa automática por ventanas, la pausa inteligente por juegos a pantalla completa o sesión bloqueada y la pausa al usar batería son controles independientes. La pausa por ventanas permite los modos completa, maximizada, parcial y cualquier ventana. Aura muestra un estado del backend y puede desactivar opciones que este no ofrece.
+
+En esta categoría también puedes habilitar el silencio automático al reproducir audio externo mediante MPRIS. El reproductor externo debe exponer su estado en el bus de sesión.
+
+## Selector Rápido HUD
+
+Configura los estilos **Classic**, **Cinematic** y **Honeycomb**, la posición y si el carrusel usa toda la biblioteca o solo favoritos. El clic en la bandeja puede abrir el selector o la ventana principal. Aura no registra una tecla global: copia `aura switcher` a la configuración de atajos del escritorio y elige una combinación. `aura next`, `aura prev`, `aura toggle-pause` y `aura toggle-mute` también sirven como acciones de atajo.
+
+## Rotación automática de fondos
+
+Activa/desactiva la rotación, define el intervalo en minutos, orden aleatorio o secuencial, solo favoritos y el filtro de medios (todo, animados o estáticos). Con dos o más salidas, **Una imagen distinta en cada pantalla** hace que cada cambio use un elemento propio por pantalla. Desactivado, cada cambio usa un único fondo en la salida seleccionada en Biblioteca.
+
+## Apariencia y Colores
+
+El modo de tema admite **Automático**, **Oscuro**, **Claro** y **Manual**. La opción de cambiar automáticamente oscuro/claro a partir del fondo puede usar la paleta del medio actual; desactívala si quieres fijar el modo. Aura extrae colores del fondo para su acento y puede aplicar el acento del sistema en COSMIC. GNOME y Niri/DMS tienen integraciones de apariencia propias; en otros escritorios los colores pueden afectar solo a Aura.
+
+## Dónde se guardan los datos
+
+La configuración se guarda en `~/.config/aura/config.json` o `$XDG_CONFIG_HOME/aura/config.json`. Los archivos descargados desde Explore están en `~/Pictures/Wallpapers/Aura`; datos temporales, miniaturas, modelo de profundidad y mapas usan `$XDG_CACHE_HOME/aura` o `~/.cache/aura`. Eliminar la caché no borra la colección de fondos descargados.

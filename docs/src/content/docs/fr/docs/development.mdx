@@ -1,0 +1,34 @@
+---
+title: Développement
+description: Préparer l’environnement, compiler Aura et contribuer au projet.
+---
+Aura est écrite en Rust et publiée sous GNU GPL-3.0-or-later. Le dépôt contient l’application, les outils `aura-effects` et `aura-depth`, les composants GNOME et Plasma, l’installateur et ce site Astro.
+
+## Installer les dépendances
+
+Installez Rust, les outils système et les bibliothèques indiqués dans [`CONTRIBUTING.md`](https://github.com/antwny/aura/blob/main/CONTRIBUTING.md). Certaines dépendances sont téléchargées depuis Git et la compilation utilise COSMIC/libcosmic.
+
+## Compiler
+
+```sh
+git clone https://github.com/antwny/aura.git
+cd aura
+cargo build --release --locked
+```
+Les commandes de contribution sont documentées dans le [`justfile`](https://github.com/antwny/aura/blob/main/justfile). Consultez-le avant d’exécuter des tâches d’empaquetage ou d’installation.
+
+## Travailler sur le site et la documentation
+
+Le site officiel et Starlight partagent le dossier `docs/` :
+```sh
+cd docs
+npm install
+npm run dev
+```
+Le déploiement statique conserve `base: '/aura/'` ; sur GitHub Pages, la documentation est publiée sous `/aura/docs/`. Exécutez `npm run build` pour générer `docs/dist/` avant publication.
+
+## Garder le contenu conforme au code
+
+Avant de modifier la compatibilité, les options ou les commandes, comparez avec `Cargo.toml`, `src/engine/`, `src/config.rs`, `src/cli.rs`, `install.sh` et le README. `Cargo.toml` fait autorité pour la version de l’application. Mettez à jour les pages concernées avec les changements de code et liez les versions publiées et le journal pour les détails évolutifs.
+
+Les contributions et signalements sont gérés dans le [dépôt Aura](https://github.com/antwny/aura). Suivez son guide de contribution et son code de conduite le cas échéant.
