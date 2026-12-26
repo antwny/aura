@@ -961,6 +961,14 @@ impl Language {
         }
     }
 
+    pub fn settings_effects_enable_cava_required(&self) -> &'static str {
+        match self {
+            Language::Es => "Instala CAVA para activar el visualizador de audio.",
+            Language::En => "Install CAVA to enable the audio visualizer.",
+            Language::Fr => "Installez CAVA pour activer le visualiseur audio.",
+        }
+    }
+
     pub fn settings_effects_position_bottom(&self) -> &'static str {
         match self {
             Language::Es => "Abajo",
@@ -1150,6 +1158,46 @@ impl Language {
             Language::Es => "Descargar modelo (27 MB)",
             Language::En => "Download model (27 MB)",
             Language::Fr => "Télécharger le modèle (27 Mo)",
+        }
+    }
+
+    pub fn settings_effects_enable_model_required(&self) -> &'static str {
+        match self {
+            Language::Es => "Descarga primero el modelo de profundidad para activar este efecto.",
+            Language::En => "Download the depth model first to enable this effect.",
+            Language::Fr => "Téléchargez d’abord le modèle de profondeur pour activer cet effet.",
+        }
+    }
+
+    pub fn settings_effects_download_action(&self) -> &'static str {
+        match self {
+            Language::Es => "Descargar",
+            Language::En => "Download",
+            Language::Fr => "Télécharger",
+        }
+    }
+
+    pub fn settings_effects_enable_model_downloading(&self) -> &'static str {
+        match self {
+            Language::Es => "El modelo se está descargando. El efecto quedará disponible al terminar.",
+            Language::En => "The model is downloading. The effect will be available when it finishes.",
+            Language::Fr => "Le modèle est en cours de téléchargement. L’effet sera disponible à la fin.",
+        }
+    }
+
+    pub fn settings_effects_enable_unsupported(&self) -> &'static str {
+        match self {
+            Language::Es => "Este efecto requiere una CPU compatible con AVX y un compositor Wayland compatible.",
+            Language::En => "This effect requires an AVX-capable CPU and a supported Wayland compositor.",
+            Language::Fr => "Cet effet nécessite un processeur compatible AVX et un compositeur Wayland pris en charge.",
+        }
+    }
+
+    pub fn settings_effects_enable_image_required(&self) -> &'static str {
+        match self {
+            Language::Es => "Aplica primero un fondo estático para activar la profundidad.",
+            Language::En => "Apply a still wallpaper first to enable depth.",
+            Language::Fr => "Appliquez d’abord un fond fixe pour activer la profondeur.",
         }
     }
 
@@ -3947,9 +3995,9 @@ impl Language {
 
     pub fn settings_switcher_shortcut_desc(&self) -> &'static str {
         match self {
-            Language::Es => "Abre el HUD con una combinación de teclas. Añade el comando al sistema de atajos de tu escritorio: GNOME/COSMIC (Atajos personalizados), KDE (Atajos de teclado) o los binds del compositor (por ejemplo Niri, Sway o Hyprland):",
-            Language::En => "Open the HUD with a key combination. Add the command to your desktop's shortcut system: GNOME/COSMIC (Custom Shortcuts), KDE (Keyboard Shortcuts) or your compositor's binds (e.g. Niri, Sway or Hyprland):",
-            Language::Fr => "Ouvrez le HUD avec une combinaison de touches. Ajoutez la commande au système de raccourcis de votre bureau : GNOME/COSMIC (raccourcis personnalisés), KDE (raccourcis clavier) ou les binds du compositeur (par ex. Niri, Sway ou Hyprland) :",
+            Language::Es => "Crea un atajo en los ajustes de teclado, asigna una combinación y pega este comando. En AppImage se muestra la ruta de la imagen.",
+            Language::En => "Create a keyboard shortcut, assign a key combination, and paste this command. AppImage shows the image path.",
+            Language::Fr => "Créez un raccourci clavier, choisissez une combinaison et collez cette commande. AppImage affiche le chemin de l’image.",
         }
     }
 

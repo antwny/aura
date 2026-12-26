@@ -5,6 +5,23 @@ use cosmic::iced::{Alignment, Length};
 use cosmic::widget;
 use cosmic::Element;
 
+fn nested_settings_container_class() -> cosmic::theme::Container<'static> {
+    cosmic::theme::Container::custom(|theme| {
+        let component = &theme.current_container().component;
+        cosmic::iced::widget::container::Style {
+            icon_color: Some(component.on.into()),
+            text_color: Some(component.on.into()),
+            background: None,
+            border: cosmic::iced::Border {
+                radius: theme.cosmic().corner_radii.radius_s.into(),
+                ..Default::default()
+            },
+            shadow: Default::default(),
+            snap: true,
+        }
+    })
+}
+
 fn switcher_style_preview(style: SwitcherStyle, selected: bool) -> String {
     let theme = cosmic::theme::active();
     let accent: cosmic::iced::Color = theme.cosmic().accent.base.into();
@@ -630,7 +647,7 @@ impl AuraApp {
         )
         .padding([8, 12])
         .width(Length::Fill)
-        .class(cosmic::theme::Container::Secondary);
+        .class(nested_settings_container_class());
 
         let auto_pause_header = widget::row::with_capacity(2)
             .spacing(16)
@@ -694,7 +711,7 @@ impl AuraApp {
                 )
                 .padding([6, 10])
                 .width(Length::Fill)
-                .class(cosmic::theme::Container::Card),
+                .class(nested_settings_container_class()),
             );
         }
 
@@ -757,7 +774,7 @@ impl AuraApp {
                 widget::container(auto_pause_block)
                     .padding(if self.window_width < 620.0 { 10 } else { 14 })
                     .width(Length::Fill)
-                    .class(cosmic::theme::Container::Secondary),
+                    .class(nested_settings_container_class()),
             )
             .push(
                 widget::row::with_capacity(2)
@@ -944,7 +961,7 @@ impl AuraApp {
                     .push(widget::text::caption(self.language.settings_switcher_shortcut_desc()))
                     .push(
                         self.settings_flex_row(vec![
-                                widget::container(widget::text::body("aura switcher").size(13))
+                                widget::container(widget::text::body(crate::appimage::switcher_command()).size(13))
                                     .padding([6, 12])
                                     .class(cosmic::theme::Container::Card)
                                     .into(),
@@ -1208,7 +1225,7 @@ impl AuraApp {
                 ], 12))
                 .padding([8, 10])
                 .width(Length::Fill)
-                .class(cosmic::theme::Container::Secondary),
+                .class(nested_settings_container_class()),
             );
         }
         if matches!(self.desktop_environment(), DesktopEnvironment::Cosmic | DesktopEnvironment::Gnome)

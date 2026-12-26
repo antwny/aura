@@ -1014,7 +1014,8 @@ fn run(
         .iter()
         .find_map(|output| output.spectrum.as_ref().map(|s| s.bars))
         .unwrap_or(56)
-        .clamp(8, 64);
+        .clamp(8, 64)
+        & !1;
     let (bars_rx, cava, cava_config) = if surfaces.iter().any(|s| s.kind == Kind::Spectrum) {
         match spawn_cava(bars_count) {
             Ok(value) => value,

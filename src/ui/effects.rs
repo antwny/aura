@@ -315,27 +315,28 @@ impl AuraApp {
 
     fn view_spectrum_card(&self) -> Element<'_, Message> {
         let lang = self.language;
+        let cava = crate::effects::cava_available();
         let mut body = widget::column::with_capacity(24)
             .spacing(12)
             .width(Length::Fill)
             .push(widget::text::caption(lang.settings_effects_spectrum_desc()).width(Length::Fill));
 
         if !self.config.spectrum_enabled {
+            body = body.push(widget::text::caption(if cava {
+                lang.settings_effects_spectrum_cava_hint()
+            } else {
+                lang.settings_effects_cava_missing()
+            }));
+            let toggle = widget::toggler(false);
             return self.effects_card(
                 lang.settings_effects_spectrum(),
                 "audio-x-generic-symbolic",
-                widget::toggler(self.config.spectrum_enabled)
-                    .on_toggle(Message::ToggleSpectrum)
-                    .into(),
-                body.push(widget::text::caption(
-                    lang.settings_effects_spectrum_cava_hint(),
-                ))
-                .into(),
+                toggle.on_toggle(Message::ToggleSpectrum).into(),
+                body.into(),
             );
         }
 
         let auto = self.config.spectrum_color_mode == SpectrumColorMode::Auto;
-        let cava = crate::effects::cava_available();
         body = body.push(
             widget::row::with_capacity(2)
                 .spacing(6)
@@ -553,9 +554,11 @@ impl AuraApp {
                 ));
         }
 
-        body = body.push(
-            widget::text::caption(lang.settings_effects_spectrum_cava_hint()).width(Length::Fill),
-        );
+        body = body.push(widget::text::caption(if cava {
+            lang.settings_effects_spectrum_cava_hint()
+        } else {
+            lang.settings_effects_cava_missing()
+        }).width(Length::Fill));
 
         self.effects_card(
             lang.settings_effects_spectrum(),
@@ -741,16 +744,10 @@ impl AuraApp {
             body = body.push(statuses);
         }
 
-        if self.config.parallax_enabled {
-            body = body
-                .push(
-                    widget::text::caption(lang.settings_effects_parallax_resources())
-                        .width(Length::Fill),
-                )
-                .push(widget::divider::horizontal::light())
-                // Required model actions must not depend on either disclosure state.
-                .push(self.view_effects_depth_model());
-        }
+        body = body
+            .push(widget::text::caption(lang.settings_effects_parallax_resources()).width(Length::Fill))
+            .push(widget::divider::horizontal::light())
+            .push(self.view_effects_depth_model());
 
         self.effects_card(
             lang.settings_effects_parallax(),

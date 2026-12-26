@@ -50,6 +50,19 @@ pub fn is_running_from_appimage() -> bool {
     appdir().is_some() && image_file().is_some()
 }
 
+/// Returns the command users can bind to a desktop shortcut for the HUD.
+/// AppImage paths are quoted as shell words so portable images work even when
+/// they live in a directory containing spaces.
+pub fn switcher_command() -> String {
+    if let Some(image) = image_file() {
+        let path = image.to_string_lossy();
+        let quoted = format!("'{}'", path.replace('\'', "'\\''"));
+        format!("{quoted} switcher")
+    } else {
+        "aura switcher".to_string()
+    }
+}
+
 pub fn is_appdir_active() -> bool {
     appdir().is_some()
 }

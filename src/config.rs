@@ -737,7 +737,8 @@ impl Config {
         cfg.parallax_strength = cfg.parallax_strength.clamp(0.1, 1.0);
         changed |= cfg.parallax_strength != old_parallax_strength;
         let old_spectrum_bars = cfg.spectrum_bars;
-        cfg.spectrum_bars = cfg.spectrum_bars.clamp(8, 64);
+        // CAVA requires an even bar count for stereo output.
+        cfg.spectrum_bars = cfg.spectrum_bars.clamp(8, 64) & !1;
         changed |= cfg.spectrum_bars != old_spectrum_bars;
         let old_spectrum_height = cfg.spectrum_height_pct;
         cfg.spectrum_height_pct = cfg.spectrum_height_pct.clamp(4, 60);

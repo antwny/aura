@@ -196,7 +196,8 @@ impl EffectsManager {
                     }
                 };
                 Spectrum {
-                    bars: config.spectrum_bars.clamp(8, 64),
+                    // CAVA's stereo output requires an even number of bars.
+                    bars: config.spectrum_bars.clamp(8, 64) & !1,
                     height_pct: config.spectrum_height_pct.clamp(4, 60),
                     color1,
                     color2,

@@ -145,7 +145,7 @@ fn outputs_are_unknown(outputs: &[MonitorOutput]) -> bool {
     outputs.is_empty() || (outputs.len() == 1 && outputs[0].name == "*")
 }
 
-fn is_static_image(path: &Path) -> bool {
+pub(crate) fn is_static_image(path: &Path) -> bool {
     path.extension()
         .and_then(|extension| extension.to_str())
         .map(|extension| {
@@ -3824,6 +3824,38 @@ impl cosmic::Application for AuraApp {
             }
 
             Message::ToggleParallax(enabled) => {
+                if enabled {
+                    if !crate::depth::model_present() {
+                        if matches!(
+                            &self.effects_model_status,
+                            EffectsModelStatus::Downloading { .. }
+                        ) {
+                            return self.notify_error(
+                                self.language.settings_effects_enable_model_downloading(),
+                            );
+                        }
+                        return self.notify_with_action(
+                            self.language.settings_effects_enable_model_required(),
+                            self.language.settings_effects_download_action(),
+                            Message::DownloadDepthModel,
+                        );
+                    }
+                    if !crate::depth::cpu_supports_avx()
+                        || !crate::effects::renderer_supported()
+                    {
+                        return self.notify_error(
+                            self.language.settings_effects_enable_unsupported(),
+                        );
+                    }
+                    if !self.config.wallpapers.values().any(|image| {
+                        let path = Path::new(image);
+                        path.is_file() && is_static_image(path)
+                    }) {
+                        return self.notify_error(
+                            self.language.settings_effects_enable_image_required(),
+                        );
+                    }
+                }
                 self.config.parallax_enabled = enabled;
                 if enabled {
                     self.depth_generation_failed.clear();
@@ -3852,13 +3884,18 @@ impl cosmic::Application for AuraApp {
             }
 
             Message::ToggleSpectrum(enabled) => {
+                if enabled && !crate::effects::cava_available() {
+                    return self.notify_error(
+                        self.language.settings_effects_enable_cava_required(),
+                    );
+                }
                 self.config.spectrum_enabled = enabled;
                 let _ = self.config.save();
                 return self.sync_effects();
             }
 
             Message::SetSpectrumBars(bars) => {
-                self.config.spectrum_bars = bars.clamp(8, 64);
+                self.config.spectrum_bars = bars.clamp(8, 64) & !1;
                 return self.schedule_effects_sync();
             }
 
@@ -5377,8 +5414,9 @@ impl cosmic::Application for AuraApp {
 
             Message::CopySwitcherCommand => {
                 let msg = self.language.settings_switcher_copied().to_string();
+                let command = crate::appimage::switcher_command();
                 return Task::batch([
-                    cosmic::iced::clipboard::write("aura switcher".to_string()),
+                    cosmic::iced::clipboard::write(command),
                     self.notify(msg),
                 ]);
             }
