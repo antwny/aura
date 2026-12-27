@@ -11,6 +11,7 @@
       <default>'[]'</default>
     </key>
     <key name="policy" type="s"><default>'{}'</default></key>
+    <key name="lyrics" type="s"><default>'{}'</default></key>
     <key name="pause-reasons" type="s"><default>'{}'</default></key>
     <key name="runtime" type="s"><default>'{}'</default></key>
     <key name="game-pids" type="s"><default>'[]'</default></key>

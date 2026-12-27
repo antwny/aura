@@ -4,5 +4,5 @@
   "description": "GNOME Shell wallpaper integration for Aura",
   "settings-schema": "io.github.antwny.aura.wallpaper",
   "shell-version": ["51"],
-  "version": 2
+  "version": 3
 }
