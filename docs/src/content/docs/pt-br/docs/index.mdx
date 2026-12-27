@@ -1,0 +1,38 @@
+---
+title: Documentação do Aura
+description: Instale, configure e use o Aura para gerenciar papéis de parede no Linux com Wayland.
+template: splash
+hero:
+  title: Sua área de trabalho, do seu jeito.
+  tagline: Aprenda a instalar o Aura, organizar papéis de parede e configurar sua área de trabalho Linux com Wayland.
+  actions:
+    - text: Primeiros passos
+      link: /aura/pt-br/docs/getting-started/
+      icon: right-arrow
+    - text: Ver no GitHub
+      link: https://github.com/antwny/aura
+      icon: external
+      variant: minimal
+---
+import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+O Aura é um aplicativo livre, escrito em Rust, para usar imagens e vídeos como papel de parede. Ele detecta o ambiente compatível e oferece biblioteca, rotação, áudio, cores e efeitos opcionais.
+
+<CardGrid>
+  <LinkCard title="Instalação" href="/aura/pt-br/docs/installation/" description="Instale o Aura, verifique os downloads e confira as dependências." />
+  <LinkCard title="Compatibilidade" href="/aura/pt-br/docs/compatibility/" description="Confira os ambientes, os backends e seus limites." />
+  <LinkCard title="Biblioteca e Explore" href="/aura/pt-br/docs/library/" description="Gerencie arquivos locais e pesquise papéis de parede nos catálogos." />
+  <LinkCard title="Configurações e efeitos" href="/aura/pt-br/docs/settings/" description="Configure reprodução, monitores, HUD, cores e efeitos." />
+</CardGrid>
+
+## Requisitos
+
+- Linux x86_64 com uma sessão Wayland.
+- Ambiente gráfico ou compositor compatível. O suporte a imagens e vídeos depende do backend.
+- Para o backend `mpvpaper`, instale `mpvpaper`; o FFmpeg gera miniaturas. GNOME e Plasma usam seus próprios componentes e bibliotecas multimídia.
+
+O aplicativo também oferece um modo estático. Confira a [compatibilidade](/aura/pt-br/docs/compatibility/) antes de instalar dependências opcionais.
+
+## Como acompanhar mudanças
+
+A versão do programa consta no [`Cargo.toml`](https://github.com/antwny/aura/blob/main/Cargo.toml). Consulte o [histórico de mudanças](https://github.com/antwny/aura/blob/main/CHANGELOG.md) e as [versões publicadas](https://github.com/antwny/aura/releases).

@@ -1,0 +1,22 @@
+---
+title: Efeitos
+description: Configure a paralaxe de profundidade e o espectro reativo ao áudio.
+---
+
+Os efeitos são opcionais e exigem recursos adicionais. Em **Efeitos**, escolha **Paralaxe de profundidade**, **Espectro** ou **Diagnóstico**. A disponibilidade depende do ambiente gráfico, do hardware e do backend.
+
+## Profundidade e paralaxe
+
+O efeito gera um mapa de profundidade de uma imagem estática e desloca suavemente o fundo conforme o ponteiro se move, sem interceptar cliques. O Aura baixa do Hugging Face o modelo ONNX quantizado Depth Anything V2 Small (cerca de 27 MB) e usa `aura-depth` para gerar os mapas locais. A primeira geração de cada imagem pode demorar; o mapa fica no cache para reutilização.
+
+O processamento requer CPU com AVX. Sem AVX, o Aura não baixa o modelo nem gera mapas. A paralaxe funciona no GNOME 51 com o componente do Aura e nos demais backends compatíveis. A interface indica quando o modelo está pendente, em geração, pausado, com erro ou incompatível. **Pausar quando o fundo estiver coberto** evita redesenhar a paralaxe quando janelas ocultam o fundo em ambientes que detectam essa condição; o espectro é independente. Remova o modelo e os mapas pelos controles de Efeitos.
+
+## Espectro de áudio
+
+O visualizador usa CAVA e oferece barras, ondas, pontos e espelhamento no topo ou na base da tela. Ajuste altura (4–60%), quantidade de barras (8–64, sempre par), opacidade, largura, brilho e cores. As cores podem vir do papel de parede, de duas cores escolhidas manualmente ou do ambiente gráfico. Sem áudio, aparece uma animação discreta. Se houver áudio sem barras, confira o CAVA e o diagnóstico do renderizador.
+
+Instale CAVA e ative **Efeitos → Espectro**. O CAVA precisa acessar a saída de áudio da sessão. O diagnóstico indica se o renderizador está ativo, desativado ou com erro.
+
+## Desempenho e pausa
+
+Paralaxe e espectro consomem recursos de CPU ou GPU. Se a interface perder fluidez, use a pausa por cobertura e reduza a altura, o número de barras ou a intensidade. As alterações são enviadas ao componente do ambiente gráfico; consulte **Diagnóstico** para conferir se o renderizador ficou ativo.

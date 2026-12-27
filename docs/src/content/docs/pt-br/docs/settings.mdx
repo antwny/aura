@@ -1,0 +1,38 @@
+---
+title: Configurações
+description: Consulte as principais opções de configuração do Aura.
+---
+
+O Aura tem seis categorias de configurações. Os nomes desta página são traduções descritivas; alterne entre espanhol, inglês e francês em **Geral e sistema**. O aplicativo migra o formato das configurações ao iniciar. Ajuste as preferências pela interface e evite editar o arquivo com o Aura aberto.
+
+## Geral e sistema
+
+Escolha o idioma, ative o início automático na sessão e gerencie as pastas de papéis de parede. O ícone da bandeja pode abrir o seletor HUD ou a janela principal. Fechar a janela não encerra o Aura se ele continuar na bandeja.
+
+## Ambiente e motor
+
+Escolha **Automático**, `mpvpaper`, GNOME, KDE Plasma ou **Estático**. A detecção automática seleciona GNOME no GNOME, KDE no Plasma e `mpvpaper` nas demais sessões. GNOME e Plasma oferecem controles para instalar ou verificar o componente do Aura. No Niri com DankMaterialShell, o Aura pode sincronizar a imagem da camada inferior com o DMS.
+
+No `mpvpaper`, escolha decodificação `auto-safe`, VA-API, NVDEC ou CPU e GPU automática, integrada ou dedicada. As opções dependem dos drivers e do sistema. Em caso de dúvida, mantenha o modo automático.
+
+## Energia
+
+A pausa por janelas, a pausa inteligente por jogos em tela cheia ou sessão bloqueada e a pausa ao usar bateria são independentes. Os modos de pausa por janelas são completa, maximizada, parcial e qualquer janela. O Aura exibe o estado do backend e pode desativar opções indisponíveis.
+
+Também é possível silenciar o papel de parede quando outro aplicativo reproduzir áudio via MPRIS. O reprodutor externo precisa anunciar seu estado no barramento da sessão.
+
+## Seletor rápido HUD
+
+Escolha os estilos **Classic**, **Cinematic** e **Honeycomb**, a posição e se o carrossel usa toda a biblioteca ou só favoritos. O ícone da bandeja pode abrir o seletor ou a janela principal. O Aura não registra atalhos globais: adicione `aura switcher` às configurações de atalhos do ambiente. `aura next`, `aura prev`, `aura toggle-pause` e `aura toggle-mute` também podem ser usados em atalhos.
+
+## Rotação automática de papéis de parede
+
+Ative a rotação, defina o intervalo em minutos, escolha ordem aleatória ou sequencial e, se quiser, limite a seleção a favoritos, vídeos ou imagens. Com duas ou mais saídas, **Uma imagem diferente em cada tela** usa um item por monitor. Desativar a opção aplica um único papel de parede na saída selecionada na Biblioteca.
+
+## Aparência e cores
+
+O tema aceita **Automático**, **Escuro**, **Claro** e **Manual**. O Aura pode alternar claro e escuro com base na paleta do fundo. Desative essa opção para fixar o modo. O Aura extrai cores do fundo para seu próprio destaque e pode aplicar o destaque do sistema no COSMIC. GNOME e Niri/DMS têm integrações próprias; em outros ambientes as cores podem afetar apenas o Aura.
+
+## Onde os dados ficam
+
+A configuração fica em `~/.config/aura/config.json` ou `$XDG_CONFIG_HOME/aura/config.json`. Downloads de Explore ficam em `~/Pictures/Wallpapers/Aura`. Dados temporários, miniaturas, modelo e mapas de profundidade usam `$XDG_CACHE_HOME/aura` ou `~/.cache/aura`. Apagar o cache não remove papéis de parede baixados.
