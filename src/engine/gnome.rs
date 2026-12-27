@@ -10,6 +10,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 pub const PROTOCOL: u64 = 2;
+/// Version of the embedded GNOME Shell component (keep in sync with metadata.json).
+pub const PLUGIN_VERSION: u64 = 3;
 pub const SESSION_RESTART_REQUIRED: &str = "GNOME_SESSION_RESTART_REQUIRED";
 static INSTALLED: AtomicBool = AtomicBool::new(false);
 static RUNTIME: OnceLock<Mutex<(Value, Option<Instant>)>> = OnceLock::new();
@@ -86,6 +88,26 @@ fn enqueue(key: &'static str, value: String) -> Result<(), String> {
     }).send((key, value)).map_err(|e| e.to_string())
 }
 
+pub(crate) fn lyrics_payload(config: &crate::config::Config) -> Value {
+    json!({
+        "enabled": config.lyrics_enabled,
+        "size": crate::config::clamp_lyrics_size(config.lyrics_size),
+        "width_pct": crate::config::clamp_lyrics_width(config.lyrics_width_pct),
+        "position": crate::config::clamp_lyrics_position(config.lyrics_position),
+        "position_x": crate::config::clamp_lyrics_position_x(config.lyrics_position_x),
+        "offset_ms": crate::config::clamp_lyrics_offset(config.lyrics_offset_ms),
+        "style": config.lyrics_style.as_str(),
+    })
+}
+
+/// True when the installed and running GNOME component understands the lyrics payload
+/// (same protocol and component version as the files embedded in this build).
+pub fn lyrics_component_ready() -> bool {
+    plugin_installed()
+        && plugin_enabled()
+        && runtime()["version"].as_u64() == Some(PLUGIN_VERSION)
+}
+
 pub fn sync_policy(config: &crate::config::Config) {
     let appimage = crate::appimage::is_running_from_appimage();
     let launcher = if appimage {
@@ -105,6 +127,7 @@ pub fn sync_policy(config: &crate::config::Config) {
         "effects_binary": binary.filter(|p| p.is_file()), "effects_appimage": appimage,
         "launcher": launcher.filter(|p| p.is_file()), "aura_pid": std::process::id()});
     let _ = enqueue("policy", variant_string(&policy.to_string()));
+    let _ = enqueue("lyrics", variant_string(&lyrics_payload(config).to_string()));
 }
 
 pub fn set_game_pids(pids: Vec<u32>) { let _ = enqueue("game-pids", variant_string(&json!(pids).to_string())); }
@@ -196,6 +219,7 @@ pub fn install_plugin() -> Result<(), String> {
         ("policy.js", include_bytes!("../../resources/gnome-wallpaper/policy.js")),
         ("renderer.js", include_bytes!("../../resources/gnome-wallpaper/renderer.js")),
         ("spectrum.js", include_bytes!("../../resources/gnome-wallpaper/spectrum.js")),
+        ("lyrics.js", include_bytes!("../../resources/gnome-wallpaper/lyrics.js")),
         ("schemas/io.github.antwny.aura.wallpaper.gschema.xml", include_bytes!("../../resources/gnome-wallpaper/schemas/io.github.antwny.aura.wallpaper.gschema.xml")),
     ];
     let mut schema_changed = !schema_dir().join("gschemas.compiled").is_file();
@@ -460,5 +484,93 @@ mod tests {
         let left_again = begin_request("eDP-1");
         assert!(!current_request("*", all));
         assert!(current_request("eDP-1", left_again));
+    }
+
+    fn approx(value: &Value, expected: f64) -> bool {
+        value.as_f64().is_some_and(|actual| (actual - expected).abs() < 1e-6)
+    }
+
+    #[test]
+    fn plugin_version_matches_metadata() {
+        let metadata = include_str!("../../resources/gnome-wallpaper/metadata.json");
+        assert!(metadata.contains(&format!("\"version\": {PLUGIN_VERSION}")));
+    }
+
+    #[test]
+    fn lyrics_payload_defaults() {
+        let payload = lyrics_payload(&crate::config::Config::default());
+        assert_eq!(payload["enabled"], json!(false));
+        assert!(approx(&payload["size"], 1.0));
+        assert_eq!(payload["width_pct"], json!(78));
+        assert!(approx(&payload["position"], 0.78));
+        assert!(approx(&payload["position_x"], 0.5));
+        assert_eq!(payload["offset_ms"], json!(0));
+        assert_eq!(payload["style"], json!("classic"));
+    }
+
+    #[test]
+    fn lyrics_payload_carries_enabled_values() {
+        let config = crate::config::Config {
+            lyrics_enabled: true,
+            lyrics_size: 1.25,
+            lyrics_width_pct: 64,
+            lyrics_position: 0.42,
+            lyrics_position_x: 0.31,
+            lyrics_offset_ms: -350,
+            lyrics_style: crate::config::LyricsStyle::Messages,
+            ..crate::config::Config::default()
+        };
+        let payload = lyrics_payload(&config);
+        assert_eq!(payload["enabled"], json!(true));
+        assert!(approx(&payload["size"], 1.25));
+        assert_eq!(payload["width_pct"], json!(64));
+        assert!(approx(&payload["position"], 0.42));
+        assert!(approx(&payload["position_x"], 0.31));
+        assert_eq!(payload["offset_ms"], json!(-350));
+        assert_eq!(payload["style"], json!("messages"));
+    }
+
+    #[test]
+    fn lyrics_payload_clamps_out_of_range_values() {
+        let config = crate::config::Config {
+            lyrics_size: 9.0,
+            lyrics_width_pct: 250,
+            lyrics_position: -1.0,
+            lyrics_position_x: 5.0,
+            lyrics_offset_ms: 12000,
+            ..crate::config::Config::default()
+        };
+        let high = lyrics_payload(&config);
+        assert!(approx(&high["size"], 1.8));
+        assert_eq!(high["width_pct"], json!(100));
+        assert!(approx(&high["position"], 0.1));
+        assert!(approx(&high["position_x"], 0.9));
+        assert_eq!(high["offset_ms"], json!(2000));
+
+        let config = crate::config::Config {
+            lyrics_size: 0.1,
+            lyrics_width_pct: 5,
+            lyrics_position: 4.0,
+            lyrics_position_x: -2.0,
+            lyrics_offset_ms: -9000,
+            ..crate::config::Config::default()
+        };
+        let low = lyrics_payload(&config);
+        assert!(approx(&low["size"], 0.3));
+        assert_eq!(low["width_pct"], json!(20));
+        assert!(approx(&low["position"], 0.9));
+        assert!(approx(&low["position_x"], 0.1));
+        assert_eq!(low["offset_ms"], json!(-2000));
+
+        let non_finite = crate::config::Config {
+            lyrics_size: f32::NAN,
+            lyrics_position: f32::INFINITY,
+            lyrics_position_x: f32::NAN,
+            ..crate::config::Config::default()
+        };
+        let payload = lyrics_payload(&non_finite);
+        assert!(approx(&payload["size"], 1.0));
+        assert!(approx(&payload["position"], 0.78));
+        assert!(approx(&payload["position_x"], 0.5));
     }
 }

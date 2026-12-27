@@ -5,6 +5,7 @@ import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk?version=4.0';
 import Gdk from 'gi://Gdk?version=4.0';
 import {PROTOCOL} from './policy.js';
+import {LyricsOverlay} from './lyrics.js';
 
 const connector = ARGV[0];
 const source = Gio.SettingsSchemaSource.new_from_directory(
@@ -12,7 +13,7 @@ const source = Gio.SettingsSchemaSource.new_from_directory(
 const settings = new Gio.Settings({settings_schema: source.lookup('io.github.antwny.aura.wallpaper', true)});
 const app = new Gtk.Application({application_id: 'io.github.antwny.aura.wallpaper.renderer',
     flags: Gio.ApplicationFlags.NON_UNIQUE});
-let picture, media, pending, pendingTimer = 0, watch = 0;
+let picture, media, pending, pendingTimer = 0, watch = 0, lyrics = null;
 let currentPath = '', currentVideo = false, lastTimestamp = -1, lastProgress = 0;
 let activePath = '', activeVideo = false;
 let recoveries = 0, lastRecovery = 0, failure = '', sequence = 0;
@@ -156,13 +157,19 @@ app.connect('activate', () => {
     }
     const geometry = monitor?.get_geometry();
     picture = new Gtk.Picture({hexpand: true, vexpand: true, can_target: false});
+    const overlay = new Gtk.Overlay({hexpand: true, vexpand: true, can_target: false});
+    overlay.set_child(picture);
+    lyrics = new LyricsOverlay({width: geometry?.width ?? 1920, height: geometry?.height ?? 1080});
+    overlay.add_overlay(lyrics.widget);
+    lyrics.configure(read('lyrics', {}));
     const window = new Gtk.ApplicationWindow({application: app,
         title: `aura-wallpaper:${connector}`, decorated: false, resizable: false,
         default_width: geometry?.width ?? 1920, default_height: geometry?.height ?? 1080});
-    window.set_child(picture);
+    window.set_child(overlay);
     window.present();
     settings.connect('changed::state', update);
     settings.connect('changed::pause-reasons', update);
+    settings.connect('changed::lyrics', () => lyrics?.configure(read('lyrics', {})));
     update();
     let ticks = 0;
     watch = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 250, () => {
@@ -197,5 +204,7 @@ app.connect('shutdown', () => {
     cancelPending();
     picture?.set_paintable(null);
     dispose(media);
+    lyrics?.destroy();
+    lyrics = null;
 });
 app.run([]);
