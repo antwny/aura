@@ -60,6 +60,11 @@ just build
 
 ### Testing
 
+For GNOME integration work, follow the staged
+[development and validation plan](resources/gnome-wallpaper/DEVELOPMENT.md).
+It includes baseline capture, development installation, layout, lifecycle and
+visual regression gates.
+
 ```bash
 # Fast, offline suite (what CI runs on every push/PR)
 just test
