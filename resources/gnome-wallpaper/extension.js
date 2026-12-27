@@ -305,7 +305,19 @@ export default class AuraWallpaper extends Extension {
         this.spectrum.attachBackground(name, monitor, container);
     }
 
+    isDesktopBackground(backgroundActor) {
+        const bgGroup = Main.layoutManager._backgroundGroup;
+        if (!bgGroup) return true;
+        for (let actor = backgroundActor; actor; actor = actor.get_parent?.()) {
+            if (actor === bgGroup) return true;
+        }
+        return false;
+    }
+
     trackWorkspaceBackground(backgroundActor) {
+        // Only the desktop background group: attaching the renderer clone to the
+        // overview WorkspaceBackground actors breaks the GNOME 51 overview allocation.
+        if (!this.isDesktopBackground(backgroundActor)) return;
         if (this.backgroundActors.has(backgroundActor)) return;
         this.backgroundActors.add(backgroundActor);
         const destroyId = backgroundActor.connect('destroy', () => {
