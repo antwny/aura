@@ -289,6 +289,19 @@ pub struct Config {
     pub spectrum_auto_pause: bool,
     #[serde(default)]
     pub spectrum_idle_animation: bool,
+    /// Synced lyrics overlay drawn by the GNOME renderer (MPRIS + LRCLIB).
+    #[serde(default)]
+    pub lyrics_enabled: bool,
+    #[serde(default = "default_lyrics_size")]
+    pub lyrics_size: f32,
+    #[serde(default = "default_lyrics_width")]
+    pub lyrics_width_pct: u32,
+    #[serde(default = "default_lyrics_position")]
+    pub lyrics_position: f32,
+    #[serde(default = "default_lyrics_position_x")]
+    pub lyrics_position_x: f32,
+    #[serde(default)]
+    pub lyrics_offset_ms: i32,
 }
 
 fn default_window_width() -> f32 {
@@ -329,6 +342,65 @@ fn default_spectrum_color2() -> String {
 
 fn default_spectrum_bar_width() -> u32 {
     76
+}
+
+pub const LYRICS_SIZE_MIN: f32 = 0.6;
+pub const LYRICS_SIZE_MAX: f32 = 1.8;
+pub const LYRICS_WIDTH_MIN: u32 = 40;
+pub const LYRICS_WIDTH_MAX: u32 = 100;
+pub const LYRICS_POSITION_MIN: f32 = 0.1;
+pub const LYRICS_POSITION_MAX: f32 = 0.9;
+pub const LYRICS_POSITION_X_MIN: f32 = 0.1;
+pub const LYRICS_POSITION_X_MAX: f32 = 0.9;
+pub const LYRICS_OFFSET_MIN: i32 = -2000;
+pub const LYRICS_OFFSET_MAX: i32 = 2000;
+
+fn default_lyrics_size() -> f32 {
+    1.0
+}
+
+fn default_lyrics_width() -> u32 {
+    78
+}
+
+fn default_lyrics_position() -> f32 {
+    0.78
+}
+
+fn default_lyrics_position_x() -> f32 {
+    0.5
+}
+
+pub fn clamp_lyrics_size(value: f32) -> f32 {
+    if value.is_finite() {
+        value.clamp(LYRICS_SIZE_MIN, LYRICS_SIZE_MAX)
+    } else {
+        default_lyrics_size()
+    }
+}
+
+pub fn clamp_lyrics_width(value: u32) -> u32 {
+    value.clamp(LYRICS_WIDTH_MIN, LYRICS_WIDTH_MAX)
+}
+
+pub fn clamp_lyrics_position(value: f32) -> f32 {
+    if value.is_finite() {
+        value.clamp(LYRICS_POSITION_MIN, LYRICS_POSITION_MAX)
+    } else {
+        default_lyrics_position()
+    }
+}
+
+pub fn clamp_lyrics_position_x(value: f32) -> f32 {
+    if value.is_finite() {
+        value.clamp(LYRICS_POSITION_X_MIN, LYRICS_POSITION_X_MAX)
+    } else {
+        default_lyrics_position_x()
+    }
+}
+
+pub fn clamp_lyrics_offset(value: i32) -> i32 {
+    value.clamp(LYRICS_OFFSET_MIN, LYRICS_OFFSET_MAX)
 }
 
 fn default_switcher_position() -> String {
@@ -581,11 +653,37 @@ impl Default for Config {
             spectrum_glow: true,
             spectrum_auto_pause: true,
             spectrum_idle_animation: false,
+            lyrics_enabled: false,
+            lyrics_size: default_lyrics_size(),
+            lyrics_width_pct: default_lyrics_width(),
+            lyrics_position: default_lyrics_position(),
+            lyrics_position_x: default_lyrics_position_x(),
+            lyrics_offset_ms: 0,
         }
     }
 }
 
 impl Config {
+    /// Clamp and sanitise the synced-lyrics overlay settings. Returns true when
+    /// anything changed.
+    pub fn normalize_lyrics(&mut self) -> bool {
+        let old_size = self.lyrics_size;
+        self.lyrics_size = clamp_lyrics_size(self.lyrics_size);
+        let old_width = self.lyrics_width_pct;
+        self.lyrics_width_pct = clamp_lyrics_width(self.lyrics_width_pct);
+        let old_position = self.lyrics_position;
+        self.lyrics_position = clamp_lyrics_position(self.lyrics_position);
+        let old_position_x = self.lyrics_position_x;
+        self.lyrics_position_x = clamp_lyrics_position_x(self.lyrics_position_x);
+        let old_offset = self.lyrics_offset_ms;
+        self.lyrics_offset_ms = clamp_lyrics_offset(self.lyrics_offset_ms);
+        self.lyrics_size != old_size
+            || self.lyrics_width_pct != old_width
+            || self.lyrics_position != old_position
+            || self.lyrics_position_x != old_position_x
+            || self.lyrics_offset_ms != old_offset
+    }
+
     /// Records `path` as active on `output`, keeping the map in step with the engine:
     /// "*" is the default for every monitor; per-output entries are overrides and
     /// never remove the default.
@@ -749,6 +847,7 @@ impl Config {
         let old_bar_width = cfg.spectrum_bar_width_pct;
         cfg.spectrum_bar_width_pct = cfg.spectrum_bar_width_pct.clamp(10, 100);
         changed |= cfg.spectrum_bar_width_pct != old_bar_width;
+        changed |= cfg.normalize_lyrics();
 
         if changed {
             let _ = cfg.save();
@@ -936,6 +1035,43 @@ mod tests {
         assert_eq!(cfg.spectrum_bar_width_pct, 76);
         assert!(cfg.spectrum_glow);
         assert_eq!(parse_hex_color(&cfg.spectrum_color1), Some([120, 190, 255]));
+        assert!(!cfg.lyrics_enabled);
+        assert_eq!(cfg.lyrics_size, 1.0);
+        assert_eq!(cfg.lyrics_width_pct, 78);
+        assert_eq!(cfg.lyrics_position, 0.78);
+        assert_eq!(cfg.lyrics_position_x, 0.5);
+        assert_eq!(cfg.lyrics_offset_ms, 0);
+    }
+
+    #[test]
+    fn test_lyrics_config_roundtrip_and_legacy_defaults() {
+        let cfg = Config {
+            lyrics_enabled: true,
+            lyrics_size: 1.25,
+            lyrics_width_pct: 64,
+            lyrics_position: 0.42,
+            lyrics_position_x: 0.31,
+            lyrics_offset_ms: -350,
+            ..Config::default()
+        };
+        let json = serde_json::to_string(&cfg).expect("serialize lyrics config");
+        let decoded: Config = serde_json::from_str(&json).expect("deserialize lyrics config");
+        assert!(decoded.lyrics_enabled);
+        assert_eq!(decoded.lyrics_size, 1.25);
+        assert_eq!(decoded.lyrics_width_pct, 64);
+        assert_eq!(decoded.lyrics_position, 0.42);
+        assert_eq!(decoded.lyrics_position_x, 0.31);
+        assert_eq!(decoded.lyrics_offset_ms, -350);
+
+        // Older configs without the lyrics keys get safe defaults.
+        let legacy: Config = serde_json::from_str("{\"current\":null,\"wallpapers\":{},\"dirs\":[],\"custom_videos\":[],\"output\":\"*\",\"scaling\":{},\"auto_theme\":true,\"rotation\":false,\"interval\":30,\"order\":\"random\",\"seq_index\":0,\"mute\":true,\"hwdec\":\"auto-safe\",\"smart_pause\":true,\"keep_running_on_close\":true}")
+            .expect("deserialize legacy config");
+        assert!(!legacy.lyrics_enabled);
+        assert_eq!(legacy.lyrics_size, 1.0);
+        assert_eq!(legacy.lyrics_width_pct, 78);
+        assert_eq!(legacy.lyrics_position, 0.78);
+        assert_eq!(legacy.lyrics_position_x, 0.5);
+        assert_eq!(legacy.lyrics_offset_ms, 0);
     }
 
     #[test]
@@ -1004,6 +1140,62 @@ mod tests {
         assert_eq!(cfg.current.as_deref(), Some("/d.mp4"));
         assert_eq!(cfg.wallpaper_for("DP-1"), Some("/d.mp4"));
         assert_eq!(cfg.wallpaper_for("HDMI-A-1"), Some("/c.mp4"));
+    }
+
+    #[test]
+    fn test_normalize_lyrics_clamps_and_is_idempotent() {
+        let mut cfg = Config {
+            lyrics_size: 9.0,
+            lyrics_width_pct: 250,
+            lyrics_position: -4.0,
+            lyrics_position_x: 4.0,
+            lyrics_offset_ms: 9000,
+            ..Config::default()
+        };
+        assert!(cfg.normalize_lyrics());
+        assert_eq!(cfg.lyrics_size, LYRICS_SIZE_MAX);
+        assert_eq!(cfg.lyrics_width_pct, LYRICS_WIDTH_MAX);
+        assert_eq!(cfg.lyrics_position, LYRICS_POSITION_MIN);
+        assert_eq!(cfg.lyrics_position_x, LYRICS_POSITION_X_MAX);
+        assert_eq!(cfg.lyrics_offset_ms, LYRICS_OFFSET_MAX);
+        assert!(!cfg.normalize_lyrics());
+
+        let mut low = Config {
+            lyrics_size: 0.0,
+            lyrics_width_pct: 0,
+            lyrics_position: 4.0,
+            lyrics_position_x: -4.0,
+            lyrics_offset_ms: -9000,
+            ..Config::default()
+        };
+        assert!(low.normalize_lyrics());
+        assert_eq!(low.lyrics_size, LYRICS_SIZE_MIN);
+        assert_eq!(low.lyrics_width_pct, LYRICS_WIDTH_MIN);
+        assert_eq!(low.lyrics_position, LYRICS_POSITION_MAX);
+        assert_eq!(low.lyrics_position_x, LYRICS_POSITION_X_MIN);
+        assert_eq!(low.lyrics_offset_ms, LYRICS_OFFSET_MIN);
+
+        let mut non_finite = Config {
+            lyrics_size: f32::NAN,
+            lyrics_position: f32::INFINITY,
+            lyrics_position_x: f32::NEG_INFINITY,
+            ..Config::default()
+        };
+        assert!(non_finite.normalize_lyrics());
+        assert_eq!(non_finite.lyrics_size, 1.0);
+        assert_eq!(non_finite.lyrics_position, 0.78);
+        assert_eq!(non_finite.lyrics_position_x, 0.5);
+        assert!(!non_finite.normalize_lyrics());
+
+        let mut valid = Config {
+            lyrics_size: 0.6,
+            lyrics_width_pct: 40,
+            lyrics_position: 0.9,
+            lyrics_position_x: 0.1,
+            lyrics_offset_ms: -2000,
+            ..Config::default()
+        };
+        assert!(!valid.normalize_lyrics());
     }
 
     #[test]
