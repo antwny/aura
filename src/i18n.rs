@@ -590,9 +590,9 @@ impl Language {
 
     pub fn settings_effects_desc(&self) -> &'static str {
         match self {
-            Language::Es => "Fondos con profundidad 3D que siguen el mouse y espectro de audio estilo CAVA.",
-            Language::En => "Mouse-following 3D depth wallpapers and a CAVA-style audio spectrum.",
-            Language::Fr => "Fonds à profondeur 3D qui suivent la souris et spectre audio façon CAVA.",
+            Language::Es => "Fondos con profundidad 3D que siguen el mouse, espectro de audio estilo CAVA y letras sincronizadas.",
+            Language::En => "Mouse-following 3D depth wallpapers, a CAVA-style audio spectrum, and synced lyrics.",
+            Language::Fr => "Fonds à profondeur 3D qui suivent la souris, spectre audio façon CAVA et paroles synchronisées.",
         }
     }
 
@@ -1297,11 +1297,43 @@ impl Language {
         }
     }
 
+    pub fn settings_effects_lyrics_unsupported(&self) -> &'static str {
+        match self {
+            Language::Es => "Las letras sincronizadas solo están disponibles en GNOME con el componente de Aura activo.",
+            Language::En => "Synced lyrics are only available on GNOME with Aura’s component active.",
+            Language::Fr => "Les paroles synchronisées ne sont disponibles que sous GNOME avec le composant d’Aura actif.",
+        }
+    }
+
+    pub fn settings_effects_lyrics_auto_pause(&self) -> &'static str {
+        match self {
+            Language::Es => "Pausar cuando el escritorio está cubierto",
+            Language::En => "Pause when desktop is covered",
+            Language::Fr => "Mettre en pause lorsque le bureau est couvert",
+        }
+    }
+
+    pub fn settings_effects_lyrics_auto_pause_desc(&self) -> &'static str {
+        match self {
+            Language::Es => "Oculta las letras y detiene la consulta y la sincronización cuando una ventana cubre el escritorio. Se reanudan al volver a mostrarlo.",
+            Language::En => "Hides the lyrics and stops polling and synchronization when a window covers the desktop. They resume when it is visible again.",
+            Language::Fr => "Masque les paroles et arrête l’interrogation et la synchronisation lorsqu’une fenêtre couvre le bureau. Elles reprennent dès qu’il redevient visible.",
+        }
+    }
+
     pub fn settings_effects_lyrics_parallax_notice(&self) -> &'static str {
         match self {
-            Language::Es => "Con Parallax de profundidad activo, las letras no se dibujan en fondos estáticos; los vídeos sí las muestran.",
+            Language::Es => "Con Paralaje de profundidad activo, las letras no se dibujan en fondos estáticos; los vídeos sí las muestran.",
             Language::En => "With Depth Parallax on, lyrics are not drawn on static wallpapers; videos still show them.",
             Language::Fr => "Avec la parallaxe de profondeur active, les paroles ne sont pas affichées sur les fonds statiques ; les vidéos les affichent toujours.",
+        }
+    }
+
+    pub fn settings_effects_lyrics_disable_parallax(&self) -> &'static str {
+        match self {
+            Language::Es => "Desactivar paralaje de profundidad",
+            Language::En => "Disable Depth Parallax",
+            Language::Fr => "Désactiver la parallaxe de profondeur",
         }
     }
 
@@ -2004,11 +2036,54 @@ impl Language {
         }
     }
 
-    pub fn about_developer_lbl(&self) -> &'static str {
+    pub fn about_contributors_title(&self) -> &'static str {
         match self {
-            Language::Es => "Desarrollador:",
-            Language::En => "Developer:",
-            Language::Fr => "Développeur :",
+            Language::Es => "Hecho con ♥ por",
+            Language::En => "Made with ♥ by",
+            Language::Fr => "Fait avec ♥ par",
+        }
+    }
+
+    pub fn about_contributors_more(&self, count: usize) -> String {
+        match self {
+            Language::Es if count == 1 => "y 1 colaborador más".to_string(),
+            Language::Es => format!("y {count} colaboradores más"),
+            Language::En if count == 1 => "and 1 other contributor".to_string(),
+            Language::En => format!("and {count} other contributors"),
+            Language::Fr if count == 1 => "et 1 autre contributeur".to_string(),
+            Language::Fr => format!("et {count} autres contributeurs"),
+        }
+    }
+
+    pub fn about_contributors_loading(&self) -> &'static str {
+        match self {
+            Language::Es => "Cargando colaboradores…",
+            Language::En => "Loading contributors…",
+            Language::Fr => "Chargement des contributeurs…",
+        }
+    }
+
+    pub fn about_contributors_unavailable(&self) -> &'static str {
+        match self {
+            Language::Es => "No se pudieron cargar los colaboradores desde GitHub.",
+            Language::En => "Couldn't load contributors from GitHub.",
+            Language::Fr => "Impossible de charger les contributeurs depuis GitHub.",
+        }
+    }
+
+    pub fn about_contributors_empty(&self) -> &'static str {
+        match self {
+            Language::Es => "Todavía no hay colaboradores para mostrar.",
+            Language::En => "No contributors to show yet.",
+            Language::Fr => "Aucun contributeur à afficher pour le moment.",
+        }
+    }
+
+    pub fn about_contributors_view_github(&self) -> &'static str {
+        match self {
+            Language::Es => "Ver en GitHub",
+            Language::En => "View on GitHub",
+            Language::Fr => "Voir sur GitHub",
         }
     }
 
@@ -4414,6 +4489,13 @@ mod tests {
             assert!(!lang.library_empty_title().is_empty());
             assert!(!lang.settings_title().is_empty());
             assert!(!lang.about_tagline().is_empty());
+            assert!(!lang.about_contributors_title().is_empty());
+            assert!(!lang.about_contributors_loading().is_empty());
+            assert!(!lang.about_contributors_unavailable().is_empty());
+            assert!(!lang.about_contributors_empty().is_empty());
+            assert!(!lang.about_contributors_view_github().is_empty());
+            assert!(!lang.about_contributors_more(1).is_empty());
+            assert!(!lang.about_contributors_more(3).is_empty());
             assert!(!lang.tray_switcher().is_empty());
             assert!(!lang.tray_open().is_empty());
             assert!(!lang.tray_status_paused().is_empty());
@@ -4573,7 +4655,11 @@ mod tests {
             assert!(!lang.settings_effects_lyrics_gnome_ready().is_empty());
             assert!(!lang.settings_effects_lyrics_gnome_only().is_empty());
             assert!(!lang.settings_effects_lyrics_gnome_restart().is_empty());
+            assert!(!lang.settings_effects_lyrics_unsupported().is_empty());
+            assert!(!lang.settings_effects_lyrics_auto_pause().is_empty());
+            assert!(!lang.settings_effects_lyrics_auto_pause_desc().is_empty());
             assert!(!lang.settings_effects_lyrics_parallax_notice().is_empty());
+            assert!(!lang.settings_effects_lyrics_disable_parallax().is_empty());
             assert!(!lang.settings_effects_lyrics_preview_hint().is_empty());
             assert!(!lang.settings_effects_lyrics_reset().is_empty());
             for index in 0..9 {
@@ -4584,6 +4670,19 @@ mod tests {
             assert!(!lang.settings_effects_lyrics_position().is_empty());
             assert!(!lang.settings_effects_lyrics_offset().is_empty());
         }
+    }
+
+    #[test]
+    fn test_contributors_strings() {
+        assert_eq!(Language::Es.about_contributors_title(), "Hecho con ♥ por");
+        assert_eq!(Language::En.about_contributors_title(), "Made with ♥ by");
+        assert_eq!(Language::Fr.about_contributors_title(), "Fait avec ♥ par");
+        assert_eq!(Language::Es.about_contributors_more(1), "y 1 colaborador más");
+        assert_eq!(Language::Es.about_contributors_more(12), "y 12 colaboradores más");
+        assert_eq!(Language::En.about_contributors_more(1), "and 1 other contributor");
+        assert_eq!(Language::En.about_contributors_more(12), "and 12 other contributors");
+        assert_eq!(Language::Fr.about_contributors_more(1), "et 1 autre contributeur");
+        assert_eq!(Language::Fr.about_contributors_more(12), "et 12 autres contributeurs");
     }
 
     #[test]
@@ -4618,6 +4717,14 @@ mod tests {
         assert_eq!(Language::En.settings_effects_lyrics_preset(4), "Center");
         assert_eq!(Language::Es.settings_effects_lyrics_preset(0), "Arriba izq.");
         assert_eq!(Language::Fr.settings_effects_lyrics_preset(8), "Bas droite");
+        assert_eq!(
+            Language::En.settings_effects_lyrics_auto_pause(),
+            "Pause when desktop is covered"
+        );
+        assert_eq!(
+            Language::Es.settings_effects_lyrics_auto_pause(),
+            "Pausar cuando el escritorio está cubierto"
+        );
     }
 
     #[test]

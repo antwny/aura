@@ -28,6 +28,19 @@ function choice() {
 function reasons() {
     return read('pause-reasons', {})[connector] ?? (choice()?.paused ? ['manual'] : []);
 }
+function lyricsPaused(cfg) {
+    const state = read('effect-paused', {});
+    const forced = Array.isArray(state?.forced) ? state.forced : [];
+    const paused = Array.isArray(state?.paused) ? state.paused : [];
+    return forced.includes(connector) ||
+        (cfg?.auto_pause !== false && paused.includes(connector));
+}
+function applyLyrics() {
+    if (!lyrics) return;
+    const raw = read('lyrics', {});
+    const cfg = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    lyrics.configure({...cfg, paused: lyricsPaused(cfg)});
+}
 function shouldPlay() { return Boolean(choice()?.path) && reasons().length === 0; }
 function report() {
     print(JSON.stringify({protocol: PROTOCOL, path: activePath, video: activeVideo,
@@ -161,7 +174,7 @@ app.connect('activate', () => {
     overlay.set_child(picture);
     lyrics = new LyricsOverlay({width: geometry?.width ?? 1920, height: geometry?.height ?? 1080});
     overlay.add_overlay(lyrics.widget);
-    lyrics.configure(read('lyrics', {}));
+    applyLyrics();
     const window = new Gtk.ApplicationWindow({application: app,
         title: `aura-wallpaper:${connector}`, decorated: false, resizable: false,
         default_width: geometry?.width ?? 1920, default_height: geometry?.height ?? 1080});
@@ -169,7 +182,8 @@ app.connect('activate', () => {
     window.present();
     settings.connect('changed::state', update);
     settings.connect('changed::pause-reasons', update);
-    settings.connect('changed::lyrics', () => lyrics?.configure(read('lyrics', {})));
+    settings.connect('changed::lyrics', applyLyrics);
+    settings.connect('changed::effect-paused', applyLyrics);
     update();
     let ticks = 0;
     watch = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 250, () => {

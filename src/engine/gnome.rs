@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 
 pub const PROTOCOL: u64 = 2;
 /// Version of the embedded GNOME Shell component (keep in sync with metadata.json).
-pub const PLUGIN_VERSION: u64 = 3;
+pub const PLUGIN_VERSION: u64 = 4;
 pub const SESSION_RESTART_REQUIRED: &str = "GNOME_SESSION_RESTART_REQUIRED";
 static INSTALLED: AtomicBool = AtomicBool::new(false);
 static RUNTIME: OnceLock<Mutex<(Value, Option<Instant>)>> = OnceLock::new();
@@ -96,6 +96,7 @@ pub(crate) fn lyrics_payload(config: &crate::config::Config) -> Value {
         "position": crate::config::clamp_lyrics_position(config.lyrics_position),
         "position_x": crate::config::clamp_lyrics_position_x(config.lyrics_position_x),
         "offset_ms": crate::config::clamp_lyrics_offset(config.lyrics_offset_ms),
+        "auto_pause": config.lyrics_auto_pause,
     })
 }
 
@@ -510,6 +511,7 @@ mod tests {
         assert!(approx(&payload["position"], 0.78));
         assert!(approx(&payload["position_x"], 0.5));
         assert_eq!(payload["offset_ms"], json!(0));
+        assert_eq!(payload["auto_pause"], json!(true));
     }
 
     #[test]
@@ -521,6 +523,7 @@ mod tests {
             lyrics_position: 0.42,
             lyrics_position_x: 0.31,
             lyrics_offset_ms: -350,
+            lyrics_auto_pause: false,
             ..crate::config::Config::default()
         };
         let payload = lyrics_payload(&config);
@@ -530,6 +533,7 @@ mod tests {
         assert!(approx(&payload["position"], 0.42));
         assert!(approx(&payload["position_x"], 0.31));
         assert_eq!(payload["offset_ms"], json!(-350));
+        assert_eq!(payload["auto_pause"], json!(false));
     }
 
     #[test]

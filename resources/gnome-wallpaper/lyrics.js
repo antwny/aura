@@ -13,7 +13,7 @@
 // Usage:
 //   const lyrics = new LyricsOverlay({width: monitorW, height: monitorH});
 //   gtkOverlay.add_overlay(lyrics.widget);
-//   lyrics.configure({enabled, size, width_pct, position, offset_ms}); // at startup and on change
+//   lyrics.configure({enabled, paused, auto_pause, size, width_pct, position, position_x, offset_ms}); // at startup and on change
 //   lyrics.destroy(); // on shutdown
 
 import Gio from 'gi://Gio';
@@ -53,6 +53,8 @@ const UPCOMING_ALPHA = 42; // percent, for words not sung yet
 
 export const DEFAULT_CONFIG = Object.freeze({
     enabled: false,
+    auto_pause: true,
+    paused: false,
     size: 1.0,
     width_pct: 78,
     position: 0.78,
@@ -90,6 +92,8 @@ export function clampConfig(cfg) {
     const c = cfg && typeof cfg === 'object' ? cfg : {};
     return {
         enabled: boolOr(c.enabled, false),
+        auto_pause: boolOr(c.auto_pause, DEFAULT_CONFIG.auto_pause),
+        paused: boolOr(c.paused, DEFAULT_CONFIG.paused),
         size: clamp(numOr(c.size, DEFAULT_CONFIG.size), 0.6, 1.8),
         width_pct: Math.round(clamp(numOr(c.width_pct, DEFAULT_CONFIG.width_pct), 40, 100)),
         position: clamp(numOr(c.position, DEFAULT_CONFIG.position), 0.1, 0.9),
@@ -948,16 +952,18 @@ export class LyricsOverlay {
     }
 
     /**
-     * Apply a lyrics config object `{enabled, size, width_pct, position, offset_ms}`.
-     * Safe to call at startup and on every GSettings change; while disabled the
-     * overlay holds no timers, no D-Bus polls and no network requests.
+     * Apply a lyrics config object `{enabled, paused, auto_pause, size, width_pct,
+     * position, position_x, offset_ms}`. Safe to call at startup and on every
+     * GSettings change; while disabled or paused the overlay holds no timers, no
+     * D-Bus polls and no network requests, and the widget stays hidden. Resuming
+     * restarts the MPRIS poll and reuses Aura's in-memory/disk LRCLIB cache.
      */
     configure(cfg) {
         if (this._destroyed) return;
         const next = clampConfig(cfg);
         const prev = this._cfg;
         this._cfg = next;
-        if (!next.enabled) {
+        if (!next.enabled || next.paused) {
             if (this._running) this._stop();
             return;
         }

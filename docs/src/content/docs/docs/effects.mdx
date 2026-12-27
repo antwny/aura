@@ -3,7 +3,7 @@ title: Efectos
 description: Configura parallax de profundidad, espectro reactivo al audio y letras sincronizadas.
 ---
 
-Los efectos son opcionales y requieren recursos adicionales. Abre **Efectos** para cambiar entre **Paralaje de profundidad**, **Espectro** y **Diagnóstico**. La disponibilidad depende del escritorio, el hardware y el backend; comprueba los estados que muestra la aplicación.
+Los efectos son opcionales y requieren recursos adicionales. Abre **Efectos** para cambiar entre **Paralaje de profundidad**, **Espectro**, **Letras** y **Diagnóstico**. La disponibilidad depende del escritorio, el hardware y el backend; comprueba los estados que muestra la aplicación.
 
 ## Profundidad y parallax
 
@@ -19,11 +19,11 @@ Instala CAVA en el sistema y activa el efecto desde **Efectos → Espectro**. El
 
 ## Letras sincronizadas
 
-En GNOME 51, **Letras** en la barra lateral dibuja la letra de la canción que está sonando sobre el fondo mediante el componente de Aura para GNOME. Aura lee los metadatos y la posición de reproducción de cualquier reproductor MPRIS activo que los publique (por ejemplo, la app de escritorio de Spotify, Rhythmbox o VLC) y obtiene las letras sincronizadas de la base pública LRCLIB; las letras encontradas se guardan en `$XDG_CACHE_HOME/aura/lyrics` (normalmente `~/.cache/aura/lyrics`) para las siguientes reproducciones.
+En GNOME 51, **Efectos → Letras** dibuja la letra de la canción que está sonando sobre el fondo mediante el componente de Aura para GNOME. Aura lee los metadatos y la posición de reproducción de cualquier reproductor MPRIS activo que los publique (por ejemplo, la app de escritorio de Spotify, Rhythmbox o VLC) y obtiene las letras sincronizadas de la base pública LRCLIB; las letras encontradas se guardan en `$XDG_CACHE_HOME/aura/lyrics` (normalmente `~/.cache/aura/lyrics`) para las siguientes reproducciones.
 
-Las palabras se van iluminando a medida que avanza la canción, con la línea anterior y la siguiente, más pequeñas, encima y debajo. Arrastra las letras a cualquier punto de la vista previa de la página **Letras** para moverlas (o usa los 9 preajustes de posición y Restablecer), y ajusta el tamaño del texto (60–180 %), el ancho máximo (40–100 %) y el desfase de sincronización (±2000 ms) para adaptarlas al fondo. La letra se dibuja en todas las pantallas donde Aura muestra un fondo y sigue la posición de reproducción, incluso en pausa. Las letras no se dibujan mientras Parallax de profundidad está activo en un fondo estático; los fondos de vídeo sí las muestran. Tras actualizar Aura, cierra sesión y vuelve a entrar una vez (o vuelve a aplicar el fondo) para que el componente de GNOME coincida con la aplicación.
+Las palabras se van iluminando a medida que avanza la canción, con la línea anterior y la siguiente, más pequeñas, encima y debajo. Arrastra las letras a cualquier punto de la vista previa de la pestaña **Letras** para moverlas (o usa los 9 preajustes de posición y Restablecer), y ajusta el tamaño del texto (60–180 %), el ancho máximo (40–100 %) y el desfase de sincronización (±2000 ms) para adaptarlas al fondo. La opción **Pausar cuando el escritorio está cubierto** oculta las letras y detiene la consulta y la sincronización mientras una ventana cubre el escritorio; se reanudan al volver a mostrarlo. La letra se dibuja en todas las pantallas donde Aura muestra un fondo y sigue la posición de reproducción, incluso en pausa. Las letras no se dibujan mientras Paralaje de profundidad está activo en un fondo estático; los fondos de vídeo sí las muestran, y la pestaña **Letras** avisa del conflicto con un botón para **Desactivar paralaje de profundidad**. Tras actualizar Aura, cierra sesión y vuelve a entrar una vez (o vuelve a aplicar el fondo) para que el componente de GNOME coincida con la aplicación.
 
-No requiere cuenta ni clave de API, pero la primera consulta de una canción necesita conexión a internet; si LRCLIB no tiene letra sincronizada para una pista, no se dibuja nada. Para buscar la letra, Aura envía a LRCLIB (lrclib.net) el título, el artista, el álbum y la duración de la pista. En otros escritorios la pestaña sigue disponible y conserva tus ajustes, pero no se dibuja ninguna letra.
+No requiere cuenta ni clave de API, pero la primera consulta de una canción necesita conexión a internet; si LRCLIB no tiene letra sincronizada para una pista, no se dibuja nada. Para buscar la letra, Aura envía a LRCLIB (lrclib.net) el título, el artista, el álbum y la duración de la pista. En otros escritorios la pestaña explica que la letra solo está disponible en GNOME y no permite activarla; si ya estaba activada, la configuración se conserva para cuando uses GNOME, pero no se dibuja ninguna letra.
 
 ## Rendimiento y pausa
 

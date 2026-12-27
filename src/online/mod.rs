@@ -11,6 +11,7 @@ pub mod bing;
 pub mod wallhaven;
 pub mod minimalistic;
 pub mod updater;
+pub mod contributors;
 
 pub use models::{OnlineSource, OnlineWallpaperItem};
 pub use cache::{

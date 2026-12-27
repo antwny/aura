@@ -302,6 +302,8 @@ pub struct Config {
     pub lyrics_position_x: f32,
     #[serde(default)]
     pub lyrics_offset_ms: i32,
+    #[serde(default = "default_true")]
+    pub lyrics_auto_pause: bool,
 }
 
 fn default_window_width() -> f32 {
@@ -659,6 +661,7 @@ impl Default for Config {
             lyrics_position: default_lyrics_position(),
             lyrics_position_x: default_lyrics_position_x(),
             lyrics_offset_ms: 0,
+            lyrics_auto_pause: true,
         }
     }
 }
@@ -1041,6 +1044,7 @@ mod tests {
         assert_eq!(cfg.lyrics_position, 0.78);
         assert_eq!(cfg.lyrics_position_x, 0.5);
         assert_eq!(cfg.lyrics_offset_ms, 0);
+        assert!(cfg.lyrics_auto_pause);
     }
 
     #[test]
@@ -1052,6 +1056,7 @@ mod tests {
             lyrics_position: 0.42,
             lyrics_position_x: 0.31,
             lyrics_offset_ms: -350,
+            lyrics_auto_pause: false,
             ..Config::default()
         };
         let json = serde_json::to_string(&cfg).expect("serialize lyrics config");
@@ -1062,6 +1067,7 @@ mod tests {
         assert_eq!(decoded.lyrics_position, 0.42);
         assert_eq!(decoded.lyrics_position_x, 0.31);
         assert_eq!(decoded.lyrics_offset_ms, -350);
+        assert!(!decoded.lyrics_auto_pause);
 
         // Older configs without the lyrics keys get safe defaults.
         let legacy: Config = serde_json::from_str("{\"current\":null,\"wallpapers\":{},\"dirs\":[],\"custom_videos\":[],\"output\":\"*\",\"scaling\":{},\"auto_theme\":true,\"rotation\":false,\"interval\":30,\"order\":\"random\",\"seq_index\":0,\"mute\":true,\"hwdec\":\"auto-safe\",\"smart_pause\":true,\"keep_running_on_close\":true}")
@@ -1072,6 +1078,7 @@ mod tests {
         assert_eq!(legacy.lyrics_position, 0.78);
         assert_eq!(legacy.lyrics_position_x, 0.5);
         assert_eq!(legacy.lyrics_offset_ms, 0);
+        assert!(legacy.lyrics_auto_pause);
     }
 
     #[test]

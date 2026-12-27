@@ -13,6 +13,9 @@
     <key name="policy" type="s"><default>'{}'</default></key>
     <key name="lyrics" type="s"><default>'{}'</default></key>
     <key name="pause-reasons" type="s"><default>'{}'</default></key>
+    <key name="effect-paused" type="s">
+      <default>'{"paused":[],"forced":[]}'</default>
+    </key>
     <key name="runtime" type="s"><default>'{}'</default></key>
     <key name="game-pids" type="s"><default>'[]'</default></key>
     <key name="on-battery" type="b"><default>false</default></key>

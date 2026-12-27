@@ -142,6 +142,7 @@ export default class AuraWallpaper extends Extension {
             this.releaseBackgroundLayer(actor, layer);
         this.backgroundLayers.clear();
         this.spectrum = null;
+        this.settings.set_string('effect-paused', JSON.stringify({paused: [], forced: []}));
         this.settings.set_string('runtime', JSON.stringify({protocol: PROTOCOL, active: false}));
         this.indicator.destroy();
         this.indicator = null;
@@ -482,6 +483,12 @@ export default class AuraWallpaper extends Extension {
         const paused = JSON.stringify(Object.keys(reasons).filter(name => reasons[name].length));
         if (this.settings.get_string('paused-monitors') !== paused)
             this.settings.set_string('paused-monitors', paused);
+        const effectState = JSON.stringify({
+            paused: [...effectPaused].sort(),
+            forced: [...forced].sort(),
+        });
+        if (this.settings.get_string('effect-paused') !== effectState)
+            this.settings.set_string('effect-paused', effectState);
         this.spectrum?.setShellPaused(effectPaused, forced);
         this.updateMenu();
     }

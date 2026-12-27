@@ -160,6 +160,7 @@ impl AuraApp {
         let content = match self.selected_effects_tab {
             EffectsTab::Parallax => self.view_parallax_card(),
             EffectsTab::Spectrum => self.view_spectrum_card(),
+            EffectsTab::Lyrics => self.view_lyrics_card(),
             EffectsTab::Diagnostics => self.view_effects_renderer_card(),
         };
 
@@ -183,29 +184,6 @@ impl AuraApp {
             .into()
     }
 
-    pub(crate) fn view_lyrics_page(&self) -> Element<'_, Message> {
-        let compact = self.window_width < 620.0;
-        let spacing = if compact { 12 } else { 18 };
-        let lang = self.language;
-
-        widget::column::with_capacity(2)
-            .spacing(spacing)
-            .width(Length::Fill)
-            .height(Length::Fill)
-            .push(
-                widget::column::with_capacity(2)
-                    .spacing(4)
-                    .push(widget::text::title2(lang.nav_lyrics()))
-                    .push(widget::text::caption(lang.settings_effects_lyrics_desc())),
-            )
-            .push(
-                widget::scrollable(self.view_lyrics_card())
-                    .width(Length::Fill)
-                    .height(Length::Fill),
-            )
-            .into()
-    }
-
     fn view_effects_tab_bar(&self) -> Element<'_, Message> {
         let lang = self.language;
         let mut tabs = Vec::with_capacity(EffectsTab::ALL.len());
@@ -213,6 +191,7 @@ impl AuraApp {
             let (label, icon) = match tab {
                 EffectsTab::Parallax => (lang.settings_effects_parallax(), "image-x-generic-symbolic"),
                 EffectsTab::Spectrum => (lang.settings_effects_spectrum(), "audio-x-generic-symbolic"),
+                EffectsTab::Lyrics => (lang.settings_effects_lyrics(), "text-x-generic-symbolic"),
                 EffectsTab::Diagnostics => (lang.settings_effects_diagnostics(), "utilities-system-monitor-symbolic"),
             };
             let button = if tab == self.selected_effects_tab {
@@ -596,9 +575,35 @@ impl AuraApp {
     fn view_lyrics_card(&self) -> Element<'_, Message> {
         let lang = self.language;
         let compact = self.window_width < 620.0;
+        let gnome = self.desktop_environment() == crate::engine::DesktopEnvironment::Gnome;
         let mut body = widget::column::with_capacity(6)
             .spacing(12)
             .width(Length::Fill);
+
+        if !gnome {
+            body = body.push(
+                widget::row::with_capacity(2)
+                    .spacing(8)
+                    .align_y(Alignment::Center)
+                    .push(widget::icon::from_name("dialog-warning-symbolic").size(16))
+                    .push(
+                        widget::text::caption(lang.settings_effects_lyrics_unsupported())
+                            .width(Length::Fill),
+                    ),
+            );
+            if self.config.lyrics_enabled {
+                body = body.push(
+                    widget::text::caption(lang.settings_effects_lyrics_gnome_only())
+                        .width(Length::Fill),
+                );
+            }
+            return self.effects_card(
+                lang.settings_effects_lyrics(),
+                "text-x-generic-symbolic",
+                widget::toggler(false).into(),
+                body.into(),
+            );
+        }
 
         if !self.config.lyrics_enabled {
             body = body.push(
@@ -614,29 +619,51 @@ impl AuraApp {
             );
         }
 
-        let gnome = self.desktop_environment() == crate::engine::DesktopEnvironment::Gnome;
-        let ready = gnome && crate::engine::gnome::lyrics_component_ready();
+        let ready = crate::engine::gnome::lyrics_component_ready();
         let readiness = if ready {
             lang.settings_effects_lyrics_gnome_ready()
-        } else if gnome {
-            lang.settings_effects_lyrics_gnome_restart()
         } else {
-            lang.settings_effects_lyrics_gnome_only()
+            lang.settings_effects_lyrics_gnome_restart()
         };
-        body = body.push(
-            widget::row::with_capacity(2)
-                .spacing(6)
-                .align_y(Alignment::Center)
-                .push(
-                    widget::icon::from_name(if ready {
-                        "emblem-ok-symbolic"
-                    } else {
-                        "dialog-warning-symbolic"
-                    })
-                    .size(14),
-                )
-                .push(widget::text::caption(readiness)),
-        ).push(widget::divider::horizontal::light());
+        body = body
+            .push(
+                widget::row::with_capacity(2)
+                    .spacing(6)
+                    .align_y(Alignment::Center)
+                    .push(
+                        widget::icon::from_name(if ready {
+                            "emblem-ok-symbolic"
+                        } else {
+                            "dialog-warning-symbolic"
+                        })
+                        .size(14),
+                    )
+                    .push(widget::text::caption(readiness)),
+            )
+            .push(widget::divider::horizontal::light())
+            .push(
+                widget::row::with_capacity(2)
+                    .spacing(14)
+                    .align_y(Alignment::Center)
+                    .push(
+                        widget::column::with_capacity(2)
+                            .spacing(3)
+                            .width(Length::Fill)
+                            .push(widget::text::body(
+                                lang.settings_effects_lyrics_auto_pause(),
+                            ))
+                            .push(
+                                widget::text::caption(
+                                    lang.settings_effects_lyrics_auto_pause_desc(),
+                                )
+                                .width(Length::Fill),
+                            ),
+                    )
+                    .push(
+                        widget::toggler(self.config.lyrics_auto_pause)
+                            .on_toggle(Message::ToggleLyricsAutoPause),
+                    ),
+            );
 
         // Left column: interactive preview, position readout, presets.
         let position_row = widget::row::with_capacity(2)
@@ -752,13 +779,27 @@ impl AuraApp {
 
         if self.config.parallax_enabled {
             sliders = sliders.push(
-                widget::row::with_capacity(2)
+                widget::column::with_capacity(2)
                     .spacing(6)
-                    .align_y(Alignment::Center)
-                    .push(widget::icon::from_name("dialog-warning-symbolic").size(14))
-                    .push(widget::text::caption(
-                        lang.settings_effects_lyrics_parallax_notice(),
-                    )),
+                    .width(Length::Fill)
+                    .push(
+                        widget::row::with_capacity(2)
+                            .spacing(6)
+                            .align_y(Alignment::Center)
+                            .push(widget::icon::from_name("dialog-warning-symbolic").size(14))
+                            .push(
+                                widget::text::caption(
+                                    lang.settings_effects_lyrics_parallax_notice(),
+                                )
+                                .width(Length::Fill),
+                            ),
+                    )
+                    .push(
+                        widget::button::standard(
+                            lang.settings_effects_lyrics_disable_parallax(),
+                        )
+                        .on_press(Message::ToggleParallax(false)),
+                    ),
             );
         }
 
@@ -773,6 +814,7 @@ impl AuraApp {
             );
         } else {
             body = body
+                .push(widget::divider::horizontal::light())
                 .push(left_col)
                 .push(widget::divider::horizontal::light())
                 .push(sliders);

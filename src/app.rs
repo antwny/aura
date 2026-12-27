@@ -174,7 +174,6 @@ pub enum Page {
     Explore,
     Monitors,
     Effects,
-    Lyrics,
     Settings,
     About,
 }
@@ -206,11 +205,12 @@ pub enum EffectsTab {
     #[default]
     Parallax,
     Spectrum,
+    Lyrics,
     Diagnostics,
 }
 
 impl EffectsTab {
-    pub const ALL: [Self; 3] = [Self::Parallax, Self::Spectrum, Self::Diagnostics];
+    pub const ALL: [Self; 4] = [Self::Parallax, Self::Spectrum, Self::Lyrics, Self::Diagnostics];
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -317,6 +317,7 @@ pub enum Message {
     OpenEffectsLog,
     ToggleSpectrum(bool),
     ToggleLyrics(bool),
+    ToggleLyricsAutoPause(bool),
     SetLyricsSize(f32),
     SetLyricsWidth(u32),
     SetLyricsPosition { x: f32, y: f32 },
@@ -484,6 +485,8 @@ pub enum Message {
     OpenGitHub,
     OpenYouTube,
     OpenPayPal,
+    OpenUrl(String),
+    ContributorsLoaded(Result<Vec<crate::online::contributors::Contributor>, String>),
     TrayAction(crate::tray::TrayAction),
     ShowMainWindow,
     WindowCloseRequested(cosmic::iced::window::Id),
@@ -860,6 +863,7 @@ pub struct AuraApp {
     pub(crate) online_thumbs: std::collections::HashMap<String, PathBuf>,
     pub(crate) online_thumb_failures: std::collections::HashSet<String>,
     pub(crate) http_client: reqwest::Client,
+    pub(crate) contributors: crate::online::contributors::ContributorsState,
     pub(crate) bing_page: u32,
     pub(crate) wallhaven_page: u32,
     pub(crate) wallhaven_category: String,
@@ -1063,7 +1067,7 @@ impl AuraApp {
         }
     }
 
-    fn nav_entries(&self) -> [(&'static str, &'static str, Page); 7] {
+    fn nav_entries(&self) -> [(&'static str, &'static str, Page); 6] {
         [
             (
                 "video-x-generic-symbolic",
@@ -1081,11 +1085,6 @@ impl AuraApp {
                 Page::Monitors,
             ),
             ("fire-symbolic", self.language.nav_effects(), Page::Effects),
-            (
-                "audio-x-generic-symbolic",
-                self.language.nav_lyrics(),
-                Page::Lyrics,
-            ),
             (
                 "preferences-system-symbolic",
                 self.language.nav_settings(),
@@ -1107,7 +1106,6 @@ impl AuraApp {
             Page::Explore => include_str!("../resources/icons/sidebar/search.svg"),
             Page::Monitors => include_str!("../resources/icons/sidebar/monitor.svg"),
             Page::Effects => include_str!("../resources/icons/sidebar/sparkles.svg"),
-            Page::Lyrics => include_str!("../resources/icons/sidebar/music.svg"),
             Page::Settings => include_str!("../resources/icons/sidebar/settings.svg"),
             Page::About => include_str!("../resources/icons/sidebar/info.svg"),
         };
@@ -3042,6 +3040,7 @@ impl cosmic::Application for AuraApp {
             online_thumbs: std::collections::HashMap::new(),
             online_thumb_failures: std::collections::HashSet::new(),
             http_client: reqwest::Client::new(),
+            contributors: crate::online::contributors::ContributorsState::default(),
             bing_page: 1,
             wallhaven_page: 1,
             wallhaven_category: "110".into(),
@@ -3919,9 +3918,31 @@ impl cosmic::Application for AuraApp {
             }
 
             Message::ToggleLyrics(enabled) => {
+                if enabled
+                    && self.desktop_environment() != DesktopEnvironment::Gnome
+                {
+                    return self.notify_error(
+                        self.language.settings_effects_lyrics_unsupported(),
+                    );
+                }
                 self.config.lyrics_enabled = enabled;
                 let _ = self.config.save();
-                return self.sync_effects();
+                let sync = self.sync_effects();
+                if enabled && self.config.parallax_enabled {
+                    let notice = self.notify_with_action(
+                        self.language.settings_effects_lyrics_parallax_notice(),
+                        self.language.settings_effects_lyrics_disable_parallax(),
+                        Message::ToggleParallax(false),
+                    );
+                    return Task::batch([sync, notice]);
+                }
+                return sync;
+            }
+
+            Message::ToggleLyricsAutoPause(enabled) => {
+                self.config.lyrics_auto_pause = enabled;
+                let _ = self.config.save();
+                self.sync_effects_renderer();
             }
 
             Message::SetLyricsSize(size) => {
@@ -5593,6 +5614,23 @@ impl cosmic::Application for AuraApp {
 
             Message::OpenPayPal => {
                 let _ = open::that_detached("https://www.paypal.com/donate/?business=antwnyab@gmail.com&no_recurring=0&currency_code=USD");
+            }
+
+            Message::OpenUrl(url) => {
+                let _ = open::that_detached(url);
+            }
+
+            Message::ContributorsLoaded(result) => {
+                self.contributors = match result {
+                    Ok(people) if people.is_empty() => {
+                        crate::online::contributors::ContributorsState::Empty
+                    }
+                    Ok(people) => crate::online::contributors::ContributorsState::Loaded(people),
+                    Err(error) => {
+                        eprintln!("[Aura] No se pudieron cargar los colaboradores: {error}");
+                        crate::online::contributors::ContributorsState::Failed
+                    }
+                };
             }
 
             Message::InstallGnomePlugin => {
@@ -8848,7 +8886,6 @@ impl cosmic::Application for AuraApp {
             self.view_page_layer(Page::Explore),
             self.view_page_layer(Page::Monitors),
             self.view_page_layer(Page::Effects),
-            self.view_page_layer(Page::Lyrics),
             self.view_page_layer(Page::Settings),
             self.view_page_layer(Page::About),
         ])
@@ -8950,7 +8987,6 @@ impl AuraApp {
                 Page::Explore => self.view_explore(),
                 Page::Monitors => self.view_monitors(),
                 Page::Effects => self.view_effects_page(),
-                Page::Lyrics => self.view_lyrics_page(),
                 Page::Settings => self.view_settings(),
                 Page::About => self.view_about(),
             }
@@ -8970,9 +9006,8 @@ impl AuraApp {
             Page::Explore => 1,
             Page::Monitors => 2,
             Page::Effects => 3,
-            Page::Lyrics => 4,
-            Page::Settings => 5,
-            Page::About => 6,
+            Page::Settings => 4,
+            Page::About => 5,
         }
     }
 
@@ -9029,6 +9064,14 @@ impl AuraApp {
                     self.explore_source,
                 )));
             }
+        }
+        if page == Page::About && self.contributors.should_start() {
+            self.contributors = crate::online::contributors::ContributorsState::Loading;
+            let client = self.http_client.clone();
+            return Task::perform(
+                async move { crate::online::contributors::load(&client).await },
+                |result| cosmic::Action::App(Message::ContributorsLoaded(result)),
+            );
         }
         Task::none()
     }
@@ -9244,11 +9287,6 @@ impl AuraApp {
             .icon(widget::icon::from_name("fire-symbolic"));
 
         nav.insert()
-            .text(lang.nav_lyrics())
-            .data(Page::Lyrics)
-            .icon(widget::icon::from_name("audio-x-generic-symbolic"));
-
-        nav.insert()
             .text(lang.nav_settings())
             .data(Page::Settings)
             .icon(widget::icon::from_name("preferences-system-symbolic"));
@@ -9271,14 +9309,11 @@ impl AuraApp {
             Page::Effects => {
                 nav.activate_position(3);
             }
-            Page::Lyrics => {
+            Page::Settings => {
                 nav.activate_position(4);
             }
-            Page::Settings => {
-                nav.activate_position(5);
-            }
             Page::About => {
-                nav.activate_position(6);
+                nav.activate_position(5);
             }
         }
 
