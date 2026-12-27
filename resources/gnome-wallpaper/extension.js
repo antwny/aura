@@ -32,6 +32,9 @@ export default class AuraWallpaper extends Extension {
         this.pendingMaps = new Map();
         this.windowSignals = new Map();
         this.backgroundLayers = new Map();
+        this.backgroundActors = new Set();
+        this.backgroundActorSignals = new Map();
+        this.pendingBackgrounds = new Map();
         this.backgroundRefreshId = 0;
         this.injectionManager = new InjectionManager();
         this.getAllWindowActors = () => global.get_window_actors();
@@ -56,6 +59,7 @@ export default class AuraWallpaper extends Extension {
         Main.panel.addToStatusArea(this.uuid, this.indicator, 0, 'right');
         this.updateIndicatorVisibility();
         this.installShellOverrides();
+        this.refreshShellBackgrounds(true);
         this.mapId = global.window_manager.connect_after('map', (_manager, actor) => this.onMap(actor));
         this.workspaceId = global.window_manager.connect('switch-workspace', () => {
             // Each workspace owns its background actor; re-raise its CAVA layer
@@ -96,7 +100,9 @@ export default class AuraWallpaper extends Extension {
 
     disable() {
         this.active = false;
-        for (const [object, id] of this.signals) object.disconnect(id);
+        for (const [object, id] of this.signals) {
+            try { object.disconnect(id); } catch { /* Actor or object already destroyed. */ }
+        }
         this.signals = [];
         for (const key of ['heartbeat', 'pointerTimer', 'backgroundRefreshId']) {
             if (this[key]) GLib.Source.remove(this[key]);
@@ -119,17 +125,23 @@ export default class AuraWallpaper extends Extension {
             }
         }
         this.windowSignals.clear();
+        for (const actor of [...this.pendingBackgrounds.keys()])
+            this.cancelBackgroundAttachment(actor);
+        for (const [actor, id] of this.backgroundActorSignals) {
+            try { actor.disconnect(id); } catch { /* Actor already destroyed. */ }
+        }
+        this.backgroundActorSignals.clear();
+        this.backgroundActors.clear();
         for (const id of this.pendingMaps.values()) GLib.Source.remove(id);
         this.pendingMaps.clear();
         for (const timer of this.restartTimers.values()) GLib.Source.remove(timer);
         this.restartTimers.clear();
         this.spectrum.destroy();
-        this.spectrum = null;
         this.injectionManager.clear();
-        for (const layer of this.backgroundLayers.values())
-            layer.container.destroy();
+        for (const [actor, layer] of [...this.backgroundLayers])
+            this.releaseBackgroundLayer(actor, layer);
         this.backgroundLayers.clear();
-        Main.layoutManager._updateBackgrounds();
+        this.spectrum = null;
         this.settings.set_string('runtime', JSON.stringify({protocol: PROTOCOL, active: false}));
         this.indicator.destroy();
         this.indicator = null;
@@ -173,6 +185,13 @@ export default class AuraWallpaper extends Extension {
 
     isRendererWindow(window) {
         if (!window) return false;
+        // Some Shell workspace hooks pass a MetaWindowActor rather than its
+        // MetaWindow. In particular this is MetaWindowActorWayland on Wayland.
+        // Normalize it here so every override can use the same safe predicate.
+        if (typeof window.get_meta_window === 'function') {
+            try { window = window.get_meta_window(); } catch { return false; }
+        }
+        if (!window || typeof window.get_wm_class !== 'function') return false;
         for (const entry of this.renderers.values()) {
             if (entry.client?.owns_window(window) || entry.previous?.client?.owns_window(window)) return true;
         }
@@ -186,7 +205,7 @@ export default class AuraWallpaper extends Extension {
             '_createBackgroundActor',
             original => function (...args) {
                 const actor = original.apply(this, args);
-                extension.attachWorkspaceBackground(actor);
+                extension.trackWorkspaceBackground(actor);
                 return actor;
             }
         );
@@ -233,6 +252,12 @@ export default class AuraWallpaper extends Extension {
     }
 
     attachWorkspaceBackground(backgroundActor) {
+        const existing = this.backgroundLayers.get(backgroundActor);
+        if (!backgroundActor.get_stage?.() || !backgroundActor.has_allocation?.() ||
+            backgroundActor.width <= 0 || backgroundActor.height <= 0) {
+            this.deferBackgroundAttachment(backgroundActor);
+            return;
+        }
         const monitorIndex = backgroundActor.monitor;
         const manager = global.backend.get_monitor_manager();
         // Background actors use the logical monitor index. Mutter's physical
@@ -244,73 +269,131 @@ export default class AuraWallpaper extends Extension {
         const output = this.state().outputs?.[name] ?? this.state().outputs?.['*'];
         const candidate = this.renderers.get(name);
         const entry = candidate?.actor ? candidate : candidate?.previous;
-        if (!name || !output?.path || !monitor || !entry?.actor)
+        if (!name || !output?.path || !monitor || !entry?.actor) {
+            if (existing) this.releaseBackgroundLayer(backgroundActor, existing);
             return;
-        const existing = this.backgroundLayers.get(backgroundActor);
+        }
         if (existing?.entry === entry) {
             this.resizeBackgroundLayer(backgroundActor, existing);
             return;
         }
-        if (existing) {
-            for (const id of existing.sizeIds ?? []) {
-                try { backgroundActor.disconnect(id); } catch { /* Actor already destroyed. */ }
-            }
-            existing.container.destroy();
-        }
+        if (existing) this.releaseBackgroundLayer(backgroundActor, existing);
 
-        backgroundActor.layout_manager = new Clutter.BinLayout();
+        const width = Math.round(backgroundActor.width);
+        const height = Math.round(backgroundActor.height);
         const container = new St.Widget({
             layout_manager: new Clutter.BinLayout(),
             reactive: false,
+            width,
+            height,
         });
-        backgroundActor.add_child(container);
-        const clone = new Clutter.Clone({source: entry.actor, reactive: false});
+        container.set_position(0, 0);
+        const clone = new Clutter.Clone({source: entry.actor, width, height, reactive: false});
         container.add_child(clone);
-        // GNOME may create workspace background actors before monitor layout
-        // has completed. Keep the clone fitted to the actor as it is allocated
-        // and whenever the display geometry changes (login, scale, hotplug).
+        backgroundActor.add_child(container);
+        backgroundActor.set_child_above_sibling(container, null);
+        // Follow the Shell actor's allocation. Do not replace its layout
+        // manager: other extensions and Mutter own WorkspaceBackground layout.
         const layer = {entry, container, clone, name, sizeIds: []};
         const sizeIds = [
             backgroundActor.connect('notify::width', () => this.resizeBackgroundLayer(backgroundActor, layer)),
             backgroundActor.connect('notify::height', () => this.resizeBackgroundLayer(backgroundActor, layer)),
         ];
         layer.sizeIds = sizeIds;
-        this.spectrum.attachBackground(name, monitor, container);
         this.backgroundLayers.set(backgroundActor, layer);
         this.resizeBackgroundLayer(backgroundActor, layer);
-        backgroundActor.connect('destroy', () => {
-            for (const id of sizeIds) {
-                try { backgroundActor.disconnect(id); } catch { /* Actor already destroyed. */ }
-            }
-            this.spectrum?.detachBackground(container);
-            this.backgroundLayers.delete(backgroundActor);
+        this.spectrum.attachBackground(name, monitor, container);
+    }
+
+    trackWorkspaceBackground(backgroundActor) {
+        if (this.backgroundActors.has(backgroundActor)) return;
+        this.backgroundActors.add(backgroundActor);
+        const destroyId = backgroundActor.connect('destroy', () => {
+            this.cancelBackgroundAttachment(backgroundActor);
+            this.backgroundActors.delete(backgroundActor);
+            this.backgroundActorSignals.delete(backgroundActor);
+            const layer = this.backgroundLayers.get(backgroundActor);
+            if (layer) this.releaseBackgroundLayer(backgroundActor, layer, false);
         });
+        this.backgroundActorSignals.set(backgroundActor, destroyId);
+        this.deferBackgroundAttachment(backgroundActor);
+    }
+
+    deferBackgroundAttachment(backgroundActor) {
+        if (!this.active || this.pendingBackgrounds.has(backgroundActor)) return;
+        const pending = {signals: []};
+        const tryAttach = () => {
+            if (!this.active || !this.backgroundActors.has(backgroundActor)) {
+                this.cancelBackgroundAttachment(backgroundActor);
+                return;
+            }
+            if (backgroundActor.get_stage?.() && backgroundActor.has_allocation?.() &&
+                backgroundActor.width > 0 && backgroundActor.height > 0) {
+                this.cancelBackgroundAttachment(backgroundActor);
+                this.attachWorkspaceBackground(backgroundActor);
+            }
+        };
+        this.pendingBackgrounds.set(backgroundActor, pending);
+        // GNOME may create the actor before it receives a stage allocation.
+        // Retry on allocation and mapping changes instead of polling for a
+        // fixed interval and permanently missing slow multi-monitor startup.
+        for (const signal of ['notify::allocation', 'notify::width', 'notify::height', 'notify::mapped']) {
+            try { pending.signals.push(backgroundActor.connect(signal, tryAttach)); }
+            catch { /* Older Shell actors may not expose every notification. */ }
+        }
+        tryAttach();
+    }
+
+    cancelBackgroundAttachment(backgroundActor) {
+        const pending = this.pendingBackgrounds.get(backgroundActor);
+        if (!pending) return;
+        this.pendingBackgrounds.delete(backgroundActor);
+        for (const id of pending.signals) {
+            try { backgroundActor.disconnect(id); } catch { /* Actor already destroyed. */ }
+        }
+    }
+
+    releaseBackgroundLayer(backgroundActor, layer, destroyContainer = true) {
+        if (!layer) return;
+        for (const id of layer.sizeIds ?? []) {
+            try { backgroundActor.disconnect(id); } catch { /* Actor already destroyed. */ }
+        }
+        layer.sizeIds = [];
+        this.spectrum?.detachBackground(layer.container);
+        if (destroyContainer) layer.container?.destroy();
+        if (this.backgroundLayers.get(backgroundActor) === layer)
+            this.backgroundLayers.delete(backgroundActor);
     }
 
     resizeBackgroundLayer(backgroundActor, layer) {
         if (!layer?.container || !layer?.clone)
             return;
-        const monitor = Main.layoutManager.monitors[backgroundActor.monitor];
-        const width = Math.round(backgroundActor.width || monitor?.width || 0);
-        const height = Math.round(backgroundActor.height || monitor?.height || 0);
+        const width = Math.round(backgroundActor.width);
+        const height = Math.round(backgroundActor.height);
         if (width <= 0 || height <= 0)
             return;
         layer.container.set_size(width, height);
         layer.clone.set_size(width, height);
     }
 
-    refreshShellBackgrounds() {
+    refreshShellBackgrounds(initial = false) {
         if (!this.active || this.backgroundRefreshId)
             return;
         this.backgroundRefreshId = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
             this.backgroundRefreshId = 0;
             if (!this.active) return GLib.SOURCE_REMOVE;
-            try {
-                Main.layoutManager._updateBackgrounds();
-                Main.overview._overview._controls._workspacesDisplay._updateWorkspacesViews();
-            } catch (error) {
-                logError(error, 'Aura could not refresh GNOME workspace backgrounds');
+            if (initial) {
+                // Shell creates its desktop BackgroundManagers before enabling
+                // extensions. Track their existing actors directly; rebuilding
+                // them here races Shell startup and repeatedly invalidates
+                // stage allocations (GNOME 51 issue #35).
+                for (const manager of Main.layoutManager._bgManagers ?? []) {
+                    if (manager.backgroundActor)
+                        this.trackWorkspaceBackground(manager.backgroundActor);
+                }
             }
+            for (const actor of this.backgroundActors)
+                this.deferBackgroundAttachment(actor);
             return GLib.SOURCE_REMOVE;
         });
     }
