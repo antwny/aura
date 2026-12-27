@@ -124,6 +124,14 @@ impl Language {
         }
     }
 
+    pub fn nav_lyrics(&self) -> &'static str {
+        match self {
+            Language::Es => "Letras",
+            Language::En => "Lyrics",
+            Language::Fr => "Paroles",
+        }
+    }
+
     pub fn nav_about(&self) -> &'static str {
         match self {
             Language::Es => "Acerca de",
@@ -1238,6 +1246,174 @@ impl Language {
             Language::Es => "Sin audio se muestra una onda suave de espera. Si no ves barras con sonido, revisa el registro de efectos.",
             Language::En => "A soft idle wave is shown without audio. If bars stay hidden with sound, check the effects log.",
             Language::Fr => "Une onde douce s'affiche sans audio. Si les barres restent invisibles avec du son, consultez le journal.",
+        }
+    }
+
+    pub fn settings_effects_lyrics(&self) -> &'static str {
+        match self {
+            Language::Es => "Letras sincronizadas",
+            Language::En => "Synced lyrics",
+            Language::Fr => "Paroles synchronisées",
+        }
+    }
+
+    pub fn settings_effects_lyrics_desc(&self) -> &'static str {
+        match self {
+            Language::Es => "Muestra la letra sincronizada de la canción que suena sobre el fondo, usando el reproductor MPRIS activo (Spotify, VLC, etc.) y las letras de LRCLIB.",
+            Language::En => "Shows the synced lyrics of the currently playing song over the wallpaper, using the active MPRIS player (Spotify, VLC, etc.) and lyrics from LRCLIB.",
+            Language::Fr => "Affiche les paroles synchronisées de la chanson en cours sur le fond d’écran, à partir du lecteur MPRIS actif (Spotify, VLC, etc.) et des paroles de LRCLIB.",
+        }
+    }
+
+    pub fn settings_effects_lyrics_hint(&self) -> &'static str {
+        match self {
+            Language::Es => "Activa esta opción para mostrar la letra sobre el fondo.",
+            Language::En => "Enable this option to show lyrics over the wallpaper.",
+            Language::Fr => "Activez cette option pour afficher les paroles sur le fond d’écran.",
+        }
+    }
+
+    pub fn settings_effects_lyrics_gnome_ready(&self) -> &'static str {
+        match self {
+            Language::Es => "Las letras se dibujan sobre el fondo en todas las pantallas mediante el componente de Aura para GNOME.",
+            Language::En => "Lyrics are drawn over the wallpaper on every display through Aura’s GNOME component.",
+            Language::Fr => "Les paroles sont dessinées sur tous les écrans, par-dessus le fond d’écran, via le composant GNOME d’Aura.",
+        }
+    }
+
+    pub fn settings_effects_lyrics_gnome_restart(&self) -> &'static str {
+        match self {
+            Language::Es => "El componente GNOME debe actualizarse: cierra sesión y vuelve a entrar o vuelve a aplicar el fondo.",
+            Language::En => "The GNOME component needs an update: log out and back in, or re-apply the wallpaper.",
+            Language::Fr => "Le composant GNOME doit être mis à jour : déconnectez-vous puis reconnectez-vous, ou appliquez à nouveau le fond d’écran.",
+        }
+    }
+
+    pub fn settings_effects_lyrics_gnome_only(&self) -> &'static str {
+        match self {
+            Language::Es => "La letra sobre el fondo requiere el componente GNOME. La configuración se guarda para cuando uses GNOME.",
+            Language::En => "Lyrics over the wallpaper require the GNOME component. The settings are saved for when GNOME is used.",
+            Language::Fr => "Les paroles sur le fond d’écran nécessitent le composant GNOME. Les réglages sont enregistrés pour une utilisation sous GNOME.",
+        }
+    }
+
+    pub fn settings_effects_lyrics_parallax_notice(&self) -> &'static str {
+        match self {
+            Language::Es => "Con Paralaje de profundidad activo, las letras no se dibujan en fondos estáticos; los vídeos sí las muestran.",
+            Language::En => "With Depth Parallax on, lyrics are not drawn on static wallpapers; videos still show them.",
+            Language::Fr => "Avec la parallaxe de profondeur active, les paroles ne sont pas affichées sur les fonds statiques ; les vidéos les affichent toujours.",
+        }
+    }
+
+    pub fn settings_effects_lyrics_style(&self) -> &'static str {
+        match self {
+            Language::Es => "Estilo",
+            Language::En => "Style",
+            Language::Fr => "Style",
+        }
+    }
+
+    pub fn settings_effects_lyrics_style_classic(&self) -> &'static str {
+        match self {
+            Language::Es => "Clásico",
+            Language::En => "Classic",
+            Language::Fr => "Classique",
+        }
+    }
+
+    pub fn settings_effects_lyrics_style_messages(&self) -> &'static str {
+        match self {
+            Language::Es => "Mensajes",
+            Language::En => "Messages",
+            Language::Fr => "Messages",
+        }
+    }
+
+    pub fn settings_effects_lyrics_style_desc(&self) -> &'static str {
+        match self {
+            Language::Es => "Clásico: tres líneas. Mensajes: hasta 4 burbujas de chat translúcidas.",
+            Language::En => "Classic: three lines. Messages: up to 4 translucent chat bubbles.",
+            Language::Fr => "Classique : trois lignes. Messages : jusqu’à 4 bulles de chat translucides.",
+        }
+    }
+
+    pub fn settings_effects_lyrics_preview_hint(&self) -> &'static str {
+        match self {
+            Language::Es => "Arrastra las letras en cualquier punto de la vista previa para moverlas. Las esquinas cambian ancho y alto, los tiradores laterales solo el ancho y los superior/inferior solo el alto; el texto se ajusta y no se corta en los bordes.",
+            Language::En => "Drag the lyrics anywhere in the preview to move them. Corners resize width and height, side handles resize width only and top/bottom handles resize height only; text wraps and stays inside the screen edges without being cut.",
+            Language::Fr => "Faites glisser les paroles n’importe où dans l’aperçu pour les déplacer. Les coins règlent largeur et hauteur, les poignées latérales la largeur seule et celles du haut/bas la hauteur seule ; le texte s’adapte et reste dans les bords sans être coupé.",
+        }
+    }
+
+    pub fn settings_effects_lyrics_reset(&self) -> &'static str {
+        match self {
+            Language::Es => "Restablecer",
+            Language::En => "Reset",
+            Language::Fr => "Réinitialiser",
+        }
+    }
+
+    pub fn settings_effects_lyrics_preset(&self, index: u8) -> &'static str {
+        match (self, index) {
+            (Language::Es, 0) => "Arriba izq.",
+            (Language::Es, 1) => "Arriba centro",
+            (Language::Es, 2) => "Arriba der.",
+            (Language::Es, 3) => "Centro izq.",
+            (Language::Es, 4) => "Centro",
+            (Language::Es, 5) => "Centro der.",
+            (Language::Es, 6) => "Abajo izq.",
+            (Language::Es, 7) => "Abajo centro",
+            (Language::Es, _) => "Abajo der.",
+            (Language::En, 0) => "Top left",
+            (Language::En, 1) => "Top center",
+            (Language::En, 2) => "Top right",
+            (Language::En, 3) => "Middle left",
+            (Language::En, 4) => "Center",
+            (Language::En, 5) => "Middle right",
+            (Language::En, 6) => "Bottom left",
+            (Language::En, 7) => "Bottom center",
+            (Language::En, _) => "Bottom right",
+            (Language::Fr, 0) => "Haut gauche",
+            (Language::Fr, 1) => "Haut centre",
+            (Language::Fr, 2) => "Haut droite",
+            (Language::Fr, 3) => "Milieu gauche",
+            (Language::Fr, 4) => "Centre",
+            (Language::Fr, 5) => "Milieu droite",
+            (Language::Fr, 6) => "Bas gauche",
+            (Language::Fr, 7) => "Bas centre",
+            (Language::Fr, _) => "Bas droite",
+        }
+    }
+
+    pub fn settings_effects_lyrics_size(&self) -> &'static str {
+        match self {
+            Language::Es => "Tamaño del texto",
+            Language::En => "Text size",
+            Language::Fr => "Taille du texte",
+        }
+    }
+
+    pub fn settings_effects_lyrics_width(&self) -> &'static str {
+        match self {
+            Language::Es => "Ancho máximo",
+            Language::En => "Maximum width",
+            Language::Fr => "Largeur maximale",
+        }
+    }
+
+    pub fn settings_effects_lyrics_position(&self) -> &'static str {
+        match self {
+            Language::Es => "Posición",
+            Language::En => "Position",
+            Language::Fr => "Position",
+        }
+    }
+
+    pub fn settings_effects_lyrics_offset(&self) -> &'static str {
+        match self {
+            Language::Es => "Desfase de sincronización",
+            Language::En => "Sync offset",
+            Language::Fr => "Décalage de synchronisation",
         }
     }
 
@@ -4260,6 +4436,8 @@ mod tests {
             assert!(!lang.nav_library().is_empty());
             assert!(!lang.nav_explore().is_empty());
             assert!(!lang.nav_monitors().is_empty());
+            assert!(!lang.nav_effects().is_empty());
+            assert!(!lang.nav_lyrics().is_empty());
             assert!(!lang.nav_settings().is_empty());
             assert!(!lang.nav_about().is_empty());
             assert!(!lang.header_add_video().is_empty());
@@ -4421,7 +4599,61 @@ mod tests {
             assert!(!lang.settings_switcher_style_honeycomb().is_empty());
             assert!(!lang.settings_switcher_style_honeycomb_desc().is_empty());
             assert!(!lang.switcher_cinematic_nav_hint().is_empty());
+            assert!(!lang.settings_effects_lyrics().is_empty());
+            assert!(!lang.settings_effects_lyrics_desc().is_empty());
+            assert!(!lang.settings_effects_lyrics_hint().is_empty());
+            assert!(!lang.settings_effects_lyrics_gnome_ready().is_empty());
+            assert!(!lang.settings_effects_lyrics_gnome_only().is_empty());
+            assert!(!lang.settings_effects_lyrics_gnome_restart().is_empty());
+            assert!(!lang.settings_effects_lyrics_parallax_notice().is_empty());
+            assert!(!lang.settings_effects_lyrics_style().is_empty());
+            assert!(!lang.settings_effects_lyrics_style_classic().is_empty());
+            assert!(!lang.settings_effects_lyrics_style_messages().is_empty());
+            assert!(!lang.settings_effects_lyrics_style_desc().is_empty());
+            assert!(!lang.settings_effects_lyrics_preview_hint().is_empty());
+            assert!(!lang.settings_effects_lyrics_reset().is_empty());
+            for index in 0..9 {
+                assert!(!lang.settings_effects_lyrics_preset(index).is_empty());
+            }
+            assert!(!lang.settings_effects_lyrics_size().is_empty());
+            assert!(!lang.settings_effects_lyrics_width().is_empty());
+            assert!(!lang.settings_effects_lyrics_position().is_empty());
+            assert!(!lang.settings_effects_lyrics_offset().is_empty());
         }
+    }
+
+    #[test]
+    fn test_nav_lyrics_strings() {
+        assert_eq!(Language::Es.nav_lyrics(), "Letras");
+        assert_eq!(Language::En.nav_lyrics(), "Lyrics");
+        assert_eq!(Language::Fr.nav_lyrics(), "Paroles");
+    }
+
+    #[test]
+    fn test_effects_lyrics_strings() {
+        assert_eq!(Language::Es.settings_effects_lyrics(), "Letras sincronizadas");
+        assert_eq!(Language::En.settings_effects_lyrics(), "Synced lyrics");
+        assert_eq!(Language::Fr.settings_effects_lyrics(), "Paroles synchronisées");
+        assert_eq!(
+            Language::En.settings_effects_lyrics_hint(),
+            "Enable this option to show lyrics over the wallpaper."
+        );
+        assert_eq!(
+            Language::Es.settings_effects_lyrics_hint(),
+            "Activa esta opción para mostrar la letra sobre el fondo."
+        );
+        assert_eq!(
+            Language::Fr.settings_effects_lyrics_hint(),
+            "Activez cette option pour afficher les paroles sur le fond d’écran."
+        );
+        assert_eq!(
+            Language::Es.settings_effects_lyrics_offset(),
+            "Desfase de sincronización"
+        );
+        assert_eq!(Language::En.settings_effects_lyrics_reset(), "Reset");
+        assert_eq!(Language::En.settings_effects_lyrics_preset(4), "Center");
+        assert_eq!(Language::Es.settings_effects_lyrics_preset(0), "Arriba izq.");
+        assert_eq!(Language::Fr.settings_effects_lyrics_preset(8), "Bas droite");
     }
 
     #[test]

@@ -174,6 +174,7 @@ pub enum Page {
     Explore,
     Monitors,
     Effects,
+    Lyrics,
     Settings,
     About,
 }
@@ -315,6 +316,13 @@ pub enum Message {
     RestartEffectsAfterApply,
     OpenEffectsLog,
     ToggleSpectrum(bool),
+    ToggleLyrics(bool),
+    SetLyricsSize(f32),
+    SetLyricsWidth(u32),
+    SetLyricsPosition { x: f32, y: f32 },
+    SetLyricsOffset(i32),
+    SetLyricsStyle(crate::config::LyricsStyle),
+    SetLyricsSizeWidth { size: f32, width_pct: u32 },
     SetSpectrumBars(u32),
     SetSpectrumHeight(u32),
     SetSpectrumAlpha(f32),
@@ -1057,7 +1065,7 @@ impl AuraApp {
         }
     }
 
-    fn nav_entries(&self) -> [(&'static str, &'static str, Page); 6] {
+    fn nav_entries(&self) -> [(&'static str, &'static str, Page); 7] {
         [
             (
                 "video-x-generic-symbolic",
@@ -1075,6 +1083,11 @@ impl AuraApp {
                 Page::Monitors,
             ),
             ("fire-symbolic", self.language.nav_effects(), Page::Effects),
+            (
+                "audio-x-generic-symbolic",
+                self.language.nav_lyrics(),
+                Page::Lyrics,
+            ),
             (
                 "preferences-system-symbolic",
                 self.language.nav_settings(),
@@ -1096,6 +1109,7 @@ impl AuraApp {
             Page::Explore => include_str!("../resources/icons/sidebar/search.svg"),
             Page::Monitors => include_str!("../resources/icons/sidebar/monitor.svg"),
             Page::Effects => include_str!("../resources/icons/sidebar/sparkles.svg"),
+            Page::Lyrics => include_str!("../resources/icons/sidebar/music.svg"),
             Page::Settings => include_str!("../resources/icons/sidebar/settings.svg"),
             Page::About => include_str!("../resources/icons/sidebar/info.svg"),
         };
@@ -1213,7 +1227,7 @@ impl AuraApp {
     }
 
     fn view_sidebar(&self) -> Element<'_, Message> {
-        let mut entries = widget::column::with_capacity(5)
+        let mut entries = widget::column::with_capacity(7)
             .spacing(8)
             .width(Length::Fill);
         for (_, label, page) in self.nav_entries() {
@@ -1242,10 +1256,10 @@ impl AuraApp {
     }
 
     fn view_nav_tabs(&self) -> Element<'_, Message> {
-        // Full labels need roughly 530 px after paddings. Below that, icons
-        // keep six destinations within a 360 px window without clipping.
+        // Full labels need roughly 620 px after paddings. Below that, icons
+        // keep seven destinations within a 360 px window without clipping.
         let show_labels = self.window_width >= 700.0;
-        let mut tabs = widget::row::with_capacity(6).spacing(3).width(Length::Fill);
+        let mut tabs = widget::row::with_capacity(7).spacing(3).width(Length::Fill);
         for (icon, label, page) in self.nav_entries() {
             let selected = self.active_page == page;
             if show_labels {
@@ -3894,6 +3908,44 @@ impl cosmic::Application for AuraApp {
                 return self.sync_effects();
             }
 
+            Message::ToggleLyrics(enabled) => {
+                self.config.lyrics_enabled = enabled;
+                let _ = self.config.save();
+                return self.sync_effects();
+            }
+
+            Message::SetLyricsSize(size) => {
+                self.config.lyrics_size = crate::config::clamp_lyrics_size(size);
+                return self.schedule_effects_sync();
+            }
+
+            Message::SetLyricsWidth(width) => {
+                self.config.lyrics_width_pct = crate::config::clamp_lyrics_width(width);
+                return self.schedule_effects_sync();
+            }
+
+            Message::SetLyricsPosition { x, y } => {
+                self.config.lyrics_position_x = crate::config::clamp_lyrics_position_x(x);
+                self.config.lyrics_position = crate::config::clamp_lyrics_position(y);
+                return self.schedule_effects_sync();
+            }
+
+            Message::SetLyricsOffset(offset) => {
+                self.config.lyrics_offset_ms = crate::config::clamp_lyrics_offset(offset);
+                return self.schedule_effects_sync();
+            }
+
+            Message::SetLyricsStyle(style) => {
+                self.config.lyrics_style = style;
+                return self.schedule_effects_sync();
+            }
+
+            Message::SetLyricsSizeWidth { size, width_pct } => {
+                self.config.lyrics_size = crate::config::clamp_lyrics_size(size);
+                self.config.lyrics_width_pct = crate::config::clamp_lyrics_width(width_pct);
+                return self.schedule_effects_sync();
+            }
+
             Message::SetSpectrumBars(bars) => {
                 self.config.spectrum_bars = bars.clamp(8, 64) & !1;
                 return self.schedule_effects_sync();
@@ -6277,13 +6329,16 @@ impl cosmic::Application for AuraApp {
             Message::GnomeRuntimeTick => {
                 if self.gnome_sync_in_flight { return Task::none(); }
                 self.gnome_sync_in_flight = true;
+                // Enqueue policy/lyrics from the UI thread with the current config so a
+                // slider change made while the async tick is running cannot be overwritten
+                // by a stale snapshot when the blocking task finishes.
+                crate::engine::gnome::sync_policy(&self.config);
                 let config = self.config.clone();
                 return Task::perform(async move {
                     let pids = if config.smart_pause { crate::system::game_processes().await } else { Vec::new() };
                     let battery = crate::system::check_on_battery().await.unwrap_or(false);
                     tokio::task::spawn_blocking(move || {
                         crate::engine::gnome::install_plugin()?;
-                        crate::engine::gnome::sync_policy(&config);
                         crate::engine::gnome::set_game_pids(pids);
                         crate::engine::gnome::set_on_battery(battery);
                         crate::engine::gnome::refresh_runtime()
@@ -8794,6 +8849,7 @@ impl cosmic::Application for AuraApp {
             self.view_page_layer(Page::Explore),
             self.view_page_layer(Page::Monitors),
             self.view_page_layer(Page::Effects),
+            self.view_page_layer(Page::Lyrics),
             self.view_page_layer(Page::Settings),
             self.view_page_layer(Page::About),
         ])
@@ -8895,6 +8951,7 @@ impl AuraApp {
                 Page::Explore => self.view_explore(),
                 Page::Monitors => self.view_monitors(),
                 Page::Effects => self.view_effects_page(),
+                Page::Lyrics => self.view_lyrics_page(),
                 Page::Settings => self.view_settings(),
                 Page::About => self.view_about(),
             }
@@ -8914,8 +8971,9 @@ impl AuraApp {
             Page::Explore => 1,
             Page::Monitors => 2,
             Page::Effects => 3,
-            Page::Settings => 4,
-            Page::About => 5,
+            Page::Lyrics => 4,
+            Page::Settings => 5,
+            Page::About => 6,
         }
     }
 
@@ -9187,6 +9245,11 @@ impl AuraApp {
             .icon(widget::icon::from_name("fire-symbolic"));
 
         nav.insert()
+            .text(lang.nav_lyrics())
+            .data(Page::Lyrics)
+            .icon(widget::icon::from_name("audio-x-generic-symbolic"));
+
+        nav.insert()
             .text(lang.nav_settings())
             .data(Page::Settings)
             .icon(widget::icon::from_name("preferences-system-symbolic"));
@@ -9209,11 +9272,14 @@ impl AuraApp {
             Page::Effects => {
                 nav.activate_position(3);
             }
-            Page::Settings => {
+            Page::Lyrics => {
                 nav.activate_position(4);
             }
-            Page::About => {
+            Page::Settings => {
                 nav.activate_position(5);
+            }
+            Page::About => {
+                nav.activate_position(6);
             }
         }
 
