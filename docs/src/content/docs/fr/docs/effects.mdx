@@ -1,6 +1,6 @@
 ---
 title: Effets
-description: Configurer le parallaxe de profondeur et un spectre réactif à l’audio.
+description: Configurer le parallaxe de profondeur, un spectre réactif à l’audio et les paroles synchronisées.
 ---
 Les effets sont facultatifs et nécessitent des ressources supplémentaires. Ouvrez **Effets** pour choisir **Parallaxe de profondeur**, **Spectre** ou **Diagnostic**. La disponibilité dépend du bureau, du matériel et du moteur ; vérifiez les états affichés par l’application.
 
@@ -15,6 +15,14 @@ Le traitement nécessite un processeur avec AVX. Sans AVX, Aura ne peut ni tél�
 Le visualiseur utilise CAVA et peut afficher des barres, une onde, des points ou un miroir, en haut ou en bas de l’écran. Réglez la hauteur (4 à 60 %), le nombre de barres (8 à 64, toujours pair), l’opacité, la largeur, la luminosité et les couleurs. Le mode couleur peut échantillonner le fond actif, utiliser deux couleurs manuelles ou la couleur du bureau. Sans audio, une animation discrète indique l’attente ; si le son joue sans afficher de barres, vérifiez CAVA et le diagnostic du moteur de rendu.
 
 Installez CAVA sur le système et activez **Effets → Spectre**. L’effet réactif nécessite que CAVA puisse lire la sortie audio de la session. Le diagnostic d’Aura distingue un moteur actif, désactivé ou en erreur.
+
+## Paroles synchronisées
+
+Sous GNOME 51, **Paroles** dans la barre latérale affiche les paroles du morceau en cours par-dessus le fond d’écran grâce au composant GNOME d’Aura. Aura lit les métadonnées et la position de lecture de tout lecteur MPRIS actif qui les publie (par exemple, l’application de bureau Spotify, Rhythmbox ou VLC) et récupère les paroles synchronisées depuis la base publique LRCLIB ; les paroles trouvées sont mises en cache dans `$XDG_CACHE_HOME/aura/lyrics` (généralement `~/.cache/aura/lyrics`) pour les lectures suivantes.
+
+Les mots s’illuminent au fil du morceau, la ligne précédente et la suivante s’affichant plus petites au-dessus et en dessous. Choisissez **Style → Classique** pour cette vue à trois lignes ou **Style → Messages** pour afficher jusqu’à quatre bulles de discussion translucides (la ligne la plus récente est active, les précédentes disparaissent et seules les bulles sont dessinées, laissant voir le fond). Faites glisser les paroles n’importe où dans l’aperçu de la page **Paroles** pour les déplacer. Les coins règlent largeur et hauteur, les poignées latérales la largeur seule et celles du haut/bas la hauteur/la taille du texte seule (ou les 9 positions prédéfinies et Réinitialiser) ; les curseurs de taille du texte (30 à 180 %), de largeur maximale (20 à 100 %) et de décalage de synchronisation (±2000 ms) permettent des réglages fins. Le texte s’adapte et reste dans les marges sûres lorsqu’il est placé ou redimensionné contre un bord, sans passer sous la barre supérieure ni le dock ; si le bloc dépasse la hauteur de l’écran, les lignes/bulles en trop sont retirées (une dernière ligne unique qui ne tient toujours pas est tronquée avec des points de suspension). Sur des largeurs très étroites, le bloc peut s’élargir légèrement au-delà du maximum demandé pour ne pas rogner un glyphe. Les paroles sont dessinées sur chaque écran où Aura affiche un fond d’écran et suivent la position de lecture, même en pause. Les paroles ne sont pas dessinées lorsque la parallaxe de profondeur est active sur un fond statique ; les fonds vidéo les affichent toujours. Après avoir mis Aura à jour, déconnectez-vous puis reconnectez-vous une fois (ou appliquez à nouveau le fond d’écran) pour que le composant GNOME corresponde à l’application.
+
+Aucun compte ni clé d’API n’est nécessaire, mais la première recherche d’un morceau demande une connexion réseau ; si LRCLIB n’a pas de paroles synchronisées pour une piste, rien n’est affiché. Pour rechercher les paroles, Aura envoie à LRCLIB (lrclib.net) le titre, l’artiste, l’album et la durée de la piste. Sur les autres bureaux, l’entrée de la barre latérale reste disponible et conserve vos réglages, mais aucune parole n’est dessinée.
 
 ## Performances et pause
 

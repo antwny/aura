@@ -1,6 +1,6 @@
 ---
 title: Efectos
-description: Configura parallax de profundidad y espectro reactivo al audio.
+description: Configura parallax de profundidad, espectro reactivo al audio y letras sincronizadas.
 ---
 
 Los efectos son opcionales y requieren recursos adicionales. Abre **Efectos** para cambiar entre **Paralaje de profundidad**, **Espectro** y **Diagnóstico**. La disponibilidad depende del escritorio, el hardware y el backend; comprueba los estados que muestra la aplicación.
@@ -16,6 +16,14 @@ El procesamiento requiere CPU con AVX. Sin AVX, Aura no puede descargar el model
 El visualizador usa CAVA y puede dibujar barras, onda, puntos o espejo, arriba o abajo de la pantalla. Puedes ajustar altura (4–60 %), cantidad de barras (8–64, siempre par), opacidad, ancho, brillo y colores. El modo de color puede tomar tonos del fondo activo, usar dos colores manuales o el color del escritorio. Sin audio se muestra una animación tenue de espera; con audio pero sin barras, revisa CAVA y el diagnóstico del renderizador.
 
 Instala CAVA en el sistema y activa el efecto desde **Efectos → Espectro**. El audio reactivo necesita que CAVA pueda leer la salida de audio de la sesión. El diagnóstico de Aura distingue el renderizador activo, desactivado o con error.
+
+## Letras sincronizadas
+
+En GNOME 51, **Letras** en la barra lateral dibuja la letra de la canción que está sonando sobre el fondo mediante el componente de Aura para GNOME. Aura lee los metadatos y la posición de reproducción de cualquier reproductor MPRIS activo que los publique (por ejemplo, la app de escritorio de Spotify, Rhythmbox o VLC) y obtiene las letras sincronizadas de la base pública LRCLIB; las letras encontradas se guardan en `$XDG_CACHE_HOME/aura/lyrics` (normalmente `~/.cache/aura/lyrics`) para las siguientes reproducciones.
+
+Las palabras se van iluminando a medida que avanza la canción, con la línea anterior y la siguiente, más pequeñas, encima y debajo. Elige **Estilo → Clásico** para esta vista de tres líneas o **Estilo → Mensajes** para hasta cuatro burbujas de chat translúcidas (con la línea más reciente activa, las anteriores dejan de mostrarse y solo se dibujan las burbujas dejando ver el fondo). Arrastra las letras a cualquier punto de la vista previa de la página **Letras** para moverlas. Las esquinas cambian ancho y alto, los tiradores laterales solo el ancho y los superior/inferior solo el alto/la talla del texto (o usa los 9 preajustes de posición y Restablecer); los deslizadores de tamaño del texto (30–180 %), ancho máximo (20–100 %) y desfase de sincronización (±2000 ms) permiten ajustes finos. El texto se ajusta y permanece dentro de los márgenes seguros al colocarlo o redimensionarlo contra un borde, sin quedar bajo el panel superior ni el dock; si el bloque supera la altura de la pantalla, se descartan líneas/burbujas adicionales (si una única línea restante aún no cabe, se recorta con puntos suspensivos al final). En anchos muy estrechos el bloque puede ensancharse ligeramente por encima del máximo solicitado para no recortar un glifo. La letra se dibuja en todas las pantallas donde Aura muestra un fondo y sigue la posición de reproducción, incluso en pausa. Las letras no se dibujan mientras Paralaje de profundidad está activo en un fondo estático; los fondos de vídeo sí las muestran. Tras actualizar Aura, cierra sesión y vuelve a entrar una vez (o vuelve a aplicar el fondo) para que el componente de GNOME coincida con la aplicación.
+
+No requiere cuenta ni clave de API, pero la primera consulta de una canción necesita conexión a internet; si LRCLIB no tiene letra sincronizada para una pista, no se dibuja nada. Para buscar la letra, Aura envía a LRCLIB (lrclib.net) el título, el artista, el álbum y la duración de la pista. En otros escritorios la entrada de la barra lateral sigue disponible y conserva tus ajustes, pero no se dibuja ninguna letra.
 
 ## Rendimiento y pausa
 

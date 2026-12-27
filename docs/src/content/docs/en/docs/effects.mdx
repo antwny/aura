@@ -1,6 +1,6 @@
 ---
 title: Effects
-description: Configure depth parallax and an audio-reactive spectrum.
+description: Configure depth parallax, an audio-reactive spectrum, and synced lyrics.
 ---
 Effects are optional and require extra resources. Open **Effects** to switch between **Depth Parallax**, **Spectrum**, and **Diagnostics**. Availability depends on desktop, hardware, and backend; check the status shown in the app.
 
@@ -15,6 +15,14 @@ Processing requires a CPU with AVX. Without AVX, Aura cannot download the model 
 The visualizer uses CAVA and can draw bars, wave, dots, or mirror, at the top or bottom of the screen. Adjust height (4–60%), bar count (8–64, always even), opacity, width, brightness, and colors. Color mode can sample the active wallpaper, use two manual colors, or use the desktop color. Without audio it shows a subtle waiting animation; if audio is playing but bars are absent, check CAVA and renderer diagnostics.
 
 Install CAVA on the system and enable the effect under **Effects → Spectrum**. Reactive audio requires CAVA to read the session audio output. Aura diagnostics distinguish an active, disabled, or failed renderer.
+
+## Synced lyrics
+
+On GNOME 51, **Lyrics** in the sidebar draws the lyrics of the currently playing song over the wallpaper using Aura's GNOME component. Aura reads track metadata and playback position from any active MPRIS player that reports them (for example, the Spotify desktop app, Rhythmbox, or VLC) and fetches time-synced lyrics from the public LRCLIB database; found lyrics are cached under `$XDG_CACHE_HOME/aura/lyrics` (usually `~/.cache/aura/lyrics`) for later plays.
+
+Words light up as the song progresses, with the previous and next lines shown smaller above and below. Choose **Style → Classic** for this three-line view or **Style → Messages** for up to four translucent chat bubbles (newest line active, older lines drop off, only the bubbles are drawn with the wallpaper showing through). Drag the lyrics anywhere in the preview on the **Lyrics** page to move them. Corner handles resize both width and height, side handles resize width only, and top/bottom handles resize height/text size only (or use the 3×3 position presets and Reset); the text size (30–180%), maximum width (20–100%), and sync offset (±2000 ms) sliders allow fine adjustments. Text wraps and stays inside the safe screen margins when placed or resized against an edge, clear of the top panel and dock; if the block would be taller than the screen, extra lines/bubbles are dropped (a single remaining line that still cannot fit is ellipsized at the end). On very narrow widths the block may widen slightly beyond the requested maximum so a single glyph is not clipped. Lyrics are drawn on every display where Aura shows a wallpaper and follow playback position, including when paused. Lyrics are not drawn while Depth parallax is active on a static wallpaper; video wallpapers still show them. After updating Aura, log out and back in once (or re-apply the wallpaper) so the GNOME component matches the app.
+
+The overlay requires no account or API key, but the first lookup of a song needs a network connection; when LRCLIB has no synced lyrics for a track, nothing is drawn. To look up lyrics, Aura sends the track title, artist, album, and duration to LRCLIB (lrclib.net). On other desktops the sidebar entry remains available and keeps your settings, but no overlay is drawn.
 
 ## Performance and pausing
 
