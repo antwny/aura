@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.0] - 2026-12-26
+
+### Added
+- Parallax de profundidad disponible también en GNOME Shell 51 mediante el componente de Aura.
+- Sitio y documentación Astro/Starlight en español, inglés y francés.
+
+### Changed
+- Los ajustes de Energía y Apariencia y los controles de efectos presentan una organización y respuesta más claras.
+- Mejoras de respuesta y estabilidad en los renderizadores de parallax y espectro de GNOME.
+- La detección de AppImage identifica correctamente el formato de instalación.
+
+### Fixed
+- Se elimina la indicación incorrecta de que GNOME 51 no admite parallax.
+- Se corrige el procesamiento del efecto de profundidad en el componente de fondos de GNOME.
+
 ## [2.1.0] - 2026-12-20
 
 ### Added

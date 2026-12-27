@@ -18,6 +18,7 @@ Aura requires Linux x86_64 and Wayland. It detects the backend automatically; ch
 ## GNOME 51
 
 Aura installs its Shell component when applying a wallpaper. After installing or updating it, you may need to log out and back in. Video requires GJS, GTK 4, GStreamer, and compatible system codecs.
+Depth parallax also works with Aura's GNOME 51 component; it requires a CPU with AVX and the downloaded depth model.
 
 ## KDE Plasma 6
 
@@ -29,7 +30,6 @@ Install `mpvpaper` and the required playback libraries on the host. Pausing when
 
 ## Known limitations
 
-- Depth parallax is unavailable on GNOME 51.
 - Pause, video acceleration, and per-display controls depend on the backend.
 - AppImage is published for x86_64 and requires Wayland; it does not bundle the compositor, GPU driver, or session services.
 - The table lists combinations maintained by the project; other distributions may need additional multimedia packages.

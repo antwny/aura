@@ -1,8 +1,9 @@
-Aura 2.1.0
+Aura 2.2.0
 
-- Rotación opcional: una imagen diferente en cada monitor, automáticamente o con «Siguiente».
-- KDE: conserva los fondos por pantalla al reiniciar y los coloca en el monitor correcto.
-- GNOME: el HUD respeta el destino seleccionado y descarta aplicaciones anteriores que lleguen tarde.
-- Interfaz: la barra muestra el destino («Todos» o el monitor) y Ajustes tiene una pestaña Energía.
+- Efectos: parallax de profundidad y espectro de audio con mejoras de respuesta, estados visibles y controles más claros.
+- GNOME: el efecto de profundidad funciona también con el componente de GNOME Shell 51.
+- Ajustes: controles de energía reorganizados y opciones visuales más fáciles de encontrar.
+- Escritorio: mejoras al renderizador de efectos, a la integración GNOME y al uso de AppImage.
+- Documentación: sitio Astro renovado con guías en español, inglés y francés.
 
-Disponible para Linux x86_64 mediante el instalador de una línea y AppImage.
+El parallax requiere CPU con AVX y descargar el modelo de profundidad. Disponible para Linux x86_64 mediante el instalador de una línea y AppImage.

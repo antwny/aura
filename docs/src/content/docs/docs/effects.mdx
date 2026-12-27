@@ -9,7 +9,7 @@ Los efectos son opcionales y requieren recursos adicionales. Abre **Efectos** pa
 
 El efecto de profundidad genera un mapa a partir de una imagen estática y desplaza suavemente el fondo según el movimiento del puntero. No intercepta los clics del escritorio. Aura descarga el modelo ONNX cuantizado Depth Anything V2 Small (unos 27 MB) desde Hugging Face y usa `aura-depth` para crear mapas locales en caché. La primera generación se hace por imagen y puede tardar; Aura conserva el mapa para reutilizarlo.
 
-El procesamiento requiere CPU con AVX. Sin AVX, Aura no puede descargar el modelo ni generar mapas. El efecto visual no está disponible en GNOME 51. Aura presenta estados para modelo pendiente, generación, pausa, error o incompatibilidad. La opción **Pausar cuando el fondo está cubierto** evita repintar el parallax cuando ventanas ocultan el escritorio en los entornos que pueden detectar esa cobertura; el espectro se mantiene independiente. Puedes quitar el modelo y todos los mapas desde los controles de Efectos.
+El procesamiento requiere CPU con AVX. Sin AVX, Aura no puede descargar el modelo ni generar mapas. El parallax funciona en GNOME 51 mediante el componente de Aura, además de los backends compatibles. Aura presenta estados para modelo pendiente, generación, pausa, error o incompatibilidad. La opción **Pausar cuando el fondo está cubierto** evita repintar el parallax cuando ventanas ocultan el escritorio en los entornos que pueden detectar esa cobertura; el espectro se mantiene independiente. Puedes quitar el modelo y todos los mapas desde los controles de Efectos.
 
 ## Espectro de audio
 

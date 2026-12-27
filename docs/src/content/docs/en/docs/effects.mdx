@@ -8,7 +8,7 @@ Effects are optional and require extra resources. Open **Effects** to switch bet
 
 The depth effect generates a map from a still image and gently shifts the wallpaper with pointer movement. It does not intercept desktop clicks. Aura downloads the quantized Depth Anything V2 Small ONNX model (about 27 MB) from Hugging Face and uses `aura-depth` to create cached local maps. Generation happens once per image and may take time; Aura keeps the map for reuse.
 
-Processing requires a CPU with AVX. Without AVX, Aura cannot download the model or generate maps. The visual effect is unavailable on GNOME 51. Aura reports pending-model, generating, paused, error, or incompatible states. **Pause when wallpaper is covered** avoids redrawing parallax when windows hide the desktop in environments that can detect coverage; spectrum remains independent. Use the Effects controls to remove the model and all maps.
+Processing requires a CPU with AVX. Without AVX, Aura cannot download the model or generate maps. Parallax works on GNOME 51 through Aura's component, as well as on supported backends. Aura reports pending-model, generating, paused, error, or incompatible states. **Pause when wallpaper is covered** avoids redrawing parallax when windows hide the desktop in environments that can detect coverage; spectrum remains independent. Use the Effects controls to remove the model and all maps.
 
 ## Audio spectrum
 

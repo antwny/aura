@@ -60,6 +60,11 @@
   <url type="bugtracker">https://github.com/antwny/aura/issues</url>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="2.2.0" date="2026-12-26">
+      <description>
+        <p>Improves depth parallax and audio spectrum controls, adds GNOME Shell 51 depth parallax support, refines Energy and Appearance settings, and launches the multilingual Astro documentation site. Requires an AVX-capable CPU and the downloaded depth model for parallax.</p>
+      </description>
+    </release>
     <release version="2.1.0" date="2026-12-20">
       <description>
         <p>Adds optional distinct wallpaper rotation per monitor, fixes KDE monitor placement and restart persistence, makes the GNOME HUD honor the selected display, and adds a dedicated Energy settings tab.</p>
