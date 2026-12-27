@@ -2769,7 +2769,19 @@ impl cosmic::Application for AuraApp {
                 // choice (and the order of a map is random), so with known
                 // monitors replay each one's own effective wallpaper instead.
                 // (Only Plasma needs this; other desktops keep the old replay.)
-                let replay: Vec<(String, String)> = if startup_desktop != DesktopEnvironment::Kde
+                let replay: Vec<(String, String)> = if startup_desktop == DesktopEnvironment::Gnome
+                    && !outputs_are_unknown(&outputs)
+                {
+                    outputs
+                        .iter()
+                        .filter(|monitor| monitor.name != "*")
+                        .filter_map(|monitor| {
+                            config
+                                .wallpaper_for(&monitor.name)
+                                .map(|path| (monitor.name.clone(), path.to_string()))
+                        })
+                        .collect()
+                } else if startup_desktop != DesktopEnvironment::Kde
                     || outputs_are_unknown(&outputs)
                 {
                     config.wallpapers.iter().map(|(o, p)| (o.clone(), p.clone())).collect()

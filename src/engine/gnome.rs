@@ -294,14 +294,14 @@ fn set_entry(output: &str, path: &Path, scaling: &str, video: bool, mute: bool, 
 
 pub fn set_image(output: &str, path: &Path, scaling: &str) -> Result<(), String> {
     // The native image stays visible until the Aura extension presents its actor.
-    if output == "*" || !plugin_enabled() {
+    if output == "*" || !plugin_enabled() || is_primary_output(output) {
         set_native_image(path, scaling)?;
     }
     set_entry(output, path, scaling, false, true, 0, false, None)
 }
 
 pub fn set_video(output: &str, path: &Path, scaling: &str, mute: bool, volume: u8) -> Result<(), String> {
-    if !plugin_enabled() {
+    if output == "*" || !plugin_enabled() || is_primary_output(output) {
         if let Some(poster) = crate::scanner::thumbs::poster_for_media(path) {
             set_native_image(&poster, scaling)?;
         }
@@ -310,7 +310,8 @@ pub fn set_video(output: &str, path: &Path, scaling: &str, mute: bool, volume: u
 }
 
 pub fn apply(output: &str, path: &Path, scaling: &str, video: bool, mute: bool, volume: u8, ticket: ApplyTicket) -> Result<(), String> {
-    if !plugin_enabled() {
+    if !current_request(output, ticket) { return Ok(()); }
+    if output == "*" || !plugin_enabled() || is_primary_output(output) {
         if video {
             if let Some(poster) = crate::scanner::thumbs::poster_for_media(path) {
                 set_native_image(&poster, scaling)?;
@@ -320,6 +321,11 @@ pub fn apply(output: &str, path: &Path, scaling: &str, video: bool, mute: bool, 
         }
     }
     set_entry(output, path, scaling, video, mute, volume, false, Some(ticket))
+}
+
+fn is_primary_output(output: &str) -> bool {
+    crate::engine::detect_outputs().iter()
+        .any(|monitor| monitor.is_primary && monitor.name == output)
 }
 
 pub fn wait_ready(output: &str, path: &Path, ticket: ApplyTicket) -> Result<(), String> {
