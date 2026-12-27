@@ -1,0 +1,40 @@
+---
+title: Primeiros passos
+description: Abra o Aura, adicione um papel de parede e aprenda a usar o aplicativo.
+---
+
+O Aura requer uma sessão Wayland no Linux. Consulte a [compatibilidade](/aura/pt-br/docs/compatibility/) para saber o que seu ambiente oferece.
+
+## 1. Instale e abra o Aura
+
+Use o [instalador](/aura/pt-br/docs/installation/), baixe um arquivo da [versão publicada](https://github.com/antwny/aura/releases/latest) ou compile o projeto. Abra **Aura** pelo menu de aplicativos ou execute:
+
+```sh
+aura
+```
+
+## 2. Adicione papéis de parede à biblioteca
+
+Em **Biblioteca**, adicione arquivos ou pastas com imagens e vídeos. JPEG, PNG e WebP são aceitos, assim como os formatos de vídeo listados na [biblioteca](/aura/pt-br/docs/library/). A reprodução depende do backend e dos codecs; o FFmpeg gera miniaturas.
+
+## 3. Aplique um papel de parede
+
+Escolha um item da biblioteca e aplique-o ao monitor desejado. Em **Monitores**, configure um papel de parede para cada tela ou use o mesmo em todas. Veja os [modos de escala](/aura/pt-br/docs/displays/).
+
+## 4. Configure a reprodução e a aparência
+
+Em **Configurações**, ajuste a rotação, a ordem, a pausa automática, o volume, o tema e o backend. Comece com a detecção automática. Troque de backend se a detecção falhar ou se precisar do modo estático.
+
+## 5. Use o seletor rápido
+
+Abra o HUD pelo terminal:
+
+```sh
+aura switcher
+```
+
+O seletor tem os estilos Classic, Cinematic e Honeycomb. Vincule `aura switcher`, `aura next` ou `aura toggle-pause` a teclas nas configurações do ambiente gráfico. O Aura não registra atalhos globais automaticamente.
+
+## Se algo não funcionar
+
+Execute `aura status` e consulte a [solução de problemas](/aura/pt-br/docs/troubleshooting/). Ao [relatar um erro](https://github.com/antwny/aura/issues), informe a versão, a distribuição, o ambiente gráfico e o backend.

@@ -1,0 +1,97 @@
+---
+title: Instalação
+description: Instale o Aura no Linux x86_64 pelo instalador, AppImage, pacote ou código-fonte.
+---
+
+O Aura é distribuído para Linux x86_64 e requer Wayland. Baixe os arquivos e suas somas de verificação na página da [versão publicada](https://github.com/antwny/aura/releases/latest).
+
+## Instalador recomendado
+
+O script baixa a última versão, verifica a soma do arquivo e executa o instalador incluído. Por padrão, instala em `~/.local`:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/antwny/aura/main/install.sh | bash
+```
+
+Para instalar no sistema em `/usr/local`:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/antwny/aura/main/install.sh | bash -s -- --system
+```
+
+O script aceita `--user`, `--system`, `--version=X.Y.Z` e `--help`. Consulte [`install.sh`](https://github.com/antwny/aura/blob/main/install.sh) antes de executar, se quiser verificar o que faz. Ao indicar uma versão, omita o `v` inicial.
+
+## AppImage
+
+Baixe o AppImage e o `.sha256` correspondente. Substitua `VERSION` pela versão baixada:
+
+```sh
+sha256sum -c Aura-vVERSION-x86_64.AppImage.sha256
+chmod +x Aura-vVERSION-x86_64.AppImage
+./Aura-vVERSION-x86_64.AppImage
+```
+
+AppImage requer Wayland, drivers gráficos funcionais e bibliotecas de sessão. GNOME e Plasma usam bibliotecas multimídia do sistema. Para iniciar com a sessão, adicionar o atalho ao menu e atualizar pelo Aura, baixe o script `-integrate.sh` da mesma versão:
+
+```sh
+chmod +x Aura-vVERSION-x86_64-integrate.sh
+./Aura-vVERSION-x86_64-integrate.sh integrate \
+  ./Aura-vVERSION-x86_64.AppImage \
+  ./Aura-vVERSION-x86_64.AppImage.sha256
+```
+
+A integração cria o lançador independente `aura-appimage`. Antes de desfazer a integração, desative o início automático e encerre o Aura. Execute o `appimage-integration.sh` instalado com `unintegrate`. Consulte a [seção AppImage do README](https://github.com/antwny/aura#appimage-x86_64-optional).
+
+## Pacote da versão publicada
+
+Baixe `aura-vVERSION-x86_64-linux.tar.gz` e a soma correspondente na página de [versões publicadas](https://github.com/antwny/aura/releases/latest). Verifique e extraia o pacote:
+
+```sh
+sha256sum -c aura-vVERSION-x86_64-linux.tar.gz.sha256
+tar -xzf aura-vVERSION-x86_64-linux.tar.gz
+cd aura-vVERSION-x86_64-linux
+./install.sh --user
+```
+
+Use `--system` para instalar em `/usr/local`; são necessários privilégios de administrador.
+
+## Dependências multimídia para mpvpaper
+
+O backend precisa de `mpvpaper`; miniaturas usam FFmpeg. Os nomes dos pacotes variam por distribuição:
+
+| Distribuição | Pacotes usuais |
+| --- | --- |
+| Arch Linux / CachyOS | `mpv ffmpeg` |
+| Pop!_OS / Ubuntu / Debian | `libmpv2 ffmpeg` |
+| Fedora | `mpv-libs ffmpeg-free` |
+| openSUSE | `mpv ffmpeg` |
+| Void Linux | `mpv ffmpeg` |
+
+GNOME usa GJS, GTK 4, GStreamer e codecs compatíveis. Plasma usa Qt Multimedia com backend FFmpeg. Confira [compatibilidade](/aura/pt-br/docs/compatibility/).
+
+## Compilar a partir do código-fonte
+
+Instale Rust e as dependências de [`CONTRIBUTING.md`](https://github.com/antwny/aura/blob/main/CONTRIBUTING.md). Depois execute:
+
+```sh
+git clone https://github.com/antwny/aura.git
+cd aura
+cargo build --release --locked
+just install
+```
+
+`just install` segue o fluxo do projeto. Consulte o README e o `justfile` para opções de empacotamento e instalação no sistema.
+
+## Atualizar
+
+`aura check-update` verifica a versão publicada. `aura update` baixa o pacote x86_64 da instalação ativa, verifica sua soma e instala. A instalação AppImage precisa estar integrada primeiro. Atualize Flatpak pelo COSMIC Store, Flathub ou gerenciador de software, em vez de usar o Aura.
+
+## Desinstalar
+
+```sh
+aura uninstall
+```
+
+O escopo é detectado automaticamente. Use `--user` ou `--system` se houver mais de uma instalação; adicione `--yes` para não pedir confirmação. `--purge` apaga configurações e cache. Os papéis de parede baixados em `~/Pictures/Wallpapers/Aura` e outros arquivos pessoais permanecem. Remova Flatpaks ou pacotes gerenciados pelo respectivo gerenciador.
+
+Para desfazer a integração opcional do AppImage, desative o início automático, encerre o Aura e use a ação `unintegrate` do `appimage-integration.sh` instalado.

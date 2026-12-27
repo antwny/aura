@@ -1,0 +1,42 @@
+---
+title: Compatibilidade
+description: Ambientes gráficos, backends e dependências de imagem e vídeo do Aura.
+---
+
+O Aura requer Linux x86_64 e Wayland. O backend é detectado automaticamente; se a detecção não corresponder à sessão, escolha outro em **Configurações → Ambiente e motor**.
+
+<table class="compatibility-table">
+  <thead>
+    <tr><th scope="col">Ambiente ou compositor</th><th scope="col">Imagens</th><th scope="col">Vídeo</th><th scope="col">Backend habitual</th></tr>
+  </thead>
+  <tbody>
+    <tr><th scope="row">COSMIC</th><td data-label="Imagens">Sim</td><td data-label="Vídeo">Sim</td><td data-label="Backend">mpvpaper</td></tr>
+    <tr><th scope="row">Niri</th><td data-label="Imagens">Sim</td><td data-label="Vídeo">Sim</td><td data-label="Backend">mpvpaper</td></tr>
+    <tr><th scope="row">Hyprland</th><td data-label="Imagens">Sim</td><td data-label="Vídeo">Sim</td><td data-label="Backend">mpvpaper</td></tr>
+    <tr><th scope="row">Sway</th><td data-label="Imagens">Sim</td><td data-label="Vídeo">Sim</td><td data-label="Backend">mpvpaper</td></tr>
+    <tr><th scope="row">GNOME Shell 51 (Wayland)</th><td data-label="Imagens">Sim</td><td data-label="Vídeo">Sim</td><td data-label="Backend">Componente GNOME do Aura</td></tr>
+    <tr><th scope="row">KDE Plasma 6</th><td data-label="Imagens">Sim</td><td data-label="Vídeo">Sim</td><td data-label="Backend">Componente Plasma do Aura</td></tr>
+  </tbody>
+</table>
+
+`mpvpaper` pode funcionar em outros compositores com Wayland Layer Shell, mas essa combinação não é garantida. No modo **Estático**, o Aura aplica imagens usando a integração disponível; vídeos não são reproduzidos.
+
+## GNOME 51
+
+O Aura instala seu componente do Shell ao aplicar um papel de parede. Após instalar ou atualizar o componente, pode ser necessário sair e entrar na sessão. Vídeos precisam de GJS, GTK 4, GStreamer e codecs compatíveis. O efeito de profundidade com paralaxe também funciona nesse componente; requer CPU com AVX e o modelo de profundidade baixado.
+
+## KDE Plasma 6
+
+O Aura usa seu componente de papel de parede para Plasma e D-Bus. Vídeos precisam de Qt Multimedia e um backend FFmpeg compatível no sistema.
+
+## Backend mpvpaper
+
+Instale `mpvpaper` e as bibliotecas de reprodução no sistema. A pausa quando janelas cobrem a tela e algumas opções de reprodução dependem do compositor e da versão do `mpvpaper`. No Niri e no COSMIC, o Aura gerencia parte da pausa por integração própria.
+
+## Limitações conhecidas
+
+- Pausa, aceleração de vídeo e controle por monitor dependem do backend.
+- AppImage é publicado para x86_64, exige Wayland e não inclui compositor, driver de GPU ou serviços de sessão.
+- A tabela mostra as combinações mantidas pelo projeto; outras distribuições podem exigir pacotes multimídia adicionais.
+
+Confira as notas da [versão atual](https://github.com/antwny/aura/releases/latest) para saber se o suporte ao seu ambiente mudou.

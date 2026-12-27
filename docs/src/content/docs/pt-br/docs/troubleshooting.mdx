@@ -1,0 +1,66 @@
+---
+title: Solução de problemas
+description: Diagnostique problemas de reprodução, detecção de monitores e componentes.
+---
+
+Comece executando:
+
+```sh
+aura status
+```
+
+Confira a versão e o backend. Causas comuns incluem sessão fora do Wayland, pacote multimídia ausente, codec incompatível e limitações do ambiente gráfico.
+
+## O vídeo não é reproduzido
+
+- Confirme que a sessão é Wayland e o ambiente consta na [compatibilidade](/aura/pt-br/docs/compatibility/).
+- Com `mpvpaper`, verifique se ele está instalado e executa normalmente. O FFmpeg também é usado para miniaturas.
+- No GNOME, verifique GJS, GTK 4, GStreamer e os codecs instalados.
+- No Plasma, verifique Qt Multimedia e os complementos FFmpeg.
+- Teste outro arquivo para descartar codec ausente ou arquivo danificado.
+
+## Papel de parede preto ou monitor errado
+
+Confira a saída em **Monitores**, aplique novamente e verifique se alguma tela foi conectada ou reorganizada. Experimente o backend **Automático**. Em compositores não listados, `mpvpaper` pode não se integrar à camada de fundo.
+
+Se você renomeou ou reconectou uma tela, o nome da saída pode ter mudado. Reatribua o papel de parede em **Monitores**. **Preencher** pode recortar, **Ajustar** pode deixar faixas e **Esticar** pode deformar a imagem.
+
+## O GNOME não atualiza o papel de parede
+
+A primeira instalação ou uma atualização do componente pode exigir sair e entrar na sessão. Confira se o GNOME Shell é da versão 51 e verifique o estado do componente no Aura.
+
+## O Plasma não exibe vídeo
+
+Confirme que é Plasma 6, que o componente do Aura está instalado e que o Qt Multimedia tem um backend FFmpeg funcional. As imagens podem funcionar mesmo sem as dependências de vídeo.
+
+## A paralaxe não está disponível
+
+É necessário ter CPU com AVX e baixar o modelo. O efeito funciona no GNOME 51 com o componente do Aura. O primeiro mapa pode demorar. Consulte **Efeitos → Diagnóstico**.
+
+## As miniaturas não aparecem
+
+Instale FFmpeg e reabra a **Biblioteca**. A disponibilidade de miniaturas não determina se o backend consegue reproduzir o arquivo.
+
+## Um papel de parede não aparece na biblioteca
+
+Confira a extensão (`jpg`, `jpeg`, `png`, `webp`, `mp4`, `webm`, `mkv`, `avi` ou `mov`), se o arquivo continua em uma pasta adicionada e se não está oculto. A pesquisa de cada pasta vai até dois níveis de profundidade.
+
+## Explore não retorna resultados
+
+Os catálogos são externos e podem limitar solicitações ou mudar de site. Experimente outra fonte, retire filtros muito restritivos e recarregue. Se só um catálogo falhar, o problema pode estar naquele serviço. Filtros de categoria e mídia variam por fonte.
+
+## O comando de atualização não funciona
+
+Confira a conexão com o GitHub e execute `aura check-update`. A versão publicada precisa conter o pacote e a soma de verificação esperados. Para AppImage, instale a integração primeiro; para Flatpak, use o gerenciador. Se a soma de verificação não bater, interrompa e confira os arquivos publicados antes de tentar novamente.
+
+## O fundo não é silenciado quando outro aplicativo toca áudio
+
+Ative **Silenciar com outro reprodutor** em **Configurações → Energia**. O outro aplicativo precisa anunciar a reprodução via MPRIS no barramento da sessão.
+
+## Quero desinstalar o Aura e manter os papéis de parede
+
+`aura uninstall` mantém configurações e cache. `aura uninstall --purge` também os remove, mas preserva os arquivos pessoais baixados em `~/Pictures/Wallpapers/Aura`. Desfaça a integração de AppImages separadamente.
+
+## Relatar um erro
+
+Informe versão do Aura, distribuição, ambiente gráfico, tipo de sessão, backend, tipo de arquivo e passos para reproduzir. Anexe a saída relevante de `aura status` e abra uma [issue](https://github.com/antwny/aura/issues).

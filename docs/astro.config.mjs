@@ -14,6 +14,7 @@ export default defineConfig({
         root: { label: 'Español', lang: 'es' },
         en: { label: 'English', lang: 'en' },
         fr: { label: 'Français', lang: 'fr' },
+        'pt-br': { label: 'Português (Brasil)', lang: 'pt-BR' },
       },
       logo: {
         light: './public/assets/img/logo.svg',
@@ -27,10 +28,10 @@ export default defineConfig({
       ],
       customCss: ['./src/styles/starlight.css'],
       sidebar: [
-        { label: 'Empieza aquí', translations: { en: 'Get started', fr: 'Pour commencer' }, items: ['docs/getting-started', 'docs/installation', 'docs/compatibility'] },
-        { label: 'Uso diario', translations: { en: 'Daily use', fr: 'Utilisation' }, items: ['docs/library', 'docs/explore', 'docs/wallpapers', 'docs/displays'] },
-        { label: 'Personalización', translations: { en: 'Customization', fr: 'Personnalisation' }, items: ['docs/settings', 'docs/effects'] },
-        { label: 'Referencia', translations: { en: 'Reference', fr: 'Référence' }, items: ['docs/commands', 'docs/troubleshooting', 'docs/development'] },
+        { label: 'Empieza aquí', translations: { en: 'Get started', fr: 'Pour commencer', 'pt-BR': 'Primeiros passos' }, items: ['docs/getting-started', 'docs/installation', 'docs/compatibility'] },
+        { label: 'Uso diario', translations: { en: 'Daily use', fr: 'Utilisation', 'pt-BR': 'Uso diário' }, items: ['docs/library', 'docs/explore', 'docs/wallpapers', 'docs/displays'] },
+        { label: 'Personalización', translations: { en: 'Customization', fr: 'Personnalisation', 'pt-BR': 'Personalização' }, items: ['docs/settings', 'docs/effects'] },
+        { label: 'Referencia', translations: { en: 'Reference', fr: 'Référence', 'pt-BR': 'Referência' }, items: ['docs/commands', 'docs/troubleshooting', 'docs/development'] },
       ],
       editLink: {
         baseUrl: 'https://github.com/antwny/aura/edit/main/docs/',

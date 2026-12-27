@@ -1,0 +1,28 @@
+---
+title: Biblioteca
+description: Adicione, organize, filtre e alterne os papéis de parede locais.
+---
+
+A biblioteca reúne imagens e vídeos que o Aura pode aplicar. Adicione arquivos ou pastas em **Biblioteca**. Ocultar um item não apaga o arquivo original. O Aura pesquisa até dois níveis abaixo de cada pasta adicionada.
+
+## Gerenciar itens
+
+- Adicione pastas de papéis de parede. O Aura pesquisa os caminhos configurados e pode localizar as pastas de imagens do sistema.
+- Filtre por todos os itens, vídeos, imagens estáticas, downloads ou favoritos.
+- Marque favoritos e ordene pelos mais recentes ou mais antigos.
+- A lista de itens ocultos fica nas configurações do Aura.
+- Escolha o destino em **Definir papel de parede em** para aplicar o item a uma saída ou a todas as telas.
+
+## Rotação
+
+Ative a rotação em **Configurações → Rotação automática de papéis de parede** e escolha intervalo e ordem aleatória ou sequencial. Você pode limitar a rotação a favoritos e filtrar por mídia animada ou estática. Com várias telas, pode usar a rotação independente por monitor.
+
+`aura next` e `aura prev` percorrem os itens da rotação atual. Consulte a [referência de linha de comando](/aura/pt-br/docs/commands/).
+
+## Formatos e miniaturas
+
+O Aura reconhece `.jpg`, `.jpeg`, `.png` e `.webp` como imagens e `.mp4`, `.webm`, `.mkv`, `.avi` e `.mov` como vídeos. Uma extensão compatível não garante que o backend tenha o codec necessário. O FFmpeg gera as miniaturas dos vídeos; se elas não aparecerem, confira a instalação e reabra a biblioteca.
+
+## Caminhos dos dados
+
+A configuração principal fica em `~/.config/aura/config.json` ou `$XDG_CONFIG_HOME/aura/config.json`. Os downloads de Explore ficam em `~/Pictures/Wallpapers/Aura`; miniaturas e dados temporários usam `$XDG_CACHE_HOME/aura` ou `~/.cache/aura`. O modelo e os mapas de profundidade ficam no cache. O Aura pode detectar os diretórios indicados em `user-dirs.dirs`. Evite editar o JSON enquanto o aplicativo estiver aberto.

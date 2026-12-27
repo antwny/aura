@@ -1,0 +1,28 @@
+---
+title: Monitores
+description: Atribua papéis de parede e configure a rotação em várias telas.
+---
+
+Abra **Monitores** para ver as saídas detectadas. É possível usar uma imagem ou vídeo diferente em cada monitor ou o mesmo papel de parede em todas as telas.
+
+## Atribuir papéis de parede
+
+1. Selecione uma tela na visualização de monitores.
+2. Escolha um item de **Biblioteca** ou **Explore**.
+3. Aplique-o àquela saída ou selecione a opção para todas as telas.
+
+O compositor informa os nomes e a geometria das saídas. Ao conectar, desconectar ou reorganizar monitores, o Aura pode detectar a disposição novamente. Se o nome da saída mudar, confira a atribuição. O diagrama mostra as telas em escala e permite escolher o destino antes de aplicar.
+
+## Escala
+
+- **Ajustar** preserva a imagem inteira; pode deixar faixas quando as proporções diferem.
+- **Preencher** ocupa toda a tela e recorta o excedente. É o padrão.
+- **Esticar** ocupa toda a tela e altera as proporções da imagem.
+
+Os componentes nativos de GNOME e Plasma usam o modo equivalente do ambiente; `mpvpaper` usa a opção de escala do reprodutor.
+
+## Rotação por monitor
+
+Com duas ou mais telas, ative **Uma imagem diferente em cada tela** para que a rotação e `aura next` escolham um item por saída. Com a opção desativada, cada troca usa um único papel de parede na saída selecionada na Biblioteca.
+
+O suporte a vídeo, pausa por cobertura e escala por saída depende do backend. Se uma tela ficar preta, consulte a [solução de problemas](/aura/pt-br/docs/troubleshooting/).

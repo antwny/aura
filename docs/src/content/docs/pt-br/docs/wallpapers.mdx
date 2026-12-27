@@ -1,0 +1,24 @@
+---
+title: Reprodução e áudio
+description: Controle a reprodução de vídeos, o volume e a pausa automática.
+---
+
+O Aura aceita imagens e vídeos como papel de parede. Vídeos dependem do backend ativo e de suas bibliotecas. Se um vídeo não começar, confira a [compatibilidade](/aura/pt-br/docs/compatibility/) e execute `aura status`.
+
+## Pausa automática
+
+Em **Configurações → Energia**, há três regras independentes. **Pausa automática por janelas** pausa conforme a cobertura da saída; **Pausa inteligente** pausa em jogos de tela cheia ou ao bloquear a sessão; **Pausar com bateria** segue o estado de energia. O modo estático não precisa dessas pausas.
+
+A sensibilidade por janela tem quatro níveis: completa (cerca de 95%), maximizada (cerca de 90%), parcial (25%, padrão) e qualquer janela visível (mais de 1%). Esses limites valem quando o compositor não informa o estado de maximização. O COSMIC pode informar o estado real. Niri e COSMIC reavaliam ao trocar de área de trabalho ou mover janelas; outros compositores dependem do `mpvpaper`. Se a configuração indicar que a pausa não está disponível, tente **Automático** ou use a pausa manual.
+
+## Áudio dos papéis de parede
+
+Ajuste o volume ou silencie o papel de parede pelo Aura ou pela área de notificação. **Silenciar com outro reprodutor** consulta o MPRIS no barramento da sessão e só responde a aplicativos que publicam esse estado. Quando o outro aplicativo para, o Aura restaura a preferência de áudio do papel de parede.
+
+## Aceleração
+
+Em **Configurações → Ambiente e motor**, escolha decodificação automática, VA-API para Intel/AMD, NVDEC para NVIDIA ou software na CPU. É possível preferir GPU integrada, dedicada ou automática. Isso afeta `mpvpaper`; GNOME e Plasma usam seus próprios componentes multimídia. Se um vídeo falhar, teste outro arquivo e verifique as dependências antes de trocar a decodificação.
+
+## Rotação
+
+Configure a rotação em **Configurações → Rotação automática de papéis de parede**. Há ordem aleatória e sequencial, favoritos, filtro de mídia e intervalo em minutos. Se não houver favoritos, o modo **Somente favoritos** mantém toda a biblioteca disponível. O filtro por tipo é estrito: se não houver vídeos, **Somente animados** não encontrará resultados. `aura next`, `aura prev` e `aura toggle-pause` são úteis para atalhos.
