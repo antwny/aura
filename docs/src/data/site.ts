@@ -52,6 +52,8 @@ export const featureCopy = {
       'Aura can use CAVA for audio-reactive wallpapers. The visualizer is optional and depends on the active integration.',
     depth:
       'Depth-map wallpapers shift with pointer movement, including on GNOME 51 with Aura’s Shell component.',
+    lyrics:
+      'On GNOME 51, synced lyrics from LRCLIB follow the track playing in the active MPRIS player and are drawn over the wallpaper.',
   },
   colors:
     'Aura reads colors from the active wallpaper and can apply the resulting accent to COSMIC.',
