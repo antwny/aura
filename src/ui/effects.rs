@@ -183,6 +183,29 @@ impl AuraApp {
             .into()
     }
 
+    pub(crate) fn view_lyrics_page(&self) -> Element<'_, Message> {
+        let compact = self.window_width < 620.0;
+        let spacing = if compact { 12 } else { 18 };
+        let lang = self.language;
+
+        widget::column::with_capacity(2)
+            .spacing(spacing)
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .push(
+                widget::column::with_capacity(2)
+                    .spacing(4)
+                    .push(widget::text::title2(lang.nav_lyrics()))
+                    .push(widget::text::caption(lang.settings_effects_lyrics_desc())),
+            )
+            .push(
+                widget::scrollable(self.view_lyrics_card())
+                    .width(Length::Fill)
+                    .height(Length::Fill),
+            )
+            .into()
+    }
+
     fn view_effects_tab_bar(&self) -> Element<'_, Message> {
         let lang = self.language;
         let mut tabs = Vec::with_capacity(EffectsTab::ALL.len());
@@ -565,6 +588,201 @@ impl AuraApp {
             "audio-x-generic-symbolic",
             widget::toggler(self.config.spectrum_enabled)
                 .on_toggle(Message::ToggleSpectrum)
+                .into(),
+            body.into(),
+        )
+    }
+
+    fn view_lyrics_card(&self) -> Element<'_, Message> {
+        let lang = self.language;
+        let compact = self.window_width < 620.0;
+        let mut body = widget::column::with_capacity(6)
+            .spacing(12)
+            .width(Length::Fill);
+
+        if !self.config.lyrics_enabled {
+            body = body.push(
+                widget::text::caption(lang.settings_effects_lyrics_hint()).width(Length::Fill),
+            );
+            return self.effects_card(
+                lang.settings_effects_lyrics(),
+                "text-x-generic-symbolic",
+                widget::toggler(self.config.lyrics_enabled)
+                    .on_toggle(Message::ToggleLyrics)
+                    .into(),
+                body.into(),
+            );
+        }
+
+        let gnome = self.desktop_environment() == crate::engine::DesktopEnvironment::Gnome;
+        let ready = gnome && crate::engine::gnome::lyrics_component_ready();
+        let readiness = if ready {
+            lang.settings_effects_lyrics_gnome_ready()
+        } else if gnome {
+            lang.settings_effects_lyrics_gnome_restart()
+        } else {
+            lang.settings_effects_lyrics_gnome_only()
+        };
+        body = body.push(
+            widget::row::with_capacity(2)
+                .spacing(6)
+                .align_y(Alignment::Center)
+                .push(
+                    widget::icon::from_name(if ready {
+                        "emblem-ok-symbolic"
+                    } else {
+                        "dialog-warning-symbolic"
+                    })
+                    .size(14),
+                )
+                .push(widget::text::caption(readiness)),
+        ).push(widget::divider::horizontal::light());
+
+        // Left column: interactive preview, position readout, presets.
+        let position_row = widget::row::with_capacity(2)
+            .spacing(8)
+            .align_y(Alignment::Center)
+            .width(Length::Fill)
+            .push(
+                widget::text::caption(format!(
+                    "{}: {}% · {}%",
+                    lang.settings_effects_lyrics_position(),
+                    (self.config.lyrics_position_x * 100.0).round() as u32,
+                    (self.config.lyrics_position * 100.0).round() as u32
+                ))
+                .width(Length::Fill),
+            )
+            .push(
+                widget::button::standard(lang.settings_effects_lyrics_reset())
+                    .on_press(Message::SetLyricsPosition { x: 0.5, y: 0.78 }),
+            );
+
+        let presets = [
+            (0.18, 0.2),
+            (0.5, 0.2),
+            (0.82, 0.2),
+            (0.18, 0.5),
+            (0.5, 0.5),
+            (0.82, 0.5),
+            (0.18, 0.8),
+            (0.5, 0.8),
+            (0.82, 0.8),
+        ];
+        let mut preset_grid = widget::column::with_capacity(3)
+            .spacing(6)
+            .width(Length::Fill);
+        for row in 0..3usize {
+            let mut line = widget::row::with_capacity(3)
+                .spacing(6)
+                .width(Length::Fill);
+            for col in 0..3usize {
+                let index = row * 3 + col;
+                let (px, py) = presets[index];
+                let label = lang.settings_effects_lyrics_preset(index as u8);
+                let active = (self.config.lyrics_position_x - px).abs() < 0.005
+                    && (self.config.lyrics_position - py).abs() < 0.005;
+                let button = if active {
+                    widget::button::suggested(label)
+                } else {
+                    widget::button::standard(label)
+                };
+                line = line.push(
+                    button
+                        .on_press(Message::SetLyricsPosition { x: px, y: py })
+                        .width(Length::Fill),
+                );
+            }
+            preset_grid = preset_grid.push(line);
+        }
+
+        let left_col = widget::column::with_capacity(5)
+            .spacing(8)
+            .width(Length::Fill)
+            .push(super::lyrics_preview::view(
+                self.config.lyrics_position_x,
+                self.config.lyrics_position,
+                self.config.lyrics_width_pct,
+                self.config.lyrics_size,
+                compact,
+            ))
+            .push(position_row)
+            .push(widget::text::caption(
+                lang.settings_effects_lyrics_preview_hint(),
+            ))
+            .push(preset_grid);
+
+        // Right column: live sliders.
+        let mut sliders = widget::column::with_capacity(6)
+            .spacing(10)
+            .width(Length::Fill)
+            .push(widget::text::caption(format!(
+                "{}: {}%",
+                lang.settings_effects_lyrics_size(),
+                (self.config.lyrics_size * 100.0).round() as u32
+            )))
+            .push(widget::slider(
+                60u32..=180u32,
+                (self.config.lyrics_size * 100.0).round() as u32,
+                |value| Message::SetLyricsSize(value as f32 / 100.0),
+            ))
+            .push(widget::text::caption(format!(
+                "{}: {}%",
+                lang.settings_effects_lyrics_width(),
+                self.config.lyrics_width_pct
+            )))
+            .push(widget::slider(
+                40u32..=100u32,
+                self.config.lyrics_width_pct,
+                Message::SetLyricsWidth,
+            ))
+            .push(widget::text::caption(if self.config.lyrics_offset_ms == 0 {
+                format!("{}: 0 ms", lang.settings_effects_lyrics_offset())
+            } else {
+                format!(
+                    "{}: {:+} ms",
+                    lang.settings_effects_lyrics_offset(),
+                    self.config.lyrics_offset_ms
+                )
+            }))
+            .push(widget::slider(
+                -20i32..=20i32,
+                (self.config.lyrics_offset_ms as f32 / 100.0).round() as i32,
+                |value| Message::SetLyricsOffset(value * 100),
+            ));
+
+        if self.config.parallax_enabled {
+            sliders = sliders.push(
+                widget::row::with_capacity(2)
+                    .spacing(6)
+                    .align_y(Alignment::Center)
+                    .push(widget::icon::from_name("dialog-warning-symbolic").size(14))
+                    .push(widget::text::caption(
+                        lang.settings_effects_lyrics_parallax_notice(),
+                    )),
+            );
+        }
+
+        if self.window_width >= 980.0 {
+            body = body.push(
+                widget::row::with_capacity(2)
+                    .spacing(18)
+                    .align_y(Alignment::Start)
+                    .width(Length::Fill)
+                    .push(widget::container(left_col).width(Length::FillPortion(11)))
+                    .push(widget::container(sliders).width(Length::FillPortion(9))),
+            );
+        } else {
+            body = body
+                .push(left_col)
+                .push(widget::divider::horizontal::light())
+                .push(sliders);
+        }
+
+        self.effects_card(
+            lang.settings_effects_lyrics(),
+            "text-x-generic-symbolic",
+            widget::toggler(self.config.lyrics_enabled)
+                .on_toggle(Message::ToggleLyrics)
                 .into(),
             body.into(),
         )
