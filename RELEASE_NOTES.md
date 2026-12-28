@@ -1,9 +1,9 @@
 Aura 2.3.0
 
-- Letras: letras sincronizadas con MPRIS y LRCLIB en GNOME Shell 51 y escritorios Wayland compatibles con layer-shell (COSMIC, KDE Plasma, Niri y más), con caché local y controles de tamaño, posición y desplazamiento.
-- Efectos: pausa automática independiente por efecto y confirmación al alternar entre paralaje de profundidad y letras.
-- GNOME: las letras se dibujan por encima del visualizador CAVA cuando ambos efectos están activos.
-- Interfaz: «Visualizador de audio» en la barra de la pestaña Efectos y sección de contribuidores en Acerca de.
-- Estabilidad: se corrige el parpadeo de línea en letras sincronizadas ante pequeñas variaciones de posición del reproductor.
+- Letras sincronizadas: muestra la letra de la canción en reproducción desde MPRIS y LRCLIB en GNOME Shell 51 y escritorios Wayland con layer-shell (COSMIC, KDE Plasma, Niri y más), con ajustes de tamaño, posición, ancho y sincronización.
+- Efectos: pausa automática independiente para letras, paralaje y espectro; al activar letras o paralaje se avisa si el otro efecto está activo.
+- GNOME: las letras quedan por encima del visualizador de audio y se evita el parpadeo cuando la posición retrocede ligeramente.
+- Interfaz: sección de contribuidores en Acerca de y visualizador de audio identificado en la pestaña Efectos.
+- Paquete: el instalador y la AppImage incluyen mpvpaper 1.9 precompilado.
 
 Disponible para Linux x86_64 mediante el instalador de una línea y AppImage. Las letras y el espectro son opcionales y dependen de la integración activa.

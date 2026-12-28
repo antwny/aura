@@ -189,7 +189,7 @@ Aura does not create global keyboard shortcuts. Bind commands in your desktop's 
 <details>
 <summary><strong>Automatic media muting</strong></summary>
 
-Enable the option in **Settings → Engine → Performance**. Aura responds to media players that expose MPRIS playback state on the session bus and restores the selected wallpaper audio preference when appropriate.
+Enable the option in **Settings → Energy**. Aura responds to media players that expose MPRIS playback state on the session bus and restores the selected wallpaper audio preference when appropriate.
 
 </details>
 

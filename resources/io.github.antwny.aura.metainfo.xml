@@ -62,7 +62,7 @@
   <releases>
     <release version="2.3.0" date="2026-12-28">
       <description>
-        <p>Adds synced lyrics across GNOME Shell 51 and Wayland layer-shell desktops, independent per-effect auto-pause, conflict confirmation when switching between depth parallax and lyrics, a contributors section in About, and GNOME stacking fixes so lyrics remain above the audio visualizer.</p>
+        <p>Adds synced lyrics across GNOME Shell 51 and Wayland layer-shell desktops, independent per-effect auto-pause, conflict confirmation when switching between depth parallax and lyrics, a contributors section in About, and GNOME stacking fixes so lyrics remain above the audio visualizer. The Linux archive and AppImage include precompiled mpvpaper 1.9.</p>
       </description>
     </release>
     <release version="2.2.0" date="2026-12-26">
