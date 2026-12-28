@@ -803,9 +803,9 @@ impl Language {
 
     pub fn settings_effects_spectrum(&self) -> &'static str {
         match self {
-            Language::Es => "Visualizador de audio estilo CAVA",
-            Language::En => "CAVA-style audio visualizer",
-            Language::Fr => "Visualiseur audio façon CAVA",
+            Language::Es => "Visualizador de audio",
+            Language::En => "Audio visualizer",
+            Language::Fr => "Visualiseur audio",
         }
     }
 
@@ -1342,6 +1342,38 @@ impl Language {
             Language::Es => "Desactivar paralaje de profundidad",
             Language::En => "Disable Depth Parallax",
             Language::Fr => "Désactiver la parallaxe de profondeur",
+        }
+    }
+
+    pub fn settings_effects_lyrics_switch_notice(&self) -> &'static str {
+        match self {
+            Language::Es => "Para mostrar letras sobre fondos estáticos, se desactivará el paralaje de profundidad.",
+            Language::En => "To show lyrics over static wallpapers, Depth Parallax will be turned off.",
+            Language::Fr => "Pour afficher les paroles sur les fonds statiques, la parallaxe de profondeur sera désactivée.",
+        }
+    }
+
+    pub fn settings_effects_lyrics_switch_action(&self) -> &'static str {
+        match self {
+            Language::Es => "Activar letras",
+            Language::En => "Enable lyrics",
+            Language::Fr => "Activer les paroles",
+        }
+    }
+
+    pub fn settings_effects_parallax_switch_notice(&self) -> &'static str {
+        match self {
+            Language::Es => "Para activar el paralaje de profundidad, se desactivarán las letras sincronizadas.",
+            Language::En => "To turn on Depth Parallax, synced lyrics will be turned off.",
+            Language::Fr => "Pour activer la parallaxe de profondeur, les paroles synchronisées seront désactivées.",
+        }
+    }
+
+    pub fn settings_effects_parallax_switch_action(&self) -> &'static str {
+        match self {
+            Language::Es => "Activar paralaje",
+            Language::En => "Enable Parallax",
+            Language::Fr => "Activer la parallaxe",
         }
     }
 
@@ -4669,6 +4701,10 @@ mod tests {
             assert!(!lang.settings_effects_lyrics_auto_pause_desc().is_empty());
             assert!(!lang.settings_effects_lyrics_parallax_notice().is_empty());
             assert!(!lang.settings_effects_lyrics_disable_parallax().is_empty());
+            assert!(!lang.settings_effects_lyrics_switch_notice().is_empty());
+            assert!(!lang.settings_effects_lyrics_switch_action().is_empty());
+            assert!(!lang.settings_effects_parallax_switch_notice().is_empty());
+            assert!(!lang.settings_effects_parallax_switch_action().is_empty());
             assert!(!lang.settings_effects_lyrics_preview_hint().is_empty());
             assert!(!lang.settings_effects_lyrics_reset().is_empty());
             for index in 0..9 {
@@ -4692,6 +4728,13 @@ mod tests {
         assert_eq!(Language::En.about_contributors_more(12), "and 12 other contributors");
         assert_eq!(Language::Fr.about_contributors_more(1), "et 1 autre contributeur");
         assert_eq!(Language::Fr.about_contributors_more(12), "et 12 autres contributeurs");
+    }
+
+    #[test]
+    fn test_effects_spectrum_label() {
+        assert_eq!(Language::Es.settings_effects_spectrum(), "Visualizador de audio");
+        assert_eq!(Language::En.settings_effects_spectrum(), "Audio visualizer");
+        assert_eq!(Language::Fr.settings_effects_spectrum(), "Visualiseur audio");
     }
 
     #[test]

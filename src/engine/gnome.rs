@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 
 pub const PROTOCOL: u64 = 2;
 /// Version of the embedded GNOME Shell component (keep in sync with metadata.json).
-pub const PLUGIN_VERSION: u64 = 4;
+pub const PLUGIN_VERSION: u64 = 5;
 pub const SESSION_RESTART_REQUIRED: &str = "GNOME_SESSION_RESTART_REQUIRED";
 static INSTALLED: AtomicBool = AtomicBool::new(false);
 static RUNTIME: OnceLock<Mutex<(Value, Option<Instant>)>> = OnceLock::new();

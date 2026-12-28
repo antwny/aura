@@ -86,6 +86,16 @@ fn lyrics_paused_outputs(
         .collect()
 }
 
+fn switch_effects_to_parallax(config: &mut Config) {
+    config.parallax_enabled = true;
+    config.lyrics_enabled = false;
+}
+
+fn switch_effects_to_lyrics(config: &mut Config) {
+    config.lyrics_enabled = true;
+    config.parallax_enabled = false;
+}
+
 fn unified_response_matches(current_token: u64, expected_page: u32, token: u64, page: u32) -> bool {
     current_token == token && expected_page == page
 }
@@ -321,6 +331,8 @@ pub enum Message {
     SelectGpuPreference(String),
     SelectBackendPreference(BackendPreference),
     ToggleParallax(bool),
+    SwitchToParallax,
+    DismissEffectsSwitchConfirm,
     ToggleParallaxAutoPause(bool),
     ToggleEffectsDiagnostics,
     ToggleDepthModelDetails,
@@ -339,6 +351,7 @@ pub enum Message {
     OpenEffectsLog,
     ToggleSpectrum(bool),
     ToggleLyrics(bool),
+    SwitchToLyrics,
     ToggleLyricsAutoPause(bool),
     SetLyricsSize(f32),
     SetLyricsWidth(u32),
@@ -760,6 +773,12 @@ impl cosmic::app::CosmicFlags for AuraFlags {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum EffectsSwitchConfirm {
+    Parallax,
+    Lyrics,
+}
+
 /// One in-app notice. Only one is ever rendered so quick actions cannot stack
 /// messages on top of each other.
 struct Notice {
@@ -901,6 +920,7 @@ pub struct AuraApp {
     pub(crate) update_status: UpdateStatus,
     update_dialog_open: bool,
     update_dialog_shown_tag: Option<String>,
+    effects_switch_confirm: Option<EffectsSwitchConfirm>,
     pub(crate) updated_binary: Option<PathBuf>,
     pub(crate) pending_auto_apply_id: Option<String>,
     pub(crate) last_update_check: Option<Instant>,
@@ -3103,6 +3123,7 @@ impl cosmic::Application for AuraApp {
             update_status: UpdateStatus::Idle,
             update_dialog_open: false,
             update_dialog_shown_tag: None,
+            effects_switch_confirm: None,
             updated_binary: None,
             pending_auto_apply_id: None,
             last_update_check: None,
@@ -3262,7 +3283,41 @@ impl cosmic::Application for AuraApp {
     }
 
     fn dialog(&self) -> Option<Element<'_, Self::Message>> {
-        if !self.is_window_open || !self.update_dialog_open {
+        if !self.is_window_open {
+            return None;
+        }
+        if let Some(confirm) = self.effects_switch_confirm {
+            let (title, body, action_label, action_msg) = match confirm {
+                EffectsSwitchConfirm::Parallax => (
+                    self.language.settings_effects_parallax(),
+                    self.language.settings_effects_parallax_switch_notice(),
+                    self.language.settings_effects_parallax_switch_action(),
+                    Message::SwitchToParallax,
+                ),
+                EffectsSwitchConfirm::Lyrics => (
+                    self.language.settings_effects_lyrics(),
+                    self.language.settings_effects_lyrics_switch_notice(),
+                    self.language.settings_effects_lyrics_switch_action(),
+                    Message::SwitchToLyrics,
+                ),
+            };
+            return Some(
+                widget::dialog()
+                    .title(title)
+                    .icon(widget::icon::from_name("dialog-warning-symbolic").size(48))
+                    .body(body)
+                    .max_width((self.window_width - 32.0).max(300.0))
+                    .secondary_action(
+                        widget::button::standard(self.language.settings_effects_model_cancel())
+                            .on_press(Message::DismissEffectsSwitchConfirm),
+                    )
+                    .primary_action(
+                        widget::button::suggested(action_label).on_press(action_msg),
+                    )
+                    .into(),
+            );
+        }
+        if !self.update_dialog_open {
             return None;
         }
         let UpdateStatus::Available {
@@ -3901,44 +3956,16 @@ impl cosmic::Application for AuraApp {
             }
 
             Message::ToggleParallax(enabled) => {
-                if enabled {
-                    if !crate::depth::model_present() {
-                        if matches!(
-                            &self.effects_model_status,
-                            EffectsModelStatus::Downloading { .. }
-                        ) {
-                            return self.notify_error(
-                                self.language.settings_effects_enable_model_downloading(),
-                            );
-                        }
-                        return self.notify_with_action(
-                            self.language.settings_effects_enable_model_required(),
-                            self.language.settings_effects_download_action(),
-                            Message::DownloadDepthModel,
-                        );
-                    }
-                    if !crate::depth::cpu_supports_avx()
-                        || !crate::effects::renderer_supported()
-                    {
-                        return self.notify_error(
-                            self.language.settings_effects_enable_unsupported(),
-                        );
-                    }
-                    if !self.config.wallpapers.values().any(|image| {
-                        let path = Path::new(image);
-                        path.is_file() && is_static_image(path)
-                    }) {
-                        return self.notify_error(
-                            self.language.settings_effects_enable_image_required(),
-                        );
-                    }
-                }
-                self.config.parallax_enabled = enabled;
-                if enabled {
-                    self.depth_generation_failed.clear();
-                }
-                let _ = self.config.save();
-                return self.sync_effects();
+                return self.toggle_parallax(enabled, false);
+            }
+
+            Message::SwitchToParallax => {
+                self.effects_switch_confirm = None;
+                return self.toggle_parallax(true, true);
+            }
+
+            Message::DismissEffectsSwitchConfirm => {
+                self.effects_switch_confirm = None;
             }
 
             Message::ToggleParallaxAutoPause(enabled) => {
@@ -3972,26 +3999,12 @@ impl cosmic::Application for AuraApp {
             }
 
             Message::ToggleLyrics(enabled) => {
-                if enabled && !crate::effects::lyrics_backend_ready() {
-                    let message = if self.desktop_environment() == DesktopEnvironment::Gnome {
-                        self.language.settings_effects_lyrics_gnome_restart()
-                    } else {
-                        self.language.settings_effects_lyrics_unsupported()
-                    };
-                    return self.notify_error(message);
-                }
-                self.config.lyrics_enabled = enabled;
-                let _ = self.config.save();
-                let sync = self.sync_effects();
-                if enabled && self.config.parallax_enabled {
-                    let notice = self.notify_with_action(
-                        self.language.settings_effects_lyrics_parallax_notice(),
-                        self.language.settings_effects_lyrics_disable_parallax(),
-                        Message::ToggleParallax(false),
-                    );
-                    return Task::batch([sync, notice]);
-                }
-                return sync;
+                return self.toggle_lyrics(enabled, false);
+            }
+
+            Message::SwitchToLyrics => {
+                self.effects_switch_confirm = None;
+                return self.toggle_lyrics(true, true);
             }
 
             Message::ToggleLyricsAutoPause(enabled) => {
@@ -9040,6 +9053,77 @@ impl cosmic::Application for AuraApp {
 }
 
 impl AuraApp {
+    fn toggle_parallax(
+        &mut self,
+        enabled: bool,
+        confirmed_conflict: bool,
+    ) -> Task<cosmic::Action<Message>> {
+        if enabled {
+            if !crate::depth::model_present() {
+                if matches!(
+                    &self.effects_model_status,
+                    EffectsModelStatus::Downloading { .. }
+                ) {
+                    return self
+                        .notify_error(self.language.settings_effects_enable_model_downloading());
+                }
+                return self.notify_with_action(
+                    self.language.settings_effects_enable_model_required(),
+                    self.language.settings_effects_download_action(),
+                    Message::DownloadDepthModel,
+                );
+            }
+            if !crate::depth::cpu_supports_avx() || !crate::effects::renderer_supported() {
+                return self.notify_error(self.language.settings_effects_enable_unsupported());
+            }
+            if !self.config.wallpapers.values().any(|image| {
+                let path = Path::new(image);
+                path.is_file() && is_static_image(path)
+            }) {
+                return self.notify_error(self.language.settings_effects_enable_image_required());
+            }
+            if self.config.lyrics_enabled && !confirmed_conflict {
+                self.effects_switch_confirm = Some(EffectsSwitchConfirm::Parallax);
+                return Task::none();
+            }
+            switch_effects_to_parallax(&mut self.config);
+        } else {
+            self.config.parallax_enabled = false;
+        }
+
+        if enabled {
+            self.depth_generation_failed.clear();
+        }
+        let _ = self.config.save();
+        self.sync_effects()
+    }
+
+    fn toggle_lyrics(
+        &mut self,
+        enabled: bool,
+        confirmed_conflict: bool,
+    ) -> Task<cosmic::Action<Message>> {
+        if enabled && !crate::effects::lyrics_backend_ready() {
+            let message = if self.desktop_environment() == DesktopEnvironment::Gnome {
+                self.language.settings_effects_lyrics_gnome_restart()
+            } else {
+                self.language.settings_effects_lyrics_unsupported()
+            };
+            return self.notify_error(message);
+        }
+        if enabled && self.config.parallax_enabled && !confirmed_conflict {
+            self.effects_switch_confirm = Some(EffectsSwitchConfirm::Lyrics);
+            return Task::none();
+        }
+        if enabled {
+            switch_effects_to_lyrics(&mut self.config);
+        } else {
+            self.config.lyrics_enabled = false;
+        }
+        let _ = self.config.save();
+        self.sync_effects()
+    }
+
     fn view_notice(notice: &Notice) -> Element<'_, Message> {
         let spacing = cosmic::theme::active().cosmic().spacing;
         let controls = widget::row::with_capacity(2)
@@ -9419,6 +9503,21 @@ mod tests {
     use super::*;
     use crate::engine::MonitorOutput;
     use std::collections::HashMap;
+
+    #[test]
+    fn switching_effects_disables_the_previous_conflicting_effect() {
+        let mut config = Config::default();
+        config.parallax_enabled = true;
+        config.lyrics_enabled = true;
+
+        switch_effects_to_lyrics(&mut config);
+        assert!(config.lyrics_enabled);
+        assert!(!config.parallax_enabled);
+
+        switch_effects_to_parallax(&mut config);
+        assert!(config.parallax_enabled);
+        assert!(!config.lyrics_enabled);
+    }
 
     #[test]
     fn desktop_apply_tokens_discard_overlapping_results() {

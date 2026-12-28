@@ -1,9 +1,9 @@
-Aura 2.2.0
+Aura 2.3.0
 
-- Efectos: parallax de profundidad y espectro de audio con mejoras de respuesta, estados visibles y controles más claros.
-- GNOME: el efecto de profundidad funciona también con el componente de GNOME Shell 51.
-- Ajustes: controles de energía reorganizados y opciones visuales más fáciles de encontrar.
-- Escritorio: mejoras al renderizador de efectos, a la integración GNOME y al uso de AppImage.
-- Documentación: sitio Astro renovado con guías en español, inglés y francés.
+- Letras: letras sincronizadas con MPRIS y LRCLIB en GNOME Shell 51 y escritorios Wayland compatibles con layer-shell (COSMIC, KDE Plasma, Niri y más), con caché local y controles de tamaño, posición y desplazamiento.
+- Efectos: pausa automática independiente por efecto y confirmación al alternar entre paralaje de profundidad y letras.
+- GNOME: las letras se dibujan por encima del visualizador CAVA cuando ambos efectos están activos.
+- Interfaz: «Visualizador de audio» en la barra de la pestaña Efectos y sección de contribuidores en Acerca de.
+- Estabilidad: se corrige el parpadeo de línea en letras sincronizadas ante pequeñas variaciones de posición del reproductor.
 
-El parallax requiere CPU con AVX y descargar el modelo de profundidad. Disponible para Linux x86_64 mediante el instalador de una línea y AppImage.
+Disponible para Linux x86_64 mediante el instalador de una línea y AppImage. Las letras y el espectro son opcionales y dependen de la integración activa.

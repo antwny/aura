@@ -65,6 +65,7 @@ export default class AuraWallpaper extends Extension {
             // Each workspace owns its background actor; re-raise its CAVA layer
             // and recompute fullscreen pausing for the newly active workspace.
             this.spectrum?.raise();
+            this.restackBackgroundLayers();
             this.updatePause();
         });
         this.monitorsId = Main.layoutManager.connect('monitors-changed', () => this.sync());
@@ -276,6 +277,7 @@ export default class AuraWallpaper extends Extension {
         }
         if (existing?.entry === entry) {
             this.resizeBackgroundLayer(backgroundActor, existing);
+            this.syncLyricsClone(backgroundActor, existing);
             return;
         }
         if (existing) this.releaseBackgroundLayer(backgroundActor, existing);
@@ -295,7 +297,8 @@ export default class AuraWallpaper extends Extension {
         backgroundActor.set_child_above_sibling(container, null);
         // Follow the Shell actor's allocation. Do not replace its layout
         // manager: other extensions and Mutter own WorkspaceBackground layout.
-        const layer = {entry, container, clone, name, sizeIds: []};
+        const layer = {entry, container, clone, lyricsClone: null, name, sizeIds: [],
+            width, height};
         const sizeIds = [
             backgroundActor.connect('notify::width', () => this.resizeBackgroundLayer(backgroundActor, layer)),
             backgroundActor.connect('notify::height', () => this.resizeBackgroundLayer(backgroundActor, layer)),
@@ -304,6 +307,7 @@ export default class AuraWallpaper extends Extension {
         this.backgroundLayers.set(backgroundActor, layer);
         this.resizeBackgroundLayer(backgroundActor, layer);
         this.spectrum.attachBackground(name, monitor, container);
+        this.syncLyricsClone(backgroundActor, layer);
     }
 
     isDesktopBackground(backgroundActor) {
@@ -373,6 +377,8 @@ export default class AuraWallpaper extends Extension {
         }
         layer.sizeIds = [];
         this.spectrum?.detachBackground(layer.container);
+        if (destroyContainer && layer.lyricsClone) layer.lyricsClone.destroy();
+        layer.lyricsClone = null;
         if (destroyContainer) layer.container?.destroy();
         if (this.backgroundLayers.get(backgroundActor) === layer)
             this.backgroundLayers.delete(backgroundActor);
@@ -385,8 +391,50 @@ export default class AuraWallpaper extends Extension {
         const height = Math.round(backgroundActor.height);
         if (width <= 0 || height <= 0)
             return;
+        layer.width = width;
+        layer.height = height;
         layer.container.set_size(width, height);
         layer.clone.set_size(width, height);
+        layer.lyricsClone?.set_size(width, height);
+    }
+
+    syncLyricsClone(backgroundActor, layer) {
+        if (!layer?.container) return;
+        const actor = layer.entry?.lyricsActor;
+        if (actor) {
+            const width = layer.width ?? Math.round(backgroundActor.width);
+            const height = layer.height ?? Math.round(backgroundActor.height);
+            if (!layer.lyricsClone) {
+                layer.lyricsClone = new Clutter.Clone({source: actor, width, height, reactive: false});
+                layer.container.add_child(layer.lyricsClone);
+            } else {
+                layer.lyricsClone.set_source(actor);
+                layer.lyricsClone.set_size(width, height);
+            }
+        } else if (layer.lyricsClone) {
+            layer.lyricsClone.destroy();
+            layer.lyricsClone = null;
+        }
+        this.stackBackgroundLayer(layer);
+    }
+
+    stackBackgroundLayer(layer) {
+        if (layer?.lyricsClone && layer.lyricsClone.get_parent?.() === layer.container)
+            layer.container.set_child_above_sibling(layer.lyricsClone, null);
+    }
+
+    restackBackgroundLayers() {
+        for (const layer of this.backgroundLayers.values())
+            this.stackBackgroundLayer(layer);
+    }
+
+    syncEntryLayers(entry) {
+        for (const [backgroundActor, layer] of this.backgroundLayers) {
+            if (layer.entry !== entry) continue;
+            if (entry.actor) layer.clone.set_source(entry.actor);
+            this.resizeBackgroundLayer(backgroundActor, layer);
+            this.syncLyricsClone(backgroundActor, layer);
+        }
     }
 
     refreshShellBackgrounds(initial = false) {
@@ -598,6 +646,7 @@ export default class AuraWallpaper extends Extension {
             if (!wanted.has(name)) { GLib.Source.remove(timer); this.restartTimers.delete(name); }
         }
         this.spectrum.sync(this.read('effects'), monitors);
+        this.restackBackgroundLayers();
         this.updatePause();
     }
 
@@ -626,7 +675,7 @@ export default class AuraWallpaper extends Extension {
         else if (policy.hwdec === 'vaapi' || policy.hwdec === 'nvdec') launcher.setenv('GST_PLUGIN_FEATURE_RANK',
             (policy.hwdec === 'vaapi' ? va : nv).map(n => `${n}:300`).join(','), true);
         let configPath = null;
-        let args = ['gjs', '-m', `${this.path}/renderer.js`, name, `${this.path}/schemas`];
+        let args = ['gjs', '-m', `${this.path}/renderer.js`, name, `${this.path}/schemas`, 'split-lyrics'];
         if (depth) {
             configPath = `${GLib.get_user_runtime_dir()}/aura-depth-gnome-${GLib.uuid_string_random()}.json`;
             GLib.file_set_contents(configPath, JSON.stringify({outputs: [{name, parallax: depth}]}));
@@ -641,7 +690,9 @@ export default class AuraWallpaper extends Extension {
         catch (error) { if (configPath) GLib.unlink(configPath); throw error; }
         const process = client.get_subprocess();
         const entry = {name, monitor, signature, kind: depth ? 'depth' : 'media', client, process,
-            actor: null, window: null, configPath, cancel: new Gio.Cancellable(),
+            actor: null, window: null, lyricsActor: null, lyricsWindow: null,
+            windows: new Map(), titleSignals: new Map(),
+            configPath, cancel: new Gio.Cancellable(),
             input: depth ? process.get_stdin_pipe() : null, born: GLib.get_monotonic_time(), status: {ready: false}};
         entry.stream = new Gio.DataInputStream({base_stream: process.get_stdout_pipe()});
         this.readStatus(entry);
@@ -684,10 +735,61 @@ export default class AuraWallpaper extends Extension {
         if (entry.previous) { this.stop(entry.previous); entry.previous = null; }
         const pending = this.pendingMaps.get(entry);
         if (pending) { GLib.Source.remove(pending); this.pendingMaps.delete(entry); }
+        for (const [window, id] of entry.titleSignals ?? []) {
+            try { window.disconnect(id); } catch { /* Window already unmanaged. */ }
+        }
+        entry.titleSignals?.clear();
+        entry.windows?.clear();
         entry.actor = null;
+        entry.window = null;
+        entry.lyricsActor = null;
+        entry.lyricsWindow = null;
         entry.process?.force_exit();
         if (entry.configPath) { GLib.unlink(entry.configPath); entry.configPath = null; }
         if (this.active) this.refreshShellBackgrounds();
+    }
+
+    rendererWindowRole(window) {
+        const title = String(window.get_title?.() ?? '');
+        if (title.startsWith('aura-lyrics:')) return 'lyrics';
+        if (title.startsWith('aura-wallpaper:')) return 'media';
+        return null;
+    }
+
+    reconcileEntryWindows(entry) {
+        if (!entry?.windows) return false;
+        let mediaWindow = null, mediaActor = null;
+        let lyricsWindow = null, lyricsActor = null;
+        for (const [window, actor] of entry.windows) {
+            // Wayland may emit map before the title has reached mutter. Do not
+            // classify an untitled window as the media window: doing so would
+            // leave the real lyrics toplevel unminimized on its original
+            // workspace and without a clone on the others.
+            let role = this.rendererWindowRole(window);
+            if (!role) {
+                if (entry.window === window) role = 'media';
+                else if (entry.lyricsWindow === window) role = 'lyrics';
+            }
+            if (role === 'media') {
+                mediaWindow = window;
+                mediaActor = actor;
+            } else if (role === 'lyrics') {
+                lyricsWindow = window;
+                lyricsActor = actor;
+            }
+        }
+        let changed = false;
+        if (entry.window !== mediaWindow || entry.actor !== mediaActor) {
+            entry.window = mediaWindow;
+            entry.actor = mediaActor;
+            changed = true;
+        }
+        if (entry.lyricsWindow !== lyricsWindow || entry.lyricsActor !== lyricsActor) {
+            entry.lyricsWindow = lyricsWindow;
+            entry.lyricsActor = lyricsActor;
+            changed = true;
+        }
+        return changed;
     }
 
     onMap(actor) {
@@ -696,18 +798,40 @@ export default class AuraWallpaper extends Extension {
         if (!window) return;
         for (const entry of this.renderers.values()) {
             if (!entry.client.owns_window(window)) continue;
-            entry.window = window;
-            entry.actor = actor;
+            entry.windows.set(window, actor);
+            if (!entry.titleSignals.has(window)) {
+                const id = window.connect('notify::title', () => {
+                    if (!this.active || entry.stopping) return;
+                    if (this.reconcileEntryWindows(entry)) {
+                        this.syncEntryLayers(entry);
+                        this.refreshShellBackgrounds();
+                    }
+                });
+                entry.titleSignals.set(window, id);
+            }
             window.move_frame(true, entry.monitor.x, entry.monitor.y);
-            const source = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
-                this.pendingMaps.delete(entry);
-                if (!this.active || entry.stopping || this.renderers.get(entry.name) !== entry) return GLib.SOURCE_REMOVE;
-                window.minimize();
-                if (entry.previous) { const previous = entry.previous; entry.previous = null; this.stop(previous); }
-                this.refreshShellBackgrounds();
-                return GLib.SOURCE_REMOVE;
-            });
-            this.pendingMaps.set(entry, source);
+            this.reconcileEntryWindows(entry);
+            this.syncEntryLayers(entry);
+            if (!this.pendingMaps.has(entry)) {
+                const source = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+                    this.pendingMaps.delete(entry);
+                    if (!this.active || entry.stopping || this.renderers.get(entry.name) !== entry) return GLib.SOURCE_REMOVE;
+                    const changed = this.reconcileEntryWindows(entry);
+                    // Both toplevels are implementation details: minimize every
+                    // owned window so a still-unclassified transparent lyrics
+                    // window can never leak onto a single workspace.
+                    for (const owned of [...entry.windows.keys()]) owned.minimize();
+                    if (changed) this.syncEntryLayers(entry);
+                    if (entry.actor && entry.previous) {
+                        const previous = entry.previous;
+                        entry.previous = null;
+                        this.stop(previous);
+                    }
+                    this.refreshShellBackgrounds();
+                    return GLib.SOURCE_REMOVE;
+                });
+                this.pendingMaps.set(entry, source);
+            }
             this.trackWindow(window);
             this.updatePause();
             return;

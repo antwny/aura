@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.0] - 2026-12-28
+
+### Added
+- Letras sincronizadas desde MPRIS y LRCLIB en GNOME Shell 51 y en escritorios Wayland con layer-shell (COSMIC, KDE Plasma, Niri y otros), con caché local y ajustes de tamaño, posición, ancho y desplazamiento.
+- Página Acerca de con contribuidores de GitHub y avatares en caché.
+- Confirmación al activar letras o paralaje de profundidad cuando el otro efecto está activo, para alternar entre ambos sin conflictos.
+
+### Changed
+- La pausa automática se controla por efecto: letras, paralaje y espectro pueden pausarse de forma independiente.
+- El visualizador de audio se muestra como «Visualizador de audio» en la pestaña Efectos.
+- El documento de contribución refleja el flujo de trabajo actual del proyecto.
+
+### Fixed
+- En GNOME, las letras sincronizadas quedan por encima del visualizador CAVA cuando ambos efectos están activos.
+- Se elimina el parpadeo a la línea anterior en letras sincronizadas cuando una muestra MPRIS retrocede ligeramente; las búsquedas reales siguen funcionando.
+- Se corrigen los estados de carga y error de contribuidores y los textos de la extensión GNOME.
+
 ## [2.2.0] - 2026-12-26
 
 ### Added

@@ -60,6 +60,11 @@
   <url type="bugtracker">https://github.com/antwny/aura/issues</url>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="2.3.0" date="2026-12-28">
+      <description>
+        <p>Adds synced lyrics across GNOME Shell 51 and Wayland layer-shell desktops, independent per-effect auto-pause, conflict confirmation when switching between depth parallax and lyrics, a contributors section in About, and GNOME stacking fixes so lyrics remain above the audio visualizer.</p>
+      </description>
+    </release>
     <release version="2.2.0" date="2026-12-26">
       <description>
         <p>Improves depth parallax and audio spectrum controls, adds GNOME Shell 51 depth parallax support, refines Energy and Appearance settings, and launches the multilingual Astro documentation site. Requires an AVX-capable CPU and the downloaded depth model for parallax.</p>
