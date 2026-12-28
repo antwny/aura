@@ -953,6 +953,11 @@ export class LyricsOverlay {
         return this._box;
     }
 
+    /** True while a lyric frame is actually rendered in the lyrics toplevel. */
+    get showing() {
+        return !this._destroyed && this._running && this._contentShown;
+    }
+
     /**
      * Apply a lyrics config object `{enabled, paused, auto_pause, size, width_pct,
      * position, position_x, offset_ms}`. Safe to call at startup and on every

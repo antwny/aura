@@ -72,6 +72,9 @@ export default class AuraWallpaper extends Extension {
         this.settingsId = this.settings.connect('changed::state', () => this.sync());
         this.effectsId = this.settings.connect('changed::effects', () => this.sync());
         this.autoPauseId = this.settings.connect('changed::auto-pause', () => this.updatePause());
+        this.lyricsId = this.settings.connect('changed::lyrics', () => this.syncAllLyricsVisibility());
+        this.effectPausedId = this.settings.connect('changed::effect-paused',
+            () => this.syncAllLyricsVisibility());
         this.fullscreenId = global.display.connect('in-fullscreen-changed', () => this.updatePause());
         this.sessionId = Main.sessionMode.connect('updated', () => this.updatePause());
         this.connectSignal(this.settings, 'changed::policy', () => {
@@ -112,6 +115,8 @@ export default class AuraWallpaper extends Extension {
         this.settings.disconnect(this.settingsId);
         this.settings.disconnect(this.effectsId);
         this.settings.disconnect(this.autoPauseId);
+        this.settings.disconnect(this.lyricsId);
+        this.settings.disconnect(this.effectPausedId);
         global.display.disconnect(this.fullscreenId);
         Main.sessionMode.disconnect(this.sessionId);
         Main.layoutManager.disconnect(this.monitorsId);
@@ -398,6 +403,36 @@ export default class AuraWallpaper extends Extension {
         layer.lyricsClone?.set_size(width, height);
     }
 
+    lyricsAllowed(entry) {
+        if (!entry) return false;
+        const cfg = this.read('lyrics', {});
+        if (!cfg || typeof cfg !== 'object' || !cfg.enabled) return false;
+        const state = this.read('effect-paused', {});
+        const forced = Array.isArray(state?.forced) ? state.forced : [];
+        const paused = Array.isArray(state?.paused) ? state.paused : [];
+        if (forced.includes(entry.name)) return false;
+        if (cfg.auto_pause !== false && paused.includes(entry.name)) return false;
+        // The renderer reports whether there is a lyric frame on screen. A
+        // minimized transparent toplevel may keep its last buffer in the
+        // compositor, so the background clone must be hidden explicitly when
+        // lyrics pause or disappear instead of relying on the source repaint.
+        if (entry.status?.lyricsVisible === false) return false;
+        return true;
+    }
+
+    syncLyricsVisibility(entry) {
+        for (const layer of this.backgroundLayers.values()) {
+            if (layer.entry !== entry || !layer.lyricsClone) continue;
+            layer.lyricsClone.visible = this.lyricsAllowed(entry);
+        }
+    }
+
+    syncAllLyricsVisibility() {
+        for (const layer of this.backgroundLayers.values()) {
+            if (layer.lyricsClone) layer.lyricsClone.visible = this.lyricsAllowed(layer.entry);
+        }
+    }
+
     syncLyricsClone(backgroundActor, layer) {
         if (!layer?.container) return;
         const actor = layer.entry?.lyricsActor;
@@ -411,6 +446,7 @@ export default class AuraWallpaper extends Extension {
                 layer.lyricsClone.set_source(actor);
                 layer.lyricsClone.set_size(width, height);
             }
+            layer.lyricsClone.visible = this.lyricsAllowed(layer.entry);
         } else if (layer.lyricsClone) {
             layer.lyricsClone.destroy();
             layer.lyricsClone = null;
@@ -721,6 +757,7 @@ export default class AuraWallpaper extends Extension {
                     if (status.protocol === PROTOCOL) {
                         entry.status = status;
                         entry.received = GLib.get_monotonic_time() / 1000000;
+                        this.syncLyricsVisibility(entry);
                     }
                 } catch { /* Renderer diagnostics belong on stderr. */ }
                 this.readStatus(entry);

@@ -21,6 +21,7 @@ let picture, media, pending, pendingTimer = 0, watch = 0, lyrics = null;
 let currentPath = '', currentVideo = false, lastTimestamp = -1, lastProgress = 0;
 let activePath = '', activeVideo = false;
 let recoveries = 0, lastRecovery = 0, failure = '', sequence = 0;
+let reportedLyricsVisible = null;
 
 function read(key, fallback) {
     try { return JSON.parse(settings.get_string(key)); } catch { return fallback; }
@@ -47,12 +48,14 @@ function applyLyrics() {
 }
 function shouldPlay() { return Boolean(choice()?.path) && reasons().length === 0; }
 function report() {
+    const lyricsVisible = Boolean(lyrics?.showing);
+    reportedLyricsVisible = lyricsVisible;
     print(JSON.stringify({protocol: PROTOCOL, path: activePath, video: activeVideo,
         playing: Boolean(media?.get_playing()) && shouldPlay() && !pending,
         timestamp: media?.get_timestamp() ?? 0, duration: media?.get_duration() ?? 0,
         ready: Boolean(picture?.get_paintable()) && !pending && activePath === currentPath,
         loading: Boolean(pending),
-        error: failure, recoveries}));
+        error: failure, recoveries, lyricsVisible}));
 }
 function dispose(stream) {
     if (!stream) return;
@@ -244,6 +247,7 @@ app.connect('activate', () => {
             prepareVideo(currentPath);
         }
         if (++ticks % 4 === 0) report();
+        else if (Boolean(lyrics?.showing) !== reportedLyricsVisible) report();
         return GLib.SOURCE_CONTINUE;
     });
 });
