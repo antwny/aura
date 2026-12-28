@@ -144,6 +144,7 @@ jobs:
             patchelf \
             pipewire \
             strace \
+            ttf-dejavu \
             wayland \
             wayland-protocols \
             wlroots0.20 \

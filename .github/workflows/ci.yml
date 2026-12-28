@@ -29,7 +29,8 @@ jobs:
             libpipewire-0.3-dev \
             libclang-dev \
             desktop-file-utils \
-            appstream
+            appstream \
+            fonts-dejavu-core
 
       - name: Setup Rust toolchain
         uses: dtolnay/rust-toolchain@stable
