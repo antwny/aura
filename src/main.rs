@@ -8,6 +8,7 @@ mod depth;
 mod effects;
 mod engine;
 mod i18n;
+mod lyrics;
 mod icon_fallback;
 mod media;
 mod scanner;

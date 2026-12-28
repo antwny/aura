@@ -16,8 +16,8 @@ YELLOW="$(tput setaf 3 2>/dev/null || printf '')"
 RED="$(tput setaf 1 2>/dev/null || printf '')"
 RESET="$(tput sgr0 2>/dev/null || printf '')"
 
-echo "${BLUE}${BOLD}🌌 Aura — The definitive live wallpaper engine for COSMIC Desktop${RESET}"
-echo "${BLUE}   │ (GNOME 51 and KDE Plasma support)${RESET}"
+echo "${BLUE}${BOLD}🌌 Aura — The definitive live wallpaper engine for Wayland desktops${RESET}"
+echo "${BLUE}   │ (COSMIC, GNOME 51, KDE Plasma and Niri support)${RESET}"
 echo "────────────────────────────────────────────────────────────"
 
 # 1. Check OS and Architecture
@@ -25,7 +25,7 @@ OS="$(uname -s)"
 ARCH="$(uname -m)"
 
 if [ "$OS" != "Linux" ]; then
-    echo "${RED}Error: Aura solo es compatible con Linux (COSMIC Desktop, Niri, GNOME y compositores Wayland).${RESET}"
+    echo "${RED}Error: Aura solo es compatible con Linux (COSMIC, Niri, GNOME, KDE Plasma y compositores Wayland).${RESET}"
     exit 1
 fi
 

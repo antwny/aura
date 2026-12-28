@@ -28,6 +28,7 @@ const TICK_MS = 80;
 const DBUS_TIMEOUT_MS = 800;
 const RETRY_MS = 6000;
 const MAX_EXTRAPOLATE_MS = 5000;
+const MAX_POSITION_REWIND_MS = 500;
 const LAYOUT_MARGIN = 16;
 const MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
 const MAX_LRC_LINES = 5000;
@@ -908,6 +909,7 @@ export class LyricsOverlay {
 
         this._state = null;
         this._anchorUs = 0;
+        this._positionFloorMs = 0;
         this._trackKey = '';
         this._trackIdentity = '';
         this._doc = null;
@@ -1114,6 +1116,7 @@ export class LyricsOverlay {
     _resetPlayback() {
         this._state = null;
         this._anchorUs = 0;
+        this._positionFloorMs = 0;
         this._trackKey = '';
         this._trackIdentity = '';
         this._doc = null;
@@ -1360,12 +1363,11 @@ export class LyricsOverlay {
         if (this._destroyed || !this._running || gen !== this._gen) return;
         if (this._mprisBusy) return; // non-overlapping polls
         this._mprisBusy = true;
-        const pollStartUs = GLib.get_monotonic_time();
-        this._pollMpris(state => {
+        this._pollMpris((state, anchorUs) => {
             if (this._destroyed || !this._running || gen !== this._gen) return;
             this._mprisBusy = false;
             try {
-                this._onState(state, pollStartUs);
+                this._onState(state, anchorUs);
             } catch (e) {
                 this._warnOnce('state', 'lyrics state handling failed: ' + e);
             }
@@ -1374,11 +1376,11 @@ export class LyricsOverlay {
 
     _pollMpris(done) {
         let finished = false;
-        const finish = state => {
+        const finish = (state, anchorUs) => {
             if (finished) return;
             finished = true;
             try {
-                done(state);
+                done(state, anchorUs);
             } catch (e) {
                 this._warnOnce('mpris-cb', 'lyrics MPRIS callback failed: ' + e);
             }
@@ -1415,13 +1417,19 @@ export class LyricsOverlay {
                     // Prefer the player that was active last time, then the others.
                     names.sort((a, b) => Number(b === this._lastPlayer) - Number(a === this._lastPlayer));
                     const results = new Array(names.length);
+                    const sampledUs = new Array(names.length);
                     let left = names.length;
                     const oneDone = () => {
                         if (--left !== 0) return;
                         const chosen = choosePlayer(results.filter(Boolean), this._lastPlayer);
-                        if (chosen) this._lastPlayer = chosen.player;
-                        else this._lastPlayer = null;
-                        finish(chosen || null);
+                        if (chosen) {
+                            this._lastPlayer = chosen.player;
+                            const index = results.indexOf(chosen);
+                            finish(chosen, index >= 0 ? sampledUs[index] : undefined);
+                        } else {
+                            this._lastPlayer = null;
+                            finish(null);
+                        }
                     };
                     for (let i = 0; i < names.length; i++) {
                         const name = names[i];
@@ -1432,9 +1440,13 @@ export class LyricsOverlay {
                                 (conn2, r) => {
                                     try {
                                         const reply = conn2.call_finish(r);
+                                        const timeUs = GLib.get_monotonic_time();
                                         const [props] = reply.recursiveUnpack();
                                         const st = parseMprisProps(name, props);
-                                        if (st) results[i] = st;
+                                        if (st) {
+                                            results[i] = st;
+                                            sampledUs[i] = timeUs;
+                                        }
                                     } catch (e) {
                                         /* player vanished or is not MPRIS-compliant */
                                     }
@@ -1451,45 +1463,74 @@ export class LyricsOverlay {
     }
 
     _onState(state, anchorUs) {
-        this._state = state;
-        this._anchorUs = anchorUs ?? GLib.get_monotonic_time();
-        if (!state || !state.title) {
+        const sampledUs = anchorUs ?? GLib.get_monotonic_time();
+        let nextState = state;
+        let floorMs = 0;
+        let identity = '';
+        if (nextState && nextState.title) {
+            identity = trackKey({
+                artist: nextState.artist,
+                title: nextState.title,
+                album: nextState.album,
+                durationSec: 0,
+            });
+            // A fresh MPRIS sample can land a few milliseconds behind our
+            // extrapolated clock due to player timing or D-Bus latency. Hold the
+            // clock at the previous prediction while it catches up so a lyric line
+            // does not flash back to the previous one; real seeks still pass.
+            if (nextState.playing && nextState.status !== 'Stopped' &&
+                identity === this._trackIdentity && this._trackKey !== '' &&
+                this._state && this._state.title && this._state.status !== 'Stopped' &&
+                this._anchorUs > 0) {
+                const previous = this._state;
+                const elapsedMs = Math.max(0, (sampledUs - this._anchorUs) / 1000);
+                let predicted = previous.positionMs;
+                if (previous.playing && elapsedMs > 0)
+                    predicted += Math.min(elapsedMs, MAX_EXTRAPOLATE_MS) * (previous.rate || 1);
+                if (previous.durationMs > 0) predicted = Math.min(predicted, previous.durationMs);
+                predicted = Math.max(0, predicted);
+                const rewind = predicted - nextState.positionMs;
+                if (rewind > 0 && rewind <= MAX_POSITION_REWIND_MS)
+                    floorMs = nextState.durationMs > 0 ? Math.min(predicted, nextState.durationMs) : predicted;
+            }
+        }
+        this._positionFloorMs = floorMs;
+        this._state = nextState;
+        this._anchorUs = sampledUs;
+        if (!nextState || !nextState.title) {
             if (this._trackKey !== '') {
                 this._setTrack('', null);
             } else {
+                this._positionFloorMs = 0;
                 this._frameKey = '';
                 this._applyFrame(null);
             }
             return;
         }
-        if (state.status === 'Stopped') {
+        if (nextState.status === 'Stopped') {
+            this._positionFloorMs = 0;
             if (this._frameKey !== '' || this._contentShown) {
                 this._frameKey = '';
                 this._applyFrame(null);
             }
             return;
         }
-        const identity = trackKey({
-            artist: state.artist,
-            title: state.title,
-            album: state.album,
-            durationSec: 0,
-        });
         // Ignore duration jitter for the same track: update the state but keep the
         // already loaded lyrics/in-flight request instead of restarting the lookup.
         if (identity === this._trackIdentity && this._trackKey !== '') return;
         const key = trackKey({
-            artist: state.artist,
-            title: state.title,
-            album: state.album,
-            durationSec: state.durationMs > 0 ? state.durationMs / 1000 : 0,
+            artist: nextState.artist,
+            title: nextState.title,
+            album: nextState.album,
+            durationSec: nextState.durationMs > 0 ? nextState.durationMs / 1000 : 0,
         });
         this._trackIdentity = identity;
-        this._setTrack(key, state);
+        this._setTrack(key, nextState);
     }
 
     _setTrack(key, state) {
         this._trackKey = key;
+        this._positionFloorMs = 0;
         if (!key) this._trackIdentity = '';
         this._frameKey = '';
         this._doc = null;
@@ -1556,7 +1597,12 @@ export class LyricsOverlay {
                 pos += Math.min(elapsedMs, MAX_EXTRAPOLATE_MS) * (st.rate || 1);
         }
         if (st.durationMs > 0) pos = Math.min(pos, st.durationMs); // keep last line at end
-        return Math.max(0, pos);
+        pos = Math.max(0, pos);
+        if (this._positionFloorMs > 0) {
+            if (pos >= this._positionFloorMs) this._positionFloorMs = 0;
+            else pos = this._positionFloorMs;
+        }
+        return pos;
     }
 
     _tick() {

@@ -1,8 +1,12 @@
+use std::collections::BTreeMap;
 use std::time::Duration;
 
 use cosmic::iced::widget::image::Handle as ImageHandle;
 use futures::future::join_all;
+use futures::StreamExt;
 use serde::Deserialize;
+
+pub type AvatarHandle = ImageHandle;
 
 pub const REPOSITORY_API: &str = "https://api.github.com/repos/antwny/aura";
 pub const CONTRIBUTORS_GRAPH_URL: &str = "https://github.com/antwny/aura/graphs/contributors";
@@ -10,6 +14,8 @@ pub const CONTRIBUTORS_GRAPH_URL: &str = "https://github.com/antwny/aura/graphs/
 const PAGE_SIZE: usize = 100;
 /// How many pages of contributors a load reads at most.
 const MAX_PAGES: usize = 10;
+/// How many GitHub pages may be requested at the same time.
+const PAGE_CONCURRENCY: usize = 4;
 /// How long a request waits on GitHub before giving up.
 const TIMEOUT: Duration = Duration::from_secs(20);
 /// The size GitHub is asked to scale avatars to.
@@ -101,10 +107,58 @@ fn filter_accounts(accounts: Vec<Account>) -> Vec<Contributor> {
         .collect()
 }
 
-async fn get_json<T: serde::de::DeserializeOwned>(
+fn contributors_url(page: u32) -> String {
+    format!("{REPOSITORY_API}/contributors?per_page={PAGE_SIZE}&page={page}")
+}
+
+#[derive(Debug, Default, PartialEq, Eq)]
+struct PageLinks {
+    next: Option<String>,
+    last_page: Option<u32>,
+}
+
+fn page_number_from_url(url: &str) -> Option<u32> {
+    let (_, query) = url.split_once('?')?;
+    query.split('&').find_map(|pair| {
+        let (key, value) = pair.split_once('=')?;
+        (key == "page").then(|| value.parse::<u32>().ok()).flatten()
+    })
+}
+
+/// Reads the `rel="next"` and `rel="last"` entries of a GitHub `Link` header.
+fn parse_page_links(header: &str) -> PageLinks {
+    let mut links = PageLinks::default();
+    for part in header.split(',') {
+        let part = part.trim();
+        let Some(start) = part.find('<') else {
+            continue;
+        };
+        let Some(end_offset) = part[start..].find('>') else {
+            continue;
+        };
+        let url = &part[start + 1..start + end_offset];
+        let rest = &part[start + end_offset + 1..];
+        let rel = rest.split(';').find_map(|segment| {
+            let (key, value) = segment.trim().split_once('=')?;
+            key.trim()
+                .eq_ignore_ascii_case("rel")
+                .then(|| value.trim().trim_matches('"'))
+        });
+        let Some(rel) = rel else { continue };
+        let is_rel = |name: &str| rel.split_whitespace().any(|value| value == name);
+        if is_rel("next") {
+            links.next = Some(url.to_string());
+        } else if is_rel("last") {
+            links.last_page = page_number_from_url(url);
+        }
+    }
+    links
+}
+
+async fn get_page(
     client: &reqwest::Client,
     url: &str,
-) -> Result<T, String> {
+) -> Result<(Vec<Account>, PageLinks), String> {
     let response = client
         .get(url)
         .header("User-Agent", "Aura")
@@ -129,24 +183,69 @@ async fn get_json<T: serde::de::DeserializeOwned>(
         });
     }
 
-    response
-        .json::<T>()
+    let links = response
+        .headers()
+        .get("link")
+        .and_then(|value| value.to_str().ok())
+        .map(parse_page_links)
+        .unwrap_or_default();
+    let accounts = response
+        .json::<Vec<Account>>()
         .await
-        .map_err(|error| format!("No se pudo leer la respuesta de GitHub: {error}"))
+        .map_err(|error| format!("No se pudo leer la respuesta de GitHub: {error}"))?;
+    Ok((accounts, links))
 }
 
 async fn fetch_contributors(client: &reqwest::Client) -> Result<Vec<Contributor>, String> {
-    let mut people = Vec::new();
-    for page in 1..=MAX_PAGES {
-        let url = format!("{REPOSITORY_API}/contributors?per_page={PAGE_SIZE}&page={page}");
-        let accounts: Vec<Account> = get_json(client, &url).await?;
-        let count = accounts.len();
-        people.extend(filter_accounts(accounts));
-        if count < PAGE_SIZE {
-            break;
+    let (first, links) = get_page(client, &contributors_url(1)).await?;
+    let first_count = first.len();
+    let mut pages: BTreeMap<u32, Vec<Account>> = BTreeMap::new();
+    pages.insert(1, first);
+    let more = links.next.is_some() || first_count == PAGE_SIZE;
+    if more && MAX_PAGES > 1 {
+        if let Some(last) = links.last_page {
+            // GitHub's Link header already tells us how many pages exist, so
+            // fetch them in both directions at once (bounded concurrency) while
+            // keeping the original page order.
+            let last = last.clamp(1, MAX_PAGES as u32);
+            if last >= 2 {
+                let futures = (2..=last).map(|page| async move {
+                    let (accounts, _) = get_page(client, &contributors_url(page)).await?;
+                    Ok::<(u32, Vec<Account>), String>((page, accounts))
+                });
+                let mut stream =
+                    futures::stream::iter(futures).buffer_unordered(PAGE_CONCURRENCY);
+                while let Some(result) = stream.next().await {
+                    let (page, accounts) = result?;
+                    pages.insert(page, accounts);
+                }
+            }
+        } else {
+            // Some proxies strip Link headers; fall back to following pages
+            // one at a time, still preserving order.
+            let mut next = links.next;
+            let mut page = 2u32;
+            while page <= MAX_PAGES as u32 {
+                let url = next.take().unwrap_or_else(|| contributors_url(page));
+                let (accounts, page_links) = get_page(client, &url).await?;
+                let count = accounts.len();
+                pages.insert(page, accounts);
+                if count < PAGE_SIZE {
+                    break;
+                }
+                next = page_links.next;
+                page += 1;
+            }
         }
     }
-    Ok(people)
+
+    let mut accounts = Vec::new();
+    for page in 1..=MAX_PAGES as u32 {
+        if let Some(mut list) = pages.remove(&page) {
+            accounts.append(&mut list);
+        }
+    }
+    Ok(filter_accounts(accounts))
 }
 
 async fn fetch_avatar(client: &reqwest::Client, url: &str) -> Result<ImageHandle, String> {
@@ -173,28 +272,34 @@ async fn fetch_avatar(client: &reqwest::Client, url: &str) -> Result<ImageHandle
     Ok(ImageHandle::from_bytes(bytes.to_vec()))
 }
 
-/// Loads every contributor in GitHub contribution order, then downloads the
-/// avatars shown by the About screen. Avatar failures fall back to initials.
+/// Loads every contributor in GitHub contribution order. Avatars are loaded
+/// separately by [`load_avatars`] so the About screen can render names and
+/// initials immediately while the images arrive.
 pub async fn load(client: &reqwest::Client) -> Result<Vec<Contributor>, String> {
-    let mut people = fetch_contributors(client).await?;
-    let requests: Vec<(usize, String)> = people
+    fetch_contributors(client).await
+}
+
+/// Picks the avatar URLs shown right away: the top row plus the overlapping
+/// faces beneath it. The rest keep initials-only tiles.
+pub fn avatar_urls(people: &[Contributor]) -> Vec<String> {
+    people
         .iter()
         .take(AVATAR_LOADS)
-        .enumerate()
-        .map(|(index, person)| (index, person.avatar_url.clone()))
-        .collect();
-    let downloads = requests.into_iter().map(|(index, url)| {
+        .map(|person| person.avatar_url.clone())
+        .collect()
+}
+
+/// Downloads up to [`AVATAR_LOADS`] avatars in parallel. Individual failures
+/// return `None` so the UI keeps the initials placeholder for that person.
+pub async fn load_avatars(
+    client: &reqwest::Client,
+    urls: Vec<String>,
+) -> Vec<Option<AvatarHandle>> {
+    let downloads = urls.into_iter().take(AVATAR_LOADS).map(|url| {
         let client = client.clone();
-        async move { (index, fetch_avatar(&client, &url).await) }
+        async move { fetch_avatar(&client, &url).await.ok() }
     });
-    for (index, result) in join_all(downloads).await {
-        if let Ok(avatar) = result {
-            if let Some(person) = people.get_mut(index) {
-                person.avatar = Some(avatar);
-            }
-        }
-    }
-    Ok(people)
+    join_all(downloads).await
 }
 
 #[cfg(test)]
@@ -287,5 +392,44 @@ mod tests {
         assert_eq!(TIMEOUT, Duration::from_secs(20));
         assert_eq!(AVATAR_SIZE, 96);
         assert_eq!(AVATAR_LOADS, 11);
+        assert!(PAGE_CONCURRENCY >= 2 && PAGE_CONCURRENCY <= MAX_PAGES);
+    }
+
+    #[test]
+    fn parses_github_link_header_next_and_last_pages() {
+        let header = "<https://api.github.com/repositories/1/contributors?per_page=100&page=2>; rel=\"next\", <https://api.github.com/repositories/1/contributors?per_page=100&page=7>; rel=\"last\"";
+        let links = parse_page_links(header);
+        assert_eq!(
+            links.next.as_deref(),
+            Some("https://api.github.com/repositories/1/contributors?per_page=100&page=2")
+        );
+        assert_eq!(links.last_page, Some(7));
+        assert_eq!(page_number_from_url("https://x/y?per_page=100&page=12"), Some(12));
+        assert_eq!(page_number_from_url("https://x/y?per_page=100"), None);
+        assert_eq!(parse_page_links(""), PageLinks::default());
+    }
+
+    #[test]
+    fn avatar_urls_are_limited_to_visible_tiles() {
+        let people: Vec<Contributor> = (0..AVATAR_LOADS + 4)
+            .map(|index| Contributor {
+                login: format!("user{index}"),
+                avatar_url: format!("https://avatars.example/{index}"),
+                profile_url: format!("https://github.com/user{index}"),
+                avatar: None,
+            })
+            .collect();
+        let urls = avatar_urls(&people);
+        assert_eq!(urls.len(), AVATAR_LOADS);
+        assert_eq!(urls.first().map(String::as_str), Some("https://avatars.example/0"));
+        assert_eq!(urls.last().map(String::as_str), Some("https://avatars.example/10"));
+    }
+
+    #[test]
+    fn contributors_url_carries_page_and_size() {
+        assert_eq!(
+            contributors_url(3),
+            format!("{REPOSITORY_API}/contributors?per_page=100&page=3")
+        );
     }
 }

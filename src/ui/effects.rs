@@ -576,31 +576,38 @@ impl AuraApp {
         let lang = self.language;
         let compact = self.window_width < 620.0;
         let gnome = self.desktop_environment() == crate::engine::DesktopEnvironment::Gnome;
+        let backend_ready = if gnome {
+            crate::engine::gnome::lyrics_component_ready()
+        } else {
+            crate::effects::layer_shell_supported()
+        };
         let mut body = widget::column::with_capacity(6)
             .spacing(12)
             .width(Length::Fill);
 
-        if !gnome {
+        if !backend_ready {
+            let reason = if gnome {
+                lang.settings_effects_lyrics_gnome_restart()
+            } else {
+                lang.settings_effects_lyrics_unsupported()
+            };
             body = body.push(
                 widget::row::with_capacity(2)
                     .spacing(8)
                     .align_y(Alignment::Center)
                     .push(widget::icon::from_name("dialog-warning-symbolic").size(16))
-                    .push(
-                        widget::text::caption(lang.settings_effects_lyrics_unsupported())
-                            .width(Length::Fill),
-                    ),
+                    .push(widget::text::caption(reason).width(Length::Fill)),
             );
             if self.config.lyrics_enabled {
                 body = body.push(
-                    widget::text::caption(lang.settings_effects_lyrics_gnome_only())
+                    widget::text::caption(lang.settings_effects_lyrics_unavailable_saved())
                         .width(Length::Fill),
                 );
             }
             return self.effects_card(
                 lang.settings_effects_lyrics(),
                 "text-x-generic-symbolic",
-                widget::toggler(false).into(),
+                widget::toggler(self.config.lyrics_enabled).into(),
                 body.into(),
             );
         }
@@ -619,25 +626,17 @@ impl AuraApp {
             );
         }
 
-        let ready = crate::engine::gnome::lyrics_component_ready();
-        let readiness = if ready {
+        let readiness = if gnome {
             lang.settings_effects_lyrics_gnome_ready()
         } else {
-            lang.settings_effects_lyrics_gnome_restart()
+            lang.settings_effects_lyrics_layer_ready()
         };
         body = body
             .push(
                 widget::row::with_capacity(2)
                     .spacing(6)
                     .align_y(Alignment::Center)
-                    .push(
-                        widget::icon::from_name(if ready {
-                            "emblem-ok-symbolic"
-                        } else {
-                            "dialog-warning-symbolic"
-                        })
-                        .size(14),
-                    )
+                    .push(widget::icon::from_name("emblem-ok-symbolic").size(14))
                     .push(widget::text::caption(readiness)),
             )
             .push(widget::divider::horizontal::light())

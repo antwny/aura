@@ -64,6 +64,28 @@ fn parallax_paused_outputs(
         .collect()
 }
 
+fn lyrics_paused_outputs(
+    config: &Config,
+    outputs: &[MonitorOutput],
+    snapshot: Option<&crate::toplevels::OcclusionSnapshot>,
+    global_pause: bool,
+) -> std::collections::HashSet<String> {
+    if !config.lyrics_enabled || !config.lyrics_auto_pause {
+        return std::collections::HashSet::new();
+    }
+    outputs
+        .iter()
+        .filter(|output| {
+            global_pause
+                || snapshot.is_some_and(|snapshot| {
+                    snapshot.available
+                        && snapshot.should_pause(config.auto_pause_mode, &output.name)
+                })
+        })
+        .map(|output| output.name.clone())
+        .collect()
+}
+
 fn unified_response_matches(current_token: u64, expected_page: u32, token: u64, page: u32) -> bool {
     current_token == token && expected_page == page
 }
@@ -487,6 +509,7 @@ pub enum Message {
     OpenPayPal,
     OpenUrl(String),
     ContributorsLoaded(Result<Vec<crate::online::contributors::Contributor>, String>),
+    ContributorsAvatarsLoaded(Vec<Option<crate::online::contributors::AvatarHandle>>),
     TrayAction(crate::tray::TrayAction),
     ShowMainWindow,
     WindowCloseRequested(cosmic::iced::window::Id),
@@ -914,6 +937,14 @@ impl AuraApp {
 
     pub(crate) fn desktop_environment(&self) -> DesktopEnvironment {
         DesktopEnvironment::detect()
+    }
+
+    /// Lyrics drawn by `aura-effects` as a layer-shell surface (everywhere
+    /// except GNOME, where the Shell component owns the overlay).
+    fn layer_lyrics_active(&self) -> bool {
+        self.config.lyrics_enabled
+            && self.desktop_environment() != DesktopEnvironment::Gnome
+            && crate::effects::layer_shell_supported()
     }
 
     /// Best image source for accent extraction: the generated thumbnail when
@@ -1479,12 +1510,14 @@ impl AuraApp {
     }
 
     fn needs_occlusion_watcher(&self) -> bool {
+        let has_wallpapers = !self.config.wallpapers.is_empty();
         self.occlusion_watcher_supported()
-            && ((self.config.auto_pause
-                && (self.uses_mpvpaper() || self.backend() == Backend::Kde))
-                || (self.config.parallax_enabled && self.config.parallax_auto_pause)
-                || (self.config.spectrum_enabled && self.config.spectrum_auto_pause))
-            && !self.config.wallpapers.is_empty()
+            && ((has_wallpapers
+                && ((self.config.auto_pause
+                    && (self.uses_mpvpaper() || self.backend() == Backend::Kde))
+                    || (self.config.parallax_enabled && self.config.parallax_auto_pause)
+                    || (self.config.spectrum_enabled && self.config.spectrum_auto_pause)))
+                || (self.layer_lyrics_active() && self.config.lyrics_auto_pause))
     }
 
     pub(crate) fn parallax_status_for(&self, output: &str) -> EffectsParallaxStatus {
@@ -1558,10 +1591,23 @@ impl AuraApp {
                 }
             }
         }
+        // Layer-shell lyrics have their own pause set so their coverage
+        // threshold does not freeze parallax or spectrum on the same output.
+        let lyrics_paused = if self.layer_lyrics_active() {
+            lyrics_paused_outputs(
+                &self.config,
+                &self.outputs,
+                snapshot.as_ref(),
+                self.auto_pause_global_reason(),
+            )
+        } else {
+            std::collections::HashSet::new()
+        };
         if let Err(error) = self.effects_manager.sync(
             &self.config,
             &self.outputs,
             &self.effects_parallax_paused_outputs,
+            &lyrics_paused,
         ) {
             eprintln!("[Aura] Could not sync wallpaper effects: {error}");
         }
@@ -2050,8 +2096,10 @@ impl AuraApp {
             self.spawn_engine_pause(true);
             self.is_paused = true;
             self.sync_tray_playback_state();
-            self.sync_effects_renderer();
         }
+        // Global auto-pause reasons also drive layer-shell lyrics, even when
+        // the wallpaper player was already paused for another reason.
+        self.sync_effects_renderer();
     }
 
     fn try_resume_after_auto_reason(&mut self, _status: &str) {
@@ -2059,8 +2107,8 @@ impl AuraApp {
             self.spawn_engine_resume_except_manual();
             self.is_paused = false;
             self.sync_tray_playback_state();
-            self.sync_effects_renderer();
         }
+        self.sync_effects_renderer();
     }
 
     fn wallpaper_error_text(&self, err_text: &str) -> String {
@@ -3522,7 +3570,11 @@ impl cosmic::Application for AuraApp {
         if self.desktop_environment() == DesktopEnvironment::Gnome {
             subs.push(cosmic::iced::time::every(Duration::from_secs(3)).map(|_| Message::GnomeRuntimeTick));
         }
-        if self.desktop_environment() != DesktopEnvironment::Gnome && self.config.smart_pause && !self.config.wallpapers.is_empty() {
+        let has_pause_target = !self.config.wallpapers.is_empty() || self.layer_lyrics_active();
+        if self.desktop_environment() != DesktopEnvironment::Gnome
+            && self.config.smart_pause
+            && has_pause_target
+        {
             subs.push(
                 cosmic::iced::time::every(Duration::from_secs(3)).map(|_| Message::SmartPauseTick),
             );
@@ -3531,7 +3583,9 @@ impl cosmic::Application for AuraApp {
         if self.needs_occlusion_watcher() {
             let interval = if (self.config.parallax_enabled && self.config.parallax_auto_pause)
                 || (self.config.spectrum_enabled && self.config.spectrum_auto_pause)
-                || (self.config.auto_pause && self.uses_mpvpaper()) {
+                || (self.config.lyrics_enabled && self.config.lyrics_auto_pause)
+                || (self.config.auto_pause && self.uses_mpvpaper())
+            {
                 250
             } else {
                 700
@@ -3542,7 +3596,7 @@ impl cosmic::Application for AuraApp {
             );
         }
 
-        if self.config.pause_on_battery && !self.config.wallpapers.is_empty() {
+        if self.config.pause_on_battery && has_pause_target {
             subs.push(
                 cosmic::iced::time::every(Duration::from_secs(4)).map(|_| Message::BatteryTick),
             );
@@ -3918,12 +3972,13 @@ impl cosmic::Application for AuraApp {
             }
 
             Message::ToggleLyrics(enabled) => {
-                if enabled
-                    && self.desktop_environment() != DesktopEnvironment::Gnome
-                {
-                    return self.notify_error(
-                        self.language.settings_effects_lyrics_unsupported(),
-                    );
+                if enabled && !crate::effects::lyrics_backend_ready() {
+                    let message = if self.desktop_environment() == DesktopEnvironment::Gnome {
+                        self.language.settings_effects_lyrics_gnome_restart()
+                    } else {
+                        self.language.settings_effects_lyrics_unsupported()
+                    };
+                    return self.notify_error(message);
                 }
                 self.config.lyrics_enabled = enabled;
                 let _ = self.config.save();
@@ -5621,16 +5676,46 @@ impl cosmic::Application for AuraApp {
             }
 
             Message::ContributorsLoaded(result) => {
-                self.contributors = match result {
+                match result {
                     Ok(people) if people.is_empty() => {
-                        crate::online::contributors::ContributorsState::Empty
+                        self.contributors =
+                            crate::online::contributors::ContributorsState::Empty;
                     }
-                    Ok(people) => crate::online::contributors::ContributorsState::Loaded(people),
+                    Ok(people) => {
+                        let urls = crate::online::contributors::avatar_urls(&people);
+                        self.contributors =
+                            crate::online::contributors::ContributorsState::Loaded(people);
+                        if !urls.is_empty() {
+                            let client = self.http_client.clone();
+                            return Task::perform(
+                                async move {
+                                    crate::online::contributors::load_avatars(&client, urls)
+                                        .await
+                                },
+                                |avatars| {
+                                    cosmic::Action::App(Message::ContributorsAvatarsLoaded(avatars))
+                                },
+                            );
+                        }
+                    }
                     Err(error) => {
                         eprintln!("[Aura] No se pudieron cargar los colaboradores: {error}");
-                        crate::online::contributors::ContributorsState::Failed
+                        self.contributors =
+                            crate::online::contributors::ContributorsState::Failed;
                     }
-                };
+                }
+            }
+
+            Message::ContributorsAvatarsLoaded(avatars) => {
+                if let crate::online::contributors::ContributorsState::Loaded(people) =
+                    &mut self.contributors
+                {
+                    for (person, avatar) in people.iter_mut().zip(avatars) {
+                        if person.avatar.is_none() {
+                            person.avatar = avatar;
+                        }
+                    }
+                }
             }
 
             Message::InstallGnomePlugin => {
@@ -7337,7 +7422,9 @@ impl cosmic::Application for AuraApp {
 
             Message::SmartPauseTick => {
                 if self.desktop_environment() == DesktopEnvironment::Gnome { return Task::none(); }
-                if self.config.smart_pause && !self.config.wallpapers.is_empty() {
+                if self.config.smart_pause
+                    && (!self.config.wallpapers.is_empty() || self.layer_lyrics_active())
+                {
                     return Task::perform(
                         async {
                             tokio::join!(
@@ -7480,7 +7567,9 @@ impl cosmic::Application for AuraApp {
             }
 
             Message::BatteryTick => {
-                if self.config.pause_on_battery && !self.config.wallpapers.is_empty() {
+                if self.config.pause_on_battery
+                    && (!self.config.wallpapers.is_empty() || self.layer_lyrics_active())
+                {
                     return Task::perform(crate::system::check_on_battery(), |b| {
                         cosmic::Action::App(Message::BatteryStateChanged(b))
                     });
@@ -9419,6 +9508,50 @@ mod tests {
         );
         config.parallax_enabled = false;
         assert!(parallax_paused_outputs(&config, &outputs, None, true, true).is_empty());
+    }
+
+    #[test]
+    fn lyrics_pause_uses_auto_pause_mode_and_falls_back_to_global_reasons() {
+        let outputs = vec![
+            MonitorOutput {
+                name: "DP-1".into(),
+                ..MonitorOutput::default()
+            },
+            MonitorOutput {
+                name: "HDMI-A-1".into(),
+                ..MonitorOutput::default()
+            },
+        ];
+        let mut config = Config::default();
+        let empty = lyrics_paused_outputs(&config, &outputs, None, true);
+        assert!(empty.is_empty(), "lyrics disabled must never pause");
+
+        config.lyrics_enabled = true;
+        config.lyrics_auto_pause = true;
+        let mut snapshot = crate::toplevels::OcclusionSnapshot {
+            available: true,
+            ..crate::toplevels::OcclusionSnapshot::default()
+        };
+        snapshot.coverage.insert("DP-1".into(), 0.30);
+        config.auto_pause_mode = crate::config::AutoPauseMode::Partial;
+        assert_eq!(
+            lyrics_paused_outputs(&config, &outputs, Some(&snapshot), false),
+            std::collections::HashSet::from(["DP-1".to_string()])
+        );
+        config.auto_pause_mode = crate::config::AutoPauseMode::Full;
+        assert!(lyrics_paused_outputs(&config, &outputs, Some(&snapshot), false).is_empty());
+
+        // Without a usable per-output snapshot only global reasons pause.
+        snapshot.available = false;
+        config.auto_pause_mode = crate::config::AutoPauseMode::Partial;
+        assert!(lyrics_paused_outputs(&config, &outputs, Some(&snapshot), false).is_empty());
+        assert_eq!(
+            lyrics_paused_outputs(&config, &outputs, None, true).len(),
+            2
+        );
+
+        config.lyrics_auto_pause = false;
+        assert!(lyrics_paused_outputs(&config, &outputs, None, true).is_empty());
     }
 
     #[test]

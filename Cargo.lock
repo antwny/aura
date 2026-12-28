@@ -496,6 +496,7 @@ name = "aura"
 version = "2.2.0"
 dependencies = [
  "bytemuck",
+ "cosmic-text",
  "futures",
  "image",
  "ksni",

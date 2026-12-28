@@ -9,7 +9,13 @@ use std::io::{self, Write};
 use std::os::fd::AsRawFd;
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
+use std::sync::OnceLock;
 use std::time::Instant;
+use wayland_client::{
+    globals::{registry_queue_init, GlobalListContents},
+    protocol::wl_registry,
+    Connection, Dispatch, QueueHandle,
+};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EffectsStatus {
@@ -48,6 +54,8 @@ struct EffectOutput {
     parallax: Option<Parallax>,
     #[serde(skip_serializing_if = "Option::is_none")]
     spectrum: Option<Spectrum>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    lyrics: Option<Lyrics>,
 }
 
 #[derive(Serialize)]
@@ -56,6 +64,17 @@ struct Parallax {
     depth: String,
     strength: f32,
     auto_pause: bool,
+}
+
+#[derive(Clone, Serialize)]
+struct Lyrics {
+    enabled: bool,
+    auto_pause: bool,
+    size: f32,
+    width_pct: u32,
+    position: f32,
+    position_x: f32,
+    offset_ms: i32,
 }
 
 #[derive(Serialize)]
@@ -74,7 +93,56 @@ struct Spectrum {
     auto_pause: bool,
 }
 
-/// Effects use layer-shell on supported compositors and Aura's Shell
+struct GlobalProbe;
+
+impl Dispatch<wl_registry::WlRegistry, GlobalListContents> for GlobalProbe {
+    fn event(
+        _state: &mut Self,
+        _proxy: &wl_registry::WlRegistry,
+        _event: wl_registry::Event,
+        _data: &GlobalListContents,
+        _conn: &Connection,
+        _queue: &QueueHandle<Self>,
+    ) {
+    }
+}
+
+const LAYER_SHELL_INTERFACE: &str = "zwlr_layer_shell_v1";
+
+fn has_layer_shell_interface<'a>(interfaces: impl IntoIterator<Item = &'a str>) -> bool {
+    interfaces
+        .into_iter()
+        .any(|interface| interface == LAYER_SHELL_INTERFACE)
+}
+
+fn wayland_layer_shell_available() -> bool {
+    static CACHE: OnceLock<bool> = OnceLock::new();
+    *CACHE.get_or_init(|| {
+        if std::env::var_os("WAYLAND_DISPLAY").is_none() {
+            return false;
+        }
+        let Ok(connection) = Connection::connect_to_env() else {
+            return false;
+        };
+        let Ok((globals, _queue)) = registry_queue_init::<GlobalProbe>(&connection) else {
+            return false;
+        };
+        globals.contents().with_list(|list| {
+            has_layer_shell_interface(list.iter().map(|global| global.interface.as_str()))
+        })
+    })
+}
+
+/// True when the running Wayland compositor advertises `zwlr_layer_shell_v1`.
+/// The probe is cached for the lifetime of the process.
+pub fn layer_shell_supported() -> bool {
+    if std::env::var_os("AURA_EFFECTS_FORCE").is_some_and(|value| value != "0") {
+        return true;
+    }
+    wayland_layer_shell_available()
+}
+
+/// Effects use layer-shell on compositors that advertise it and Aura's Shell
 /// component on GNOME. X11 sessions cannot run either Wayland renderer.
 pub fn renderer_supported() -> bool {
     if std::env::var_os("AURA_EFFECTS_FORCE").is_some_and(|value| value != "0") {
@@ -83,8 +151,44 @@ pub fn renderer_supported() -> bool {
     if std::env::var_os("WAYLAND_DISPLAY").is_none() {
         return false;
     }
-    crate::engine::DesktopEnvironment::detect() != crate::engine::DesktopEnvironment::Gnome
-        || crate::engine::gnome::plugin_installed()
+    if crate::engine::DesktopEnvironment::detect() == crate::engine::DesktopEnvironment::Gnome {
+        crate::engine::gnome::plugin_installed()
+    } else {
+        wayland_layer_shell_available()
+    }
+}
+
+/// Whether the running session can display synced lyrics right now: the GNOME
+/// Shell component must be ready, or the Wayland compositor must advertise
+/// `zwlr_layer_shell_v1` for the layer surface renderer.
+pub fn lyrics_backend_ready() -> bool {
+    if crate::engine::DesktopEnvironment::detect() == crate::engine::DesktopEnvironment::Gnome {
+        crate::engine::gnome::lyrics_component_ready()
+    } else {
+        layer_shell_supported()
+    }
+}
+
+/// Layer-shell lyrics and static Depth Parallax both own the bottom layer on
+/// a display, so parallax takes precedence on images while videos keep lyrics.
+fn output_lyrics(layer_lyrics: Option<&Lyrics>, has_parallax: bool) -> Option<Lyrics> {
+    if has_parallax {
+        None
+    } else {
+        layer_lyrics.cloned()
+    }
+}
+
+fn lyrics_payload(config: &Config) -> Lyrics {
+    Lyrics {
+        enabled: true,
+        auto_pause: config.lyrics_auto_pause,
+        size: crate::config::clamp_lyrics_size(config.lyrics_size),
+        width_pct: crate::config::clamp_lyrics_width(config.lyrics_width_pct),
+        position: crate::config::clamp_lyrics_position(config.lyrics_position),
+        position_x: crate::config::clamp_lyrics_position_x(config.lyrics_position_x),
+        offset_ms: crate::config::clamp_lyrics_offset(config.lyrics_offset_ms),
+    }
 }
 
 /// Niri stacks layer-shell surfaces of the same layer by creation order, and
@@ -139,8 +243,12 @@ impl EffectsManager {
         config: &Config,
         outputs: &[MonitorOutput],
         paused_outputs: &HashSet<String>,
+        paused_lyrics: &HashSet<String>,
     ) -> Result<(), String> {
-        if !config.parallax_enabled && !config.spectrum_enabled {
+        let gnome = crate::engine::DesktopEnvironment::detect()
+            == crate::engine::DesktopEnvironment::Gnome;
+        let layer_lyrics = config.lyrics_enabled && !gnome;
+        if !config.parallax_enabled && !config.spectrum_enabled && !layer_lyrics {
             self.stop();
             return Ok(());
         }
@@ -149,20 +257,23 @@ impl EffectsManager {
             return Ok(());
         }
 
+        let lyrics_config = layer_lyrics.then(|| lyrics_payload(config));
         let mut effect_outputs = Vec::new();
         for output in outputs.iter().filter(|output| output.name != "*") {
-            let Some(path) = config.wallpaper_for(&output.name) else {
-                continue;
-            };
-            let image_path = Path::new(path);
-            let parallax = if config.parallax_enabled && is_static_image(image_path) {
-                let depth = crate::depth::depth_map_path(image_path);
-                crate::depth::depth_map_is_valid(&depth).then(|| Parallax {
-                    image: path.to_string(),
-                    depth: depth.to_string_lossy().into_owned(),
-                    strength: config.parallax_strength.clamp(0.1, 1.0),
-                    auto_pause: config.parallax_auto_pause,
-                })
+            let path = config.wallpaper_for(&output.name);
+            let image_path = path.map(Path::new);
+            let parallax = if config.parallax_enabled {
+                image_path
+                    .filter(|image_path| is_static_image(image_path))
+                    .and_then(|image_path| {
+                        let depth = crate::depth::depth_map_path(image_path);
+                        crate::depth::depth_map_is_valid(&depth).then(|| Parallax {
+                            image: path.unwrap_or_default().to_string(),
+                            depth: depth.to_string_lossy().into_owned(),
+                            strength: config.parallax_strength.clamp(0.1, 1.0),
+                            auto_pause: config.parallax_auto_pause,
+                        })
+                    })
             } else {
                 None
             };
@@ -175,10 +286,14 @@ impl EffectsManager {
                             .unwrap_or([196, 120, 255]);
                         (color1, color2, halo_for_colors(color1, color2))
                     }
-                    crate::config::SpectrumColorMode::Auto => self.auto_palette(
-                        image_path,
-                        config.spectrum_position == crate::config::SpectrumPosition::Top,
-                    ),
+                    crate::config::SpectrumColorMode::Auto => image_path
+                        .map(|path| {
+                            self.auto_palette(
+                                path,
+                                config.spectrum_position == crate::config::SpectrumPosition::Top,
+                            )
+                        })
+                        .unwrap_or(FALLBACK_PALETTE),
                     crate::config::SpectrumColorMode::Desktop => {
                         let accent: cosmic::iced::Color =
                             cosmic::theme::active().cosmic().accent.base.into();
@@ -219,13 +334,14 @@ impl EffectsManager {
                     auto_pause: config.spectrum_auto_pause,
                 }
             });
-            if parallax.is_some() || spectrum.is_some() {
+            let lyrics = output_lyrics(lyrics_config.as_ref(), parallax.is_some());
+            if parallax.is_some() || spectrum.is_some() || lyrics.is_some() {
                 effect_outputs.push(EffectOutput {
                     name: output.name.clone(),
-                    paused: (crate::engine::DesktopEnvironment::detect() == crate::engine::DesktopEnvironment::Gnome)
-                        .then(|| paused_outputs.contains(&output.name)),
+                    paused: gnome.then(|| paused_outputs.contains(&output.name)),
                     parallax,
                     spectrum,
+                    lyrics,
                 });
             }
         }
@@ -238,13 +354,13 @@ impl EffectsManager {
             return Ok(());
         }
 
-        self.desired_paused = paused_snapshot(paused_outputs)?;
+        self.desired_paused = paused_snapshot(paused_outputs, paused_lyrics)?;
         let config_text = serde_json::to_string(&EffectsConfig {
             outputs: effect_outputs,
         })
         .map_err(|error| error.to_string())?;
 
-        if crate::engine::DesktopEnvironment::detect() == crate::engine::DesktopEnvironment::Gnome {
+        if gnome {
             if self.last_config.as_deref() != Some(config_text.as_str()) {
                 crate::engine::gnome::set_effects(&config_text)?;
             }
@@ -492,18 +608,30 @@ impl EffectsManager {
     }
 }
 
-fn paused_snapshot(outputs: &HashSet<String>) -> Result<Vec<u8>, String> {
-    if outputs.len() > 64
-        || outputs
-            .iter()
-            .any(|name| name.is_empty() || name.len() > 256)
-    {
-        return Err("Invalid paused outputs: maximum 64 nonempty names of 256 bytes".into());
+fn paused_snapshot(
+    outputs: &HashSet<String>,
+    lyrics_outputs: &HashSet<String>,
+) -> Result<Vec<u8>, String> {
+    for names in [outputs, lyrics_outputs] {
+        if names.len() > 64
+            || names
+                .iter()
+                .any(|name| name.is_empty() || name.len() > 256)
+        {
+            return Err(
+                "Invalid paused outputs: maximum 64 nonempty names of 256 bytes".into(),
+            );
+        }
     }
     let mut names: Vec<&str> = outputs.iter().map(String::as_str).collect();
     names.sort_unstable();
-    let mut message = serde_json::to_vec(&serde_json::json!({ "paused_outputs": names }))
-        .map_err(|error| error.to_string())?;
+    let mut lyric_names: Vec<&str> = lyrics_outputs.iter().map(String::as_str).collect();
+    lyric_names.sort_unstable();
+    let mut message = serde_json::to_vec(&serde_json::json!({
+        "paused_outputs": names,
+        "paused_lyrics": lyric_names,
+    }))
+    .map_err(|error| error.to_string())?;
     message.push(b'\n');
     if message.len() >= 4096 {
         return Err("Paused outputs control snapshot must be smaller than 4096 bytes".into());
@@ -867,6 +995,72 @@ mod tests {
             };
             assert_eq!(halo, expected_halo);
         }
+    }
+
+    #[test]
+    fn layer_shell_detection_checks_protocol_name() {
+        assert!(has_layer_shell_interface([
+            "wl_compositor",
+            "zwlr_layer_shell_v1",
+            "xdg_wm_base"
+        ]));
+        assert!(!has_layer_shell_interface([
+            "wl_compositor",
+            "xdg_wm_base",
+            "cosmic_toplevel_manager_v1"
+        ]));
+        assert!(!has_layer_shell_interface(Vec::<&str>::new()));
+    }
+
+    #[test]
+    fn lyrics_payload_clamps_config_and_keeps_enabled_flag() {
+        let mut config = Config::default();
+        config.lyrics_enabled = true;
+        config.lyrics_auto_pause = false;
+        config.lyrics_size = 9.0;
+        config.lyrics_width_pct = 5;
+        config.lyrics_position = -1.0;
+        config.lyrics_position_x = 5.0;
+        config.lyrics_offset_ms = 9000;
+        let payload = lyrics_payload(&config);
+        assert!(payload.enabled);
+        assert!(!payload.auto_pause);
+        assert_eq!(payload.size, 1.8);
+        assert_eq!(payload.width_pct, 40);
+        assert_eq!(payload.position, 0.1);
+        assert_eq!(payload.position_x, 0.9);
+        assert_eq!(payload.offset_ms, 2000);
+        let json = serde_json::to_string(&payload).unwrap();
+        assert!(json.contains("\"enabled\":true"));
+        assert!(json.contains("\"width_pct\":40"));
+    }
+
+    #[test]
+    fn layer_lyrics_yield_to_static_parallax_but_stay_on_video_outputs() {
+        let mut config = Config::default();
+        config.lyrics_enabled = true;
+        let lyrics = lyrics_payload(&config);
+        assert!(output_lyrics(Some(&lyrics), false).is_some());
+        assert!(output_lyrics(Some(&lyrics), true).is_none());
+        assert!(output_lyrics(None, false).is_none());
+    }
+
+    #[test]
+    fn paused_snapshot_keeps_lyrics_and_other_effects_separate() {
+        let effects = HashSet::from(["DP-1".to_string()]);
+        let lyrics = HashSet::from(["HDMI-A-1".to_string()]);
+        let message = paused_snapshot(&effects, &lyrics).unwrap();
+        assert_eq!(
+            message,
+            b"{\"paused_outputs\":[\"DP-1\"],\"paused_lyrics\":[\"HDMI-A-1\"]}\n"
+        );
+        let empty = paused_snapshot(&effects, &HashSet::new()).unwrap();
+        assert_eq!(
+            empty,
+            b"{\"paused_outputs\":[\"DP-1\"],\"paused_lyrics\":[]}\n"
+        );
+        assert!(paused_snapshot(&HashSet::from([String::new()]), &HashSet::new()).is_err());
+        assert!(paused_snapshot(&HashSet::new(), &HashSet::from([String::new()])).is_err());
     }
 
     #[test]

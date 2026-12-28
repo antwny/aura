@@ -1289,19 +1289,27 @@ impl Language {
         }
     }
 
-    pub fn settings_effects_lyrics_gnome_only(&self) -> &'static str {
+    pub fn settings_effects_lyrics_layer_ready(&self) -> &'static str {
         match self {
-            Language::Es => "La letra sobre el fondo requiere el componente GNOME. La configuración se guarda para cuando uses GNOME.",
-            Language::En => "Lyrics over the wallpaper require the GNOME component. The settings are saved for when GNOME is used.",
-            Language::Fr => "Les paroles sur le fond d’écran nécessitent le composant GNOME. Les réglages sont enregistrés pour une utilisation sous GNOME.",
+            Language::Es => "Las letras se dibujan sobre el fondo en cada pantalla mediante una superficie layer-shell del compositor.",
+            Language::En => "Lyrics are drawn over the wallpaper on every display through a compositor layer-shell surface.",
+            Language::Fr => "Les paroles sont dessinées sur le fond d’écran de chaque écran via une surface layer-shell du compositeur.",
+        }
+    }
+
+    pub fn settings_effects_lyrics_unavailable_saved(&self) -> &'static str {
+        match self {
+            Language::Es => "La opción está guardada como activada, pero el backend aún no está disponible; las letras aparecerán cuando lo esté.",
+            Language::En => "The option is saved as enabled, but the backend is not available yet; lyrics will appear once it is.",
+            Language::Fr => "L’option est enregistrée comme activée, mais le backend n’est pas encore disponible ; les paroles apparaîtront dès qu’il le sera.",
         }
     }
 
     pub fn settings_effects_lyrics_unsupported(&self) -> &'static str {
         match self {
-            Language::Es => "Las letras sincronizadas solo están disponibles en GNOME con el componente de Aura activo.",
-            Language::En => "Synced lyrics are only available on GNOME with Aura’s component active.",
-            Language::Fr => "Les paroles synchronisées ne sont disponibles que sous GNOME avec le composant d’Aura actif.",
+            Language::Es => "Las letras sincronizadas necesitan el componente de Aura en GNOME o un compositor Wayland con layer-shell (zwlr_layer_shell_v1).",
+            Language::En => "Synced lyrics require Aura’s component on GNOME or a Wayland compositor with layer-shell (zwlr_layer_shell_v1).",
+            Language::Fr => "Les paroles synchronisées nécessitent le composant d’Aura sous GNOME ou un compositeur Wayland avec layer-shell (zwlr_layer_shell_v1).",
         }
     }
 
@@ -1315,9 +1323,9 @@ impl Language {
 
     pub fn settings_effects_lyrics_auto_pause_desc(&self) -> &'static str {
         match self {
-            Language::Es => "Oculta las letras y detiene la consulta y la sincronización cuando una ventana cubre el escritorio. Se reanudan al volver a mostrarlo.",
-            Language::En => "Hides the lyrics and stops polling and synchronization when a window covers the desktop. They resume when it is visible again.",
-            Language::Fr => "Masque les paroles et arrête l’interrogation et la synchronisation lorsqu’une fenêtre couvre le bureau. Elles reprennent dès qu’il redevient visible.",
+            Language::Es => "Oculta las letras y detiene la consulta y la sincronización cuando una ventana cubre el escritorio. Se reanudan al volver a mostrarlo. Si el compositor no ofrece cobertura por pantalla, solo se pausan con bloqueo de sesión, juego, batería o vista general.",
+            Language::En => "Hides the lyrics and stops polling and synchronization when a window covers the desktop. They resume when it is visible again. If the compositor does not expose per-display coverage, they only pause on session lock, games, battery or overview.",
+            Language::Fr => "Masque les paroles et arrête l’interrogation et la synchronisation lorsqu’une fenêtre couvre le bureau. Elles reprennent dès qu’il redevient visible. Si le compositeur n’expose pas la couverture par écran, elles ne se mettent en pause que pour verrouillage, jeu, batterie ou vue d’ensemble.",
         }
     }
 
@@ -4653,7 +4661,8 @@ mod tests {
             assert!(!lang.settings_effects_lyrics_desc().is_empty());
             assert!(!lang.settings_effects_lyrics_hint().is_empty());
             assert!(!lang.settings_effects_lyrics_gnome_ready().is_empty());
-            assert!(!lang.settings_effects_lyrics_gnome_only().is_empty());
+            assert!(!lang.settings_effects_lyrics_layer_ready().is_empty());
+            assert!(!lang.settings_effects_lyrics_unavailable_saved().is_empty());
             assert!(!lang.settings_effects_lyrics_gnome_restart().is_empty());
             assert!(!lang.settings_effects_lyrics_unsupported().is_empty());
             assert!(!lang.settings_effects_lyrics_auto_pause().is_empty());
@@ -4725,6 +4734,12 @@ mod tests {
             Language::Es.settings_effects_lyrics_auto_pause(),
             "Pausar cuando el escritorio está cubierto"
         );
+        assert!(Language::En
+            .settings_effects_lyrics_unsupported()
+            .contains("zwlr_layer_shell_v1"));
+        assert!(Language::En
+            .settings_effects_lyrics_layer_ready()
+            .contains("layer-shell"));
     }
 
     #[test]

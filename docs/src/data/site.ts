@@ -53,7 +53,7 @@ export const featureCopy = {
     depth:
       'Depth-map wallpapers shift with pointer movement, including on GNOME 51 with Aura’s Shell component.',
     lyrics:
-      'On GNOME 51, synced lyrics from LRCLIB follow the track playing in the active MPRIS player and are drawn over the wallpaper.',
+      'Synced lyrics from LRCLIB follow the track playing in the active MPRIS player and are drawn over the wallpaper on GNOME 51 and on Wayland compositors that support layer-shell (COSMIC, KDE Plasma, Niri and more).',
   },
   colors:
     'Aura reads colors from the active wallpaper and can apply the resulting accent to COSMIC.',

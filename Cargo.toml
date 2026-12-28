@@ -2,7 +2,7 @@
 name = "aura"
 version = "2.2.0"
 edition = "2021"
-description = "Next-generation animated live wallpaper manager built natively in Rust for COSMIC Desktop"
+description = "Next-generation animated live wallpaper manager built natively in Rust for Wayland desktops"
 authors = ["Antwny"]
 license = "GPL-3.0-or-later"
 repository = "https://github.com/antwny/aura"
@@ -36,6 +36,7 @@ pollster = "0.4"
 pipewire = { version = "0.9", features = ["v0_3_65"] }
 bytemuck = { version = "1", features = ["derive"] }
 ort = { version = "=2.0.0-rc.15", features = ["download-binaries"] }
+cosmic-text = "0.19"
 
 [[bin]]
 name = "aura"

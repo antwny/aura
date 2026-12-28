@@ -4,11 +4,11 @@
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-3.0-or-later</project_license>
   <name>Aura</name>
-  <summary>Animated live wallpaper manager for COSMIC Desktop</summary>
+  <summary>Animated live wallpaper manager for Wayland desktops</summary>
   <description>
     <p>
       Aura is an elegant, high-performance animated live wallpaper manager built natively
-      with Rust for the System76 COSMIC Desktop environment.
+      with Rust for modern Wayland desktops, including COSMIC, GNOME, KDE Plasma, and Niri.
     </p>
     <p>
       Designed to deliver immersive desktop aesthetics without compromising system efficiency,

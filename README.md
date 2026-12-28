@@ -54,7 +54,7 @@ Assign wallpapers independently to each display or apply a single background acr
 </td>
 <td valign="top">
 <h3>More than a background</h3>
-Bring wallpapers to life with optional cursor-driven depth, audio-reactive effects, and synced lyrics on GNOME 51.
+Bring wallpapers to life with optional cursor-driven depth, audio-reactive effects, and synced lyrics on GNOME 51 and Wayland layer-shell compositors.
 </td>
 </tr>
 <tr>

@@ -5,6 +5,7 @@
 //!
 //! * `parallax`: a click-through bottom-layer image with mouse-driven depth.
 //! * `spectrum`: a transparent bottom-layer strip with cava-style audio bars.
+//! * `lyrics`: a transparent full-output overlay with synced MPRIS lyrics.
 //!
 //! Aura writes a JSON config and spawns this binary; it exits automatically
 //! when its parent process disappears.
@@ -22,6 +23,10 @@ use std::time::{Duration, Instant};
 
 #[path = "../effects_cursor.rs"]
 mod effects_cursor;
+#[path = "../effects_lyrics.rs"]
+mod effects_lyrics;
+#[path = "../lyrics.rs"]
+mod lyrics;
 #[allow(dead_code)]
 #[path = "../appimage.rs"]
 mod appimage;
@@ -78,6 +83,8 @@ struct OutputConfig {
     parallax: Option<ParallaxConfig>,
     #[serde(default)]
     spectrum: Option<SpectrumConfig>,
+    #[serde(default)]
+    lyrics: Option<lyrics::LyricsConfig>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -175,9 +182,28 @@ const CONTROL_MAX_MESSAGE_BYTES: usize = 4096;
 struct ControlSnapshot {
     paused_outputs: Vec<String>,
     #[serde(default)]
+    paused_lyrics: Option<Vec<String>>,
+    #[serde(default)]
     cursor: Option<[f32; 2]>,
     #[serde(default)]
     strength: Option<f32>,
+}
+
+#[derive(Default)]
+struct PausedOutputs {
+    effects: HashSet<String>,
+    lyrics: HashSet<String>,
+}
+
+fn control_output_set(names: &[String]) -> Result<HashSet<String>, String> {
+    if names.len() > CONTROL_MAX_OUTPUTS
+        || names
+            .iter()
+            .any(|name| name.is_empty() || name.len() > CONTROL_MAX_NAME_BYTES)
+    {
+        return Err("Control snapshot exceeds output/name limits".into());
+    }
+    Ok(names.iter().cloned().collect())
 }
 
 #[derive(Default)]
@@ -188,27 +214,26 @@ struct ControlParser {
 }
 
 impl ControlParser {
-    fn push(&mut self, bytes: &[u8]) -> Result<Option<HashSet<String>>, String> {
+    fn push(&mut self, bytes: &[u8]) -> Result<Option<PausedOutputs>, String> {
         let mut latest = None;
         for &byte in bytes {
             if byte == b'\n' {
                 let snapshot: ControlSnapshot = serde_json::from_slice(&self.buffer)
                     .map_err(|error| format!("Invalid control snapshot: {error}"))?;
-                if snapshot.paused_outputs.len() > CONTROL_MAX_OUTPUTS
-                    || snapshot
-                        .paused_outputs
-                        .iter()
-                        .any(|name| name.is_empty() || name.len() > CONTROL_MAX_NAME_BYTES)
-                {
-                    return Err("Control snapshot exceeds output/name limits".into());
-                }
+                let effects = control_output_set(&snapshot.paused_outputs)?;
+                // Legacy senders only send `paused_outputs`; keep that meaning
+                // as the pause set for every auto-pausing effect.
+                let lyrics = match snapshot.paused_lyrics.as_deref() {
+                    Some(names) => control_output_set(names)?,
+                    None => effects.clone(),
+                };
                 if snapshot.cursor.is_some_and(|xy| xy.iter().any(|v| !v.is_finite() || v.abs() > 1.0))
                     || snapshot.strength.is_some_and(|v| !v.is_finite() || !(0.1..=1.0).contains(&v)) {
                     return Err("Invalid cursor/strength control value".into());
                 }
                 self.cursor = snapshot.cursor;
                 self.strength = snapshot.strength;
-                latest = Some(snapshot.paused_outputs.into_iter().collect());
+                latest = Some(PausedOutputs { effects, lyrics });
                 self.buffer.clear();
             } else {
                 if self.buffer.len() >= CONTROL_MAX_MESSAGE_BYTES - 1 {
@@ -254,7 +279,7 @@ impl ControlInput {
         })
     }
 
-    fn read_updates(&mut self) -> Result<(Option<HashSet<String>>, bool), String> {
+    fn read_updates(&mut self) -> Result<(Option<PausedOutputs>, bool), String> {
         let mut bytes = [0u8; CONTROL_MAX_MESSAGE_BYTES];
         let count =
             unsafe { libc::read(self.fd.as_raw_fd(), bytes.as_mut_ptr().cast(), bytes.len()) };
@@ -308,6 +333,16 @@ struct SpectrumUniform {
     shape: [f32; 4],
     // strip aspect ratio, unused
     extra: [f32; 4],
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct LyricsUniform {
+    // x, y, width, height in physical surface pixels.
+    rect: [f32; 4],
+    screen: [f32; 2],
+    premultiply: f32,
+    _pad: f32,
 }
 
 const PARALLAX_WGSL: &str = r#"
@@ -590,6 +625,51 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
 }
 "#;
 
+const LYRICS_WGSL: &str = r#"
+struct Uniforms {
+    rect: vec4<f32>,
+    screen: vec2<f32>,
+    premultiply: f32,
+    _pad: f32,
+};
+
+@group(0) @binding(0) var<uniform> u: Uniforms;
+@group(0) @binding(1) var text_tex: texture_2d<f32>;
+@group(0) @binding(2) var samp: sampler;
+
+struct VsOut {
+    @builtin(position) pos: vec4<f32>,
+    @location(0) uv: vec2<f32>,
+};
+
+@vertex
+fn vs_main(@builtin(vertex_index) index: u32) -> VsOut {
+    var positions = array<vec2<f32>, 3>(
+        vec2<f32>(-1.0, -1.0),
+        vec2<f32>(3.0, -1.0),
+        vec2<f32>(-1.0, 3.0),
+    );
+    let p = positions[index];
+    var out: VsOut;
+    out.pos = vec4<f32>(p, 0.0, 1.0);
+    out.uv = vec2<f32>(p.x * 0.5 + 0.5, -p.y * 0.5 + 0.5);
+    return out;
+}
+
+@fragment
+fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
+    let pixel = in.uv * u.screen;
+    let lo = u.rect.xy;
+    let size = max(u.rect.zw, vec2<f32>(1.0));
+    let local = (pixel - lo) / size;
+    if (local.x < 0.0 || local.x >= 1.0 || local.y < 0.0 || local.y >= 1.0) {
+        return vec4<f32>(0.0, 0.0, 0.0, 0.0);
+    }
+    let c = textureSampleLevel(text_tex, samp, local, 0.0);
+    return vec4<f32>(mix(c.rgb, c.rgb * c.a, u.premultiply), c.a);
+}
+"#;
+
 struct Gpu {
     _instance: wgpu::Instance,
     adapter: wgpu::Adapter,
@@ -605,6 +685,31 @@ struct Gpu {
 enum Kind {
     Parallax,
     Spectrum,
+    Lyrics,
+}
+
+fn kind_label(kind: Kind) -> &'static str {
+    match kind {
+        Kind::Parallax => "parallax",
+        Kind::Spectrum => "spectrum",
+        Kind::Lyrics => "lyrics",
+    }
+}
+
+fn surface_should_pause(
+    gnome: bool,
+    kind: Kind,
+    auto_pause: bool,
+    output: &str,
+    outputs: &HashSet<String>,
+    lyrics_outputs: &HashSet<String>,
+) -> bool {
+    let names = if kind == Kind::Lyrics {
+        lyrics_outputs
+    } else {
+        outputs
+    };
+    (gnome || auto_pause) && names.contains(output)
 }
 
 enum RenderSurface {
@@ -622,6 +727,15 @@ impl RenderSurface {
         if let Self::Layer(layer) = self { layer.set_size(width, height); }
     }
     fn set_input_region(&self, region: Option<&wl_region::WlRegion>) { self.wl_surface().set_input_region(region); }
+}
+
+struct LyricsState {
+    config: lyrics::LyricsConfig,
+    layout: wgpu::BindGroupLayout,
+    sampler: wgpu::Sampler,
+    rendered_key: Option<String>,
+    rect: [f32; 4],
+    visible: bool,
 }
 
 struct EffectSurface {
@@ -656,6 +770,7 @@ struct EffectSurface {
     idle_animation: bool,
     auto_pause: bool,
     height_pct: u32,
+    lyrics: Option<LyricsState>,
 }
 
 struct App {
@@ -684,6 +799,10 @@ struct App {
     last_active_at: Instant,
     parent_pid: Option<u32>,
     last_parent_check: Instant,
+    lyrics_worker: Option<lyrics::LyricsWorker>,
+    lyrics_frame: Option<lyrics::LyricFrame>,
+    lyrics_renderer: Option<effects_lyrics::LyricsTextRenderer>,
+    lyrics_worker_paused: bool,
 }
 
 fn main() {
@@ -778,6 +897,10 @@ fn run(
         last_active_at: Instant::now(),
         parent_pid,
         last_parent_check: Instant::now(),
+        lyrics_worker: None,
+        lyrics_frame: None,
+        lyrics_renderer: None,
+        lyrics_worker_paused: false,
     };
 
     // Populate the output list (seat capabilities are picked up too).
@@ -871,6 +994,7 @@ fn run(
                 idle_animation: false,
                 auto_pause: parallax.auto_pause,
                 height_pct: 0,
+                lyrics: None,
             });
         }
 
@@ -932,7 +1056,59 @@ fn run(
                 idle_animation: spectrum.idle_animation,
                 auto_pause: spectrum.auto_pause,
                 height_pct: spectrum.height_pct,
+                lyrics: None,
             });
+        }
+
+        if !gnome {
+            if let Some(lyrics_cfg) = &output_cfg.lyrics {
+                if !lyrics_cfg.enabled {
+                    continue;
+                }
+                let surface = app.compositor_state.create_surface(&qh);
+                let layer = app.layer_shell.as_ref().unwrap().create_layer_surface(
+                    &qh,
+                    surface,
+                    Layer::Bottom,
+                    Some("aura-lyrics"),
+                    Some(&output),
+                );
+                layer.set_anchor(Anchor::TOP | Anchor::BOTTOM | Anchor::LEFT | Anchor::RIGHT);
+                layer.set_keyboard_interactivity(KeyboardInteractivity::None);
+                layer.set_exclusive_zone(-1);
+                layer.set_size(0, 0);
+                let _ = layer.set_buffer_scale(scale);
+
+                // Fully click-through: an empty input region.
+                let region = app.raw_compositor.create_region(&qh, ());
+                layer.set_input_region(Some(&region));
+                layer.commit();
+                region.destroy();
+
+                pending.push(PendingSurface {
+                    kind: Kind::Lyrics,
+                    output_name: output_cfg.name.clone(),
+                    layer: RenderSurface::Layer(layer),
+                    scale,
+                    initial_size: (1, 1),
+                    image: None,
+                    depth: None,
+                    image_size: (1.0, 1.0),
+                    strength: 0.0,
+                    color1: [0.0; 4],
+                    color2: [0.0; 4],
+                    halo: [0.0; 4],
+                    bar_half_width: 0.38,
+                    glow: 0.0,
+                    flip: 0.0,
+                    style: 0.0,
+                    alpha: 0.0,
+                    idle_animation: false,
+                    auto_pause: lyrics_cfg.auto_pause,
+                    height_pct: 0,
+                    lyrics: Some(lyrics_cfg.clone().clamped()),
+                });
+            }
         }
     }
 
@@ -988,7 +1164,7 @@ fn run(
             .copied()
             .find(wgpu::TextureFormat::is_srgb)
             .unwrap_or(caps.formats[0]);
-        let alpha_mode = if pending.kind == Kind::Spectrum {
+        let alpha_mode = if matches!(pending.kind, Kind::Spectrum | Kind::Lyrics) {
             caps.alpha_modes
                 .iter()
                 .copied()
@@ -1047,6 +1223,15 @@ fn run(
 
     let has_spectrum = app.surfaces.iter().any(|s| s.kind == Kind::Spectrum);
     let has_parallax = app.surfaces.iter().any(|s| s.kind == Kind::Parallax);
+    let has_lyrics = app.surfaces.iter().any(|s| s.kind == Kind::Lyrics);
+    if let Some(config) = app
+        .surfaces
+        .iter()
+        .find_map(|surface| surface.lyrics.as_ref().map(|state| state.config))
+    {
+        app.lyrics_renderer = Some(effects_lyrics::LyricsTextRenderer::new());
+        app.lyrics_worker = Some(lyrics::spawn_worker(config));
+    }
     let cursor = (has_parallax && !gnome).then(|| {
         CursorTracker::start(
             app.surfaces
@@ -1073,6 +1258,14 @@ fn run(
             let interval =
                 frame_interval(app.active_parallax() || redraw, has_spectrum, audio_active);
             let mut timeout = interval.saturating_sub(now.duration_since(last_draw));
+            if has_lyrics
+                && app
+                    .surfaces
+                    .iter()
+                    .any(|surface| surface.kind == Kind::Lyrics && !surface.paused)
+            {
+                timeout = timeout.min(Duration::from_millis(80));
+            }
             let control_fd = match control.as_ref() {
                 Some(input) if now >= input.read_after => input.fd.as_raw_fd(),
                 Some(input) => {
@@ -1116,7 +1309,7 @@ fn run(
                 match update {
                     Ok((snapshot, false)) => {
                         if let Some(snapshot) = snapshot {
-                            app.set_paused_outputs(&snapshot);
+                            app.set_paused_outputs(&snapshot.effects, &snapshot.lyrics);
                             if gnome {
                                 if let Some(input) = control.as_ref() {
                                     if let Some(cursor) = input.parser.cursor { app.external_cursor = cursor; }
@@ -1138,12 +1331,15 @@ fn run(
                         }
                         if gnome { app.shutdown(); return Ok(()); }
                         control = None;
-                        app.set_paused_outputs(&HashSet::new());
+                        app.set_paused_outputs(&HashSet::new(), &HashSet::new());
                     }
                 }
             }
         }
         event_queue.dispatch_pending(&mut app)?;
+        if has_lyrics {
+            app.poll_lyrics();
+        }
 
         if app.last_parent_check.elapsed() > Duration::from_secs(1) {
             app.last_parent_check = Instant::now();
@@ -1190,6 +1386,9 @@ fn run(
         }
 
         let active = app.last_active_at.elapsed() < Duration::from_millis(1500);
+        if has_lyrics {
+            app.update_lyrics_frames();
+        }
         let now = Instant::now();
         let redraw = app.surfaces.iter().any(|surface| surface.needs_redraw);
         let frame_budget = frame_interval(app.active_parallax() || redraw, has_spectrum, active);
@@ -1225,6 +1424,7 @@ struct PendingSurface {
     idle_animation: bool,
     auto_pause: bool,
     height_pct: u32,
+    lyrics: Option<lyrics::LyricsConfig>,
 }
 
 fn create_effect_surface(
@@ -1234,10 +1434,10 @@ fn create_effect_surface(
     format: wgpu::TextureFormat,
     alpha_mode: wgpu::CompositeAlphaMode,
 ) -> Result<EffectSurface, Box<dyn std::error::Error>> {
-    let uniform_size = if pending.kind == Kind::Parallax {
-        std::mem::size_of::<ParallaxUniform>() as u64
-    } else {
-        std::mem::size_of::<SpectrumUniform>() as u64
+    let uniform_size = match pending.kind {
+        Kind::Parallax => std::mem::size_of::<ParallaxUniform>() as u64,
+        Kind::Spectrum => std::mem::size_of::<SpectrumUniform>() as u64,
+        Kind::Lyrics => std::mem::size_of::<LyricsUniform>() as u64,
     };
     let uniform = gpu.device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("aura-effects uniform"),
@@ -1301,6 +1501,37 @@ fn create_effect_surface(
                 count: None,
             }],
         ),
+        Kind::Lyrics => (
+            LYRICS_WGSL,
+            vec![
+                wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Uniform,
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 1,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 2,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                    count: None,
+                },
+            ],
+        ),
     };
 
     let module = gpu
@@ -1317,7 +1548,49 @@ fn create_effect_surface(
             entries: &bind_layouts,
         });
 
-    let bind_group = if let Some((w, h, data)) = &pending.image {
+    let lyrics_sampler = if pending.kind == Kind::Lyrics {
+        Some(gpu.device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("aura-effects lyrics sampler"),
+            address_mode_u: wgpu::AddressMode::ClampToEdge,
+            address_mode_v: wgpu::AddressMode::ClampToEdge,
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            ..Default::default()
+        }))
+    } else {
+        None
+    };
+
+    let bind_group = if pending.kind == Kind::Lyrics {
+        let placeholder = create_texture(
+            &gpu.device,
+            &gpu.queue,
+            wgpu::TextureFormat::Rgba8UnormSrgb,
+            1,
+            1,
+            &[0, 0, 0, 0],
+        );
+        gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("aura-effects lyrics bind group"),
+            layout: &bind_group_layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: uniform.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::TextureView(&placeholder),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: wgpu::BindingResource::Sampler(
+                        lyrics_sampler.as_ref().expect("lyrics sampler"),
+                    ),
+                },
+            ],
+        })
+    } else if let Some((w, h, data)) = &pending.image {
         let image_view = create_texture(
             &gpu.device,
             &gpu.queue,
@@ -1412,6 +1685,23 @@ fn create_effect_surface(
             cache: None,
         });
 
+    let lyrics = if pending.kind == Kind::Lyrics {
+        Some(LyricsState {
+            config: pending
+                .lyrics
+                .clone()
+                .unwrap_or_default()
+                .clamped(),
+            layout: bind_group_layout,
+            sampler: lyrics_sampler.expect("lyrics sampler"),
+            rendered_key: None,
+            rect: [0.0; 4],
+            visible: false,
+        })
+    } else {
+        None
+    };
+
     let surface = EffectSurface {
         kind: pending.kind,
         output_name: pending.output_name,
@@ -1444,6 +1734,7 @@ fn create_effect_surface(
         idle_animation: pending.idle_animation,
         auto_pause: pending.auto_pause,
         height_pct: pending.height_pct,
+        lyrics,
     };
     Ok(surface)
 }
@@ -1547,10 +1838,138 @@ impl App {
             .any(|surface| surface.kind == Kind::Parallax && !surface.paused)
     }
 
-    fn set_paused_outputs(&mut self, outputs: &HashSet<String>) {
+    fn poll_lyrics(&mut self) {
+        let Some(worker) = self.lyrics_worker.as_ref() else {
+            return;
+        };
+        loop {
+            match worker.updates.try_recv() {
+                Ok(frame) => {
+                    self.lyrics_frame = frame;
+                }
+                Err(TryRecvError::Empty) => break,
+                Err(TryRecvError::Disconnected) => {
+                    self.lyrics_worker = None;
+                    self.lyrics_frame = None;
+                    break;
+                }
+            }
+        }
+    }
+
+    fn sync_lyrics_pause(&mut self) {
+        let all_paused = self
+            .surfaces
+            .iter()
+            .filter(|surface| surface.kind == Kind::Lyrics)
+            .all(|surface| surface.paused);
+        if all_paused == self.lyrics_worker_paused {
+            return;
+        }
+        self.lyrics_worker_paused = all_paused;
+        if let Some(worker) = self.lyrics_worker.as_ref() {
+            worker.set_paused(all_paused);
+        }
+        if all_paused {
+            self.lyrics_frame = None;
+        }
+    }
+
+    fn update_lyrics_frames(&mut self) {
+        let Some(gpu) = self.gpu.as_ref() else {
+            return;
+        };
+        let Some(renderer) = self.lyrics_renderer.as_mut() else {
+            return;
+        };
+        let frame = self.lyrics_frame.as_ref();
+        for surface in &mut self.surfaces {
+            if surface.kind != Kind::Lyrics {
+                continue;
+            }
+            let surface_key = if surface.paused {
+                String::new()
+            } else {
+                frame
+                    .filter(|frame| !frame.is_empty())
+                    .map(|frame| {
+                        format!(
+                            "{}|{}x{}@{}",
+                            frame.key, surface.size.0, surface.size.1, surface.scale
+                        )
+                    })
+                    .unwrap_or_default()
+            };
+            let Some(state) = surface.lyrics.as_mut() else {
+                continue;
+            };
+            if state.rendered_key.as_deref() == Some(surface_key.as_str()) {
+                continue;
+            }
+            state.rendered_key = Some(surface_key);
+            let rendered = if state.rendered_key.as_deref() == Some("") {
+                None
+            } else {
+                frame.and_then(|frame| {
+                    renderer.render(frame, surface.size, &state.config, surface.scale)
+                })
+            };
+            match rendered {
+                Some(rendered) => {
+                    let view = create_texture(
+                        &gpu.device,
+                        &gpu.queue,
+                        wgpu::TextureFormat::Rgba8UnormSrgb,
+                        rendered.width,
+                        rendered.height,
+                        &rendered.pixels,
+                    );
+                    surface.bind_group = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                        label: Some("aura-effects lyrics bind group"),
+                        layout: &state.layout,
+                        entries: &[
+                            wgpu::BindGroupEntry {
+                                binding: 0,
+                                resource: surface.uniform.as_entire_binding(),
+                            },
+                            wgpu::BindGroupEntry {
+                                binding: 1,
+                                resource: wgpu::BindingResource::TextureView(&view),
+                            },
+                            wgpu::BindGroupEntry {
+                                binding: 2,
+                                resource: wgpu::BindingResource::Sampler(&state.sampler),
+                            },
+                        ],
+                    });
+                    state.rect = [
+                        rendered.x as f32,
+                        rendered.y as f32,
+                        rendered.width as f32,
+                        rendered.height as f32,
+                    ];
+                    state.visible = true;
+                }
+                None => {
+                    state.rect = [0.0; 4];
+                    state.visible = false;
+                }
+            }
+            surface.needs_redraw = true;
+        }
+    }
+
+    fn set_paused_outputs(&mut self, outputs: &HashSet<String>, lyrics_outputs: &HashSet<String>) {
         let now = Instant::now();
         for surface in &mut self.surfaces {
-            let paused = (self.gnome || surface.auto_pause) && outputs.contains(&surface.output_name);
+            let paused = surface_should_pause(
+                self.gnome,
+                surface.kind,
+                surface.auto_pause,
+                &surface.output_name,
+                outputs,
+                lyrics_outputs,
+            );
             if !set_cursor_paused(
                 &mut surface.paused,
                 paused,
@@ -1561,11 +1980,13 @@ impl App {
             }
             surface.needs_redraw = true;
             eprintln!(
-                "aura-effects: parallax {} on {}",
+                "aura-effects: {} {} on {}",
+                kind_label(surface.kind),
                 if paused { "frozen" } else { "resumed" },
                 surface.output_name,
             );
         }
+        self.sync_lyrics_pause();
         let spectrum_running = self.surfaces.iter().any(|s| s.kind == Kind::Spectrum && !s.paused);
         if !spectrum_running {
             if !self.cava_suspended {
@@ -1756,6 +2177,9 @@ fn redraw_due(
     since_draw: Duration,
     audio_active: bool,
 ) -> bool {
+    if kind == Kind::Lyrics {
+        return dirty;
+    }
     dirty
         || (!paused
             && since_draw
@@ -1815,7 +2239,7 @@ fn draw_surface(gpu: &Gpu, surface: &mut EffectSurface, levels: &[f32], elapsed:
             label: Some("aura-effects encoder"),
         });
 
-    let clear = if surface.kind == Kind::Spectrum {
+    let clear = if matches!(surface.kind, Kind::Spectrum | Kind::Lyrics) {
         wgpu::Color {
             r: 0.0,
             g: 0.0,
@@ -1886,6 +2310,26 @@ fn draw_surface(gpu: &Gpu, surface: &mut EffectSurface, levels: &[f32], elapsed:
             gpu.queue
                 .write_buffer(&surface.uniform, 0, bytemuck::bytes_of(&uniform));
         }
+        Kind::Lyrics => {
+            let state = surface.lyrics.as_ref();
+            let screen = [
+                surface.size.0.saturating_mul(surface.scale.max(1)) as f32,
+                surface.size.1.saturating_mul(surface.scale.max(1)) as f32,
+            ];
+            let uniform = LyricsUniform {
+                rect: state.map(|state| state.rect).unwrap_or([0.0; 4]),
+                screen,
+                premultiply: if surface.alpha_mode == wgpu::CompositeAlphaMode::PreMultiplied
+                {
+                    1.0
+                } else {
+                    0.0
+                },
+                _pad: 0.0,
+            };
+            gpu.queue
+                .write_buffer(&surface.uniform, 0, bytemuck::bytes_of(&uniform));
+        }
     }
 
     {
@@ -1905,9 +2349,18 @@ fn draw_surface(gpu: &Gpu, surface: &mut EffectSurface, levels: &[f32], elapsed:
             occlusion_query_set: None,
             multiview_mask: None,
         });
-        pass.set_pipeline(&surface.pipeline);
-        pass.set_bind_group(0, &surface.bind_group, &[]);
-        pass.draw(0..3, 0..1);
+        let visible = match surface.kind {
+            Kind::Lyrics => surface
+                .lyrics
+                .as_ref()
+                .is_some_and(|state| state.visible),
+            _ => true,
+        };
+        if visible {
+            pass.set_pipeline(&surface.pipeline);
+            pass.set_bind_group(0, &surface.bind_group, &[]);
+            pass.draw(0..3, 0..1);
+        }
     }
 
     gpu.queue.submit([encoder.finish()]);
@@ -2390,5 +2843,86 @@ mod tests {
     #[test]
     fn parallax_uniform_matches_shader_layout() {
         assert_eq!(std::mem::size_of::<ParallaxUniform>(), 48);
+    }
+
+    #[test]
+    fn lyrics_pause_set_does_not_freeze_other_effects() {
+        let effects: HashSet<String> = HashSet::new();
+        let lyrics: HashSet<String> = HashSet::from(["DP-1".to_string()]);
+        assert!(surface_should_pause(
+            false,
+            Kind::Lyrics,
+            true,
+            "DP-1",
+            &effects,
+            &lyrics
+        ));
+        assert!(!surface_should_pause(
+            false,
+            Kind::Parallax,
+            true,
+            "DP-1",
+            &effects,
+            &lyrics
+        ));
+        assert!(!surface_should_pause(
+            false,
+            Kind::Spectrum,
+            true,
+            "DP-1",
+            &effects,
+            &lyrics
+        ));
+        assert!(!surface_should_pause(
+            false,
+            Kind::Lyrics,
+            false,
+            "DP-1",
+            &effects,
+            &lyrics
+        ));
+        let effects: HashSet<String> = HashSet::from(["DP-1".to_string()]);
+        let lyrics: HashSet<String> = HashSet::new();
+        assert!(!surface_should_pause(
+            false,
+            Kind::Lyrics,
+            true,
+            "DP-1",
+            &effects,
+            &lyrics
+        ));
+        assert!(surface_should_pause(
+            true,
+            Kind::Parallax,
+            false,
+            "DP-1",
+            &effects,
+            &lyrics
+        ));
+    }
+
+    #[test]
+    fn control_parser_supports_legacy_and_separate_lyrics_pause_sets() {
+        let mut parser = ControlParser::default();
+        let legacy = parser
+            .push(b"{\"paused_outputs\":[\"eDP-1\"]}\n")
+            .unwrap()
+            .unwrap();
+        assert_eq!(legacy.effects, HashSet::from(["eDP-1".to_string()]));
+        assert_eq!(legacy.lyrics, legacy.effects);
+
+        let split = parser
+            .push(b"{\"paused_outputs\":[\"DP-1\"],\"paused_lyrics\":[\"HDMI-A-1\"]}\n")
+            .unwrap()
+            .unwrap();
+        assert_eq!(split.effects, HashSet::from(["DP-1".to_string()]));
+        assert_eq!(split.lyrics, HashSet::from(["HDMI-A-1".to_string()]));
+
+        let empty_lyrics = parser
+            .push(b"{\"paused_outputs\":[\"DP-1\"],\"paused_lyrics\":[]}\n")
+            .unwrap()
+            .unwrap();
+        assert!(empty_lyrics.lyrics.is_empty());
+        assert!(parser.push(b"{\"paused_outputs\":[\"\"]}\n").is_err());
     }
 }

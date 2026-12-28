@@ -1,4 +1,4 @@
-# Justfile for Aura - Live Wallpaper Manager for COSMIC Desktop
+# Justfile for Aura - Live Wallpaper Manager for Linux Wayland desktops
 
 # Default recipe: build release binary
 default: build

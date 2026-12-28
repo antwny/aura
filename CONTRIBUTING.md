@@ -2,7 +2,7 @@
 
 Thank you for your interest in contributing to **Aura**! 
 
-Aura is designed to be a high-performance, rock-solid, and aesthetically native live wallpaper manager for the COSMIC desktop environment across Linux distributions. We welcome community contributions, bug reports, and feature proposals.
+Aura is designed to be a high-performance, rock-solid, and aesthetically native live wallpaper manager for Wayland desktops—including COSMIC, GNOME, KDE Plasma, and Niri—across Linux distributions. We welcome community contributions, bug reports, and feature proposals.
 
 ---
 

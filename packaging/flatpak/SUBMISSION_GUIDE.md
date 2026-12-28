@@ -83,7 +83,7 @@ git push -u origin add-aura-v1.10
 ### Please confirm your submission meets all the criteria
 
 - [X] Please describe the application briefly.
-  Aura is a high-performance animated live wallpaper manager built natively in Rust for the System76 COSMIC Desktop and modern Wayland desktops (with GNOME Hanabi and KDE Plasma 6 support). Features 60 FPS GPU-accelerated video rendering via mpvpaper, Wayland layer-shell protocol integration, online wallpaper catalogs (Bing UHD, Wallhaven, and LiveWallpapers4Free), dynamic COSMIC auto-theming accent synchronization, and intelligent battery/fullscreen throttling.
+  Aura is a high-performance animated live wallpaper manager built natively in Rust for modern Wayland desktops, including COSMIC Desktop, GNOME 51, KDE Plasma 6, and Niri. Features 60 FPS GPU-accelerated video rendering via mpvpaper, Wayland layer-shell protocol integration, online wallpaper catalogs (Bing UHD, Wallhaven, and LiveWallpapers4Free), dynamic COSMIC auto-theming accent synchronization, and intelligent battery/fullscreen throttling.
 - [X] Please attach a video showcasing the application on Linux using the Flatpak.
 
 https://github.com/user-attachments/assets/f5578555-0246-45e4-aa0e-11de57aebb50
