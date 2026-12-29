@@ -3,6 +3,7 @@ pub mod filters;
 pub mod cache;
 pub mod motionbgs;
 pub mod livewallpapers4free;
+mod html;
 pub mod lively;
 pub mod desktophut;
 pub mod moewalls;

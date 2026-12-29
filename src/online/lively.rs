@@ -1,6 +1,7 @@
 use std::collections::HashSet;
 use std::time::Duration;
 
+use super::html::decode_entities;
 use super::models::{OnlineSource, OnlineWallpaperItem};
 
 /// Lively Wallpaper's public MP4 library (livelywallpaper.app).
@@ -114,7 +115,7 @@ fn parse_lively_card(card: &str) -> Option<OnlineWallpaperItem> {
         })?;
 
     let title = data("data-title")
-        .map(html_decode)
+        .map(decode_entities)
         .or_else(|| tag_text(card, "<h2>", "</h2>"))
         .unwrap_or_else(|| title_from_slug(&slug));
     if title.is_empty() {
@@ -168,7 +169,7 @@ fn attr_after<'a>(text: &'a str, pattern: &str) -> Option<&'a str> {
 fn tag_text(text: &str, open: &str, close: &str) -> Option<String> {
     let start = text.find(open)? + open.len();
     let end = text[start..].find(close)? + start;
-    Some(html_decode(text[start..end].trim()))
+    Some(decode_entities(text[start..end].trim()))
 }
 
 fn title_from_slug(slug: &str) -> String {
@@ -183,15 +184,6 @@ fn title_from_slug(slug: &str) -> String {
         })
         .collect::<Vec<_>>()
         .join(" ")
-}
-
-fn html_decode(s: &str) -> String {
-    s.replace("&amp;", "&")
-        .replace("&#39;", "'")
-        .replace("&apos;", "'")
-        .replace("&quot;", "\"")
-        .replace("&lt;", "<")
-        .replace("&gt;", ">")
 }
 
 #[cfg(test)]

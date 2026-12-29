@@ -1,6 +1,7 @@
 use std::collections::HashSet;
 use std::time::Duration;
 
+use super::html::decode_entities;
 use super::models::{OnlineSource, OnlineWallpaperItem};
 
 /// DesktopHut (desktophut.com) live wallpapers.
@@ -134,7 +135,7 @@ fn parse_desktophut_card(card: &str) -> Option<OnlineWallpaperItem> {
     let title = tag_text(card, "class=\"card-title\">", "</h3>")
         .or_else(|| attr(card, "title").map(clean_desktophut_title))
         .or_else(|| attr(card, "aria-label").map(str::to_string))
-        .map(|t| html_decode(t.trim()))
+        .map(|t| decode_entities(t.trim()))
         .filter(|t| !t.is_empty())
         .unwrap_or_else(|| title_from_slug(slug));
 
@@ -281,7 +282,7 @@ fn tag_text(text: &str, open: &str, close: &str) -> Option<String> {
     let end = text[start..].find(close)? + start;
     let value = strip_tags(&text[start..end]);
     let value = value.trim();
-    (!value.is_empty()).then(|| html_decode(value))
+    (!value.is_empty()).then(|| decode_entities(value))
 }
 
 fn strip_tags(text: &str) -> String {
@@ -324,16 +325,6 @@ fn form_urlencoded(value: &str) -> String {
         }
     }
     out
-}
-
-fn html_decode(s: &str) -> String {
-    s.replace("&amp;", "&")
-        .replace("&#39;", "'")
-        .replace("&apos;", "'")
-        .replace("&quot;", "\"")
-        .replace("&lt;", "<")
-        .replace("&gt;", ">")
-        .replace("&nbsp;", " ")
 }
 
 #[cfg(test)]

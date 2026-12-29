@@ -1,6 +1,7 @@
 use std::collections::HashSet;
 use std::time::Duration;
 
+use super::html::decode_entities;
 use super::models::{OnlineSource, OnlineWallpaperItem};
 
 /// WallpaperWaifu (wallpaperwaifu.com) live wallpapers.
@@ -169,7 +170,7 @@ fn resolution_from_class(card: &str) -> Option<String> {
 }
 
 fn clean_title(raw: &str) -> String {
-    html_decode(raw)
+    decode_entities(raw)
         .replace(" Live Wallpaper", "")
         .replace(" live wallpaper", "")
         .trim()
@@ -208,16 +209,6 @@ fn form_urlencoded(value: &str) -> String {
         }
     }
     out
-}
-
-fn html_decode(s: &str) -> String {
-    s.replace("&amp;", "&")
-        .replace("&#39;", "'")
-        .replace("&apos;", "'")
-        .replace("&quot;", "\"")
-        .replace("&lt;", "<")
-        .replace("&gt;", ">")
-        .replace("&nbsp;", " ")
 }
 
 #[cfg(test)]
