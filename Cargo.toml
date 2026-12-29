@@ -37,6 +37,7 @@ pipewire = { version = "0.9", features = ["v0_3_65"] }
 bytemuck = { version = "1", features = ["derive"] }
 ort = { version = "=2.0.0-rc.15", features = ["download-binaries"] }
 cosmic-text = "0.19"
+html-escape = "0.3"
 
 [[bin]]
 name = "aura"

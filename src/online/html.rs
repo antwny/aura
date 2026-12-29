@@ -1,45 +1,10 @@
 //! HTML text helpers shared by the catalogue scrapers.
 
-/// Decodes character references in one pass, so `&amp;#39;` stays `&#39;`.
-/// Unknown references and bare ampersands are kept as they are.
+/// Decodes named and numeric character references in one pass, so `&amp;#39;`
+/// stays `&#39;`. Unknown references and bare ampersands are kept as they are.
+/// Non-breaking spaces become plain ones, because titles are also search text.
 pub(crate) fn decode_entities(value: &str) -> String {
-    let mut decoded = String::with_capacity(value.len());
-    let mut rest = value;
-    while let Some(index) = rest.find('&') {
-        decoded.push_str(&rest[..index]);
-        rest = &rest[index + 1..];
-        let reference = rest
-            .split_once(';')
-            .and_then(|(name, tail)| Some((character(name)?, tail)));
-        if let Some((ch, tail)) = reference {
-            decoded.push(ch);
-            rest = tail;
-        } else {
-            decoded.push('&');
-        }
-    }
-    decoded.push_str(rest);
-    decoded
-}
-
-fn character(name: &str) -> Option<char> {
-    if let Some(number) = name.strip_prefix('#') {
-        let code = match number.strip_prefix(['x', 'X']) {
-            Some(hex) => u32::from_str_radix(hex, 16),
-            None => number.parse(),
-        };
-        return code.ok().and_then(char::from_u32);
-    }
-    Some(match name {
-        "amp" => '&',
-        "lt" => '<',
-        "gt" => '>',
-        "quot" => '"',
-        "apos" => '\'',
-        "nbsp" => ' ',
-        "hellip" => '…',
-        _ => return None,
-    })
+    html_escape::decode_html_entities(value).replace('\u{a0}', " ")
 }
 
 #[cfg(test)]
@@ -55,6 +20,9 @@ mod tests {
             ("Don&#039;t &#39;stop&apos;", "Don't 'stop'"),
             ("Star &#x2728;&#X26AB;", "Star \u{2728}\u{26AB}"),
             ("Sea &amp; Sky &hellip;", "Sea & Sky …"),
+            ("Pok&eacute;mon &mdash; Fa&ccedil;ade", "Pokémon — Façade"),
+            ("Hero&rsquo;s &ldquo;Day&rdquo; &hearts;", "Hero’s “Day” ♥"),
+            ("Non&#160;breaking&#xA0;space", "Non breaking space"),
             ("&lt;b&gt; &quot;x&quot;&nbsp;y", "<b> \"x\" y"),
         ] {
             assert_eq!(decode_entities(html), text);
