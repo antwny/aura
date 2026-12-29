@@ -1,3 +1,4 @@
+use super::html::decode_entities;
 use super::models::{OnlineSource, OnlineWallpaperItem};
 use serde_json::Value;
 use std::collections::HashMap;
@@ -233,7 +234,7 @@ pub async fn fetch_livewallpapers4free_page(
 
 fn parse_post(value: &Value, requested: Quality) -> Option<OnlineWallpaperItem> {
     let id = format!("lw4free_{}", value.get("id")?.as_u64()?);
-    let title = decode_html_entities(value.get("title")?.get("rendered")?.as_str()?).trim().to_string();
+    let title = decode_entities(value.get("title")?.get("rendered")?.as_str()?).trim().to_string();
     let content = value.get("content")?.get("rendered")?.as_str()?;
     let media = value
         .get("_embedded")?
@@ -306,7 +307,7 @@ fn parse_download_variants(html: &str) -> Vec<DownloadVariant> {
             continue;
         }
 
-        let href = decode_html_entities(&href);
+        let href = decode_entities(&href);
         let Ok(url) = reqwest::Url::parse(&href) else {
             continue;
         };
@@ -459,41 +460,7 @@ fn plain_text(html: &str) -> String {
             _ => {}
         }
     }
-    decode_html_entities(&text).split_whitespace().collect::<Vec<_>>().join(" ")
-}
-
-fn decode_html_entities(value: &str) -> String {
-    let mut decoded = String::with_capacity(value.len());
-    let mut rest = value;
-    while let Some(index) = rest.find('&') {
-        decoded.push_str(&rest[..index]);
-        rest = &rest[index..];
-        let Some(end) = rest.find(';') else {
-            decoded.push_str(rest);
-            return decoded;
-        };
-        let entity = &rest[1..end];
-        let replacement = match entity {
-            "amp" => Some('&'),
-            "lt" => Some('<'),
-            "gt" => Some('>'),
-            "quot" => Some('"'),
-            "apos" | "#39" => Some('\''),
-            _ if entity.starts_with("#x") || entity.starts_with("#X") => {
-                u32::from_str_radix(&entity[2..], 16).ok().and_then(char::from_u32)
-            }
-            _ if entity.starts_with('#') => entity[1..].parse::<u32>().ok().and_then(char::from_u32),
-            _ => None,
-        };
-        if let Some(ch) = replacement {
-            decoded.push(ch);
-        } else {
-            decoded.push_str(&rest[..=end]);
-        }
-        rest = &rest[end + 1..];
-    }
-    decoded.push_str(rest);
-    decoded
+    decode_entities(&text).split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 #[cfg(test)]

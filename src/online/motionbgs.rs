@@ -1,5 +1,6 @@
 use std::collections::HashSet;
 use std::time::Duration;
+use super::html::decode_entities;
 use super::models::{OnlineSource, OnlineWallpaperItem};
 
 /// Fetches live wallpaper items from MotionBGS (motionbgs.com) with category, search, and pagination.
@@ -148,7 +149,7 @@ pub fn parse_motionbgs_html(html: &str, preferred_res: &str, category: &str) -> 
                     } else {
                         raw_title
                     };
-                    html_decode(trimmed.trim())
+                    decode_entities(trimmed.trim())
                 } else {
                     String::new()
                 }
@@ -166,7 +167,7 @@ pub fn parse_motionbgs_html(html: &str, preferred_res: &str, category: &str) -> 
                     };
                     if let Some(span_end) = html_slice[after_tag..].find('<').map(|i| after_tag + i) {
                         let raw = &html_slice[after_tag..span_end];
-                        title = html_decode(raw.trim());
+                        title = decode_entities(raw.trim());
                     }
                 }
             }
@@ -221,15 +222,6 @@ pub fn parse_motionbgs_html(html: &str, preferred_res: &str, category: &str) -> 
     }
 
     items
-}
-
-fn html_decode(s: &str) -> String {
-    s.replace("&amp;", "&")
-        .replace("&lt;", "<")
-        .replace("&gt;", ">")
-        .replace("&quot;", "\"")
-        .replace("&#39;", "'")
-        .replace("&apos;", "'")
 }
 
 #[cfg(test)]

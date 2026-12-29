@@ -1,6 +1,7 @@
 use std::collections::HashSet;
 use std::time::Duration;
 
+use super::html::decode_entities;
 use super::models::{OnlineSource, OnlineWallpaperItem};
 
 /// MoeWalls (moewalls.com) live wallpapers.
@@ -171,7 +172,7 @@ fn resolution_from_class(card: &str) -> Option<String> {
 }
 
 fn clean_title(raw: &str) -> String {
-    html_decode(raw)
+    decode_entities(raw)
         .replace(" Live Wallpaper", "")
         .replace(" live wallpaper", "")
         .trim()
@@ -188,7 +189,7 @@ fn tag_text(text: &str, open: &str, close: &str) -> Option<String> {
     let start = text.find(open)? + open.len();
     let end = text[start..].find(close)? + start;
     let value = text[start..end].trim();
-    (!value.is_empty()).then(|| html_decode(value))
+    (!value.is_empty()).then(|| decode_entities(value))
 }
 
 fn title_from_slug(slug: &str) -> String {
@@ -219,16 +220,6 @@ fn form_urlencoded(value: &str) -> String {
     out
 }
 
-fn html_decode(s: &str) -> String {
-    s.replace("&amp;", "&")
-        .replace("&#39;", "'")
-        .replace("&apos;", "'")
-        .replace("&quot;", "\"")
-        .replace("&lt;", "<")
-        .replace("&gt;", ">")
-        .replace("&nbsp;", " ")
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -251,6 +242,12 @@ mod tests {
             url,
             "https://go.moewalls.com./download.php?video=y1IF7HBibYh%2BTtHe4Gil2NsA%2F1U5fFnX%2FILBhTjC7IrSZ%2FWVgk%2F"
         );
+    }
+
+    #[test]
+    fn decodes_typographic_entities_in_titles() {
+        let items = parse_moewalls_html(&SAMPLE.replace("Tears In", "Hero&#8217;s Tears &#038; In"));
+        assert_eq!(items[0].title, "SpiderMan Hero’s Tears & In The Rain");
     }
 
     #[test]
